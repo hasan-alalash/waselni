@@ -10,7 +10,7 @@ const notificationSchema = new mongoose.Schema(
     ride: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "Ride",
-      required: true,
+      default: null,
     },
     type: {
       type: String,
@@ -19,6 +19,9 @@ const notificationSchema = new mongoose.Schema(
         "ride-cancelled",
         "booking-created",
         "booking-status",
+        "new-message",
+        "driver-verification",
+        "ride-tracking",
       ],
       required: true,
     },

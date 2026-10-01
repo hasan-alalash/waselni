@@ -1,28 +1,53 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
+import Icon from "./Icon";
 import LanguageSwitcher from "./LanguageSwitcher";
 import { useLocale } from "./LocaleProvider";
 import { useUser } from "./UserProvider";
-import MobileBottomNav from "./MobileBottomNav";
+import { Avatar } from "./ui";
 
 export default function Navbar() {
   const router = useRouter();
-  const pathname = usePathname();
+  const pathname = usePathname() || "/";
   const [menuOpen, setMenuOpen] = useState(false);
+  const [unreadCount, setUnreadCount] = useState(0);
   const { t } = useLocale();
   const { user, loading, setUser } = useUser();
-  const showBottomNav = [
-    "/",
-    "/rides",
-    "/dashboard",
-    "/bookings",
-    "/notifications",
-    "/profile",
-    "/my-rides",
-  ].includes(pathname);
+  const signedIn = !loading && Boolean(user);
+
+  useEffect(() => {
+    if (!signedIn) {
+      return undefined;
+    }
+
+    let cancelled = false;
+
+    async function loadUnreadCount() {
+      try {
+        const response = await fetch("/api/notifications?count=1", {
+          cache: "no-store",
+        });
+        const data = await response.json();
+        if (!cancelled && response.ok) setUnreadCount(data.unreadCount || 0);
+      } catch (error) {
+        console.error(error);
+      }
+    }
+
+    loadUnreadCount();
+
+    return () => {
+      cancelled = true;
+    };
+    // يُحدَّث العدد عند كل انتقال بين الصفحات.
+  }, [signedIn, pathname]);
+
+  if (pathname.startsWith("/onboarding")) {
+    return null;
+  }
 
   function closeMenu() {
     setMenuOpen(false);
@@ -32,6 +57,7 @@ export default function Navbar() {
     try {
       await fetch("/api/logout", { method: "POST" });
       setUser(null);
+      setMenuOpen(false);
       window.dispatchEvent(new Event("waselni-auth-changed"));
       router.push("/");
     } catch (error) {
@@ -39,161 +65,244 @@ export default function Navbar() {
     }
   }
 
+  const mainLinks = [
+    { href: "/", label: t("home"), icon: "home" },
+    { href: "/rides", label: t("search"), icon: "search" },
+  ];
+  const userLinks = [
+    { href: "/dashboard", label: t("dashboard"), icon: "dashboard" },
+    { href: "/rides/create", label: t("addRide"), icon: "plus" },
+    { href: "/my-rides", label: t("myRides"), icon: "car" },
+    { href: "/bookings", label: t("myBookings"), icon: "ticket" },
+    { href: "/bookings/requests", label: t("requests"), icon: "inbox" },
+    { href: "/driver-verification", label: t("verification"), icon: "shield" },
+    { href: "/profile", label: t("profile"), icon: "user" },
+  ];
+  const badgeCount = signedIn ? unreadCount : 0;
+
   return (
-    <header className="sticky top-0 z-50 border-b border-slate-200/80 bg-white/95 backdrop-blur">
-      <nav className="mx-auto flex min-h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
+    <header className="site-header">
+      <nav className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-3 px-4 sm:h-16 sm:px-6">
         <Link href="/" className="flex items-center gap-2" onClick={closeMenu}>
-          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-700 text-sm font-black text-white shadow-sm">
-            و
+          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand text-white">
+            <Icon name="route" size={20} />
           </span>
-          <span className="text-xl font-black tracking-tight text-slate-900">
-            وصلني
-          </span>
+          <span className="text-xl font-extrabold tracking-tight">وصلني</span>
         </Link>
 
         <div className="hidden items-center gap-1 md:flex">
-          <NavLink href="/" onClick={closeMenu}>
-            {t("home")}
-          </NavLink>
-          <NavLink href="/rides" onClick={closeMenu}>
-            {t("search")}
-          </NavLink>
-          {!loading && user && (
-            <NavLink href="/rides/create" onClick={closeMenu}>
-              {t("addRide")}
-            </NavLink>
+          {mainLinks.map((link) => (
+            <DesktopLink key={link.href} {...link} pathname={pathname} />
+          ))}
+          {signedIn && (
+            <>
+              <DesktopLink
+                href="/rides/create"
+                label={t("addRide")}
+                pathname={pathname}
+              />
+              <DesktopLink
+                href="/my-rides"
+                label={t("myRides")}
+                pathname={pathname}
+              />
+              <DesktopLink
+                href="/bookings"
+                label={t("myBookings")}
+                pathname={pathname}
+              />
+            </>
           )}
-          {!loading && user && (
-            <NavLink href="/notifications" onClick={closeMenu}>
-              الإشعارات
-            </NavLink>
-          )}
-          {!loading && user?.role === "admin" && (
-            <NavLink href="/admin" onClick={closeMenu}>
-              الإدارة
-            </NavLink>
+          {signedIn && user.role === "admin" && (
+            <DesktopLink href="/admin" label="الإدارة" pathname={pathname} />
           )}
         </div>
 
-        <div className="hidden items-center gap-3 md:flex">
-          <LanguageSwitcher />
+        <div className="flex items-center gap-1">
+          <div className="hidden md:block">
+            <LanguageSwitcher />
+          </div>
+
+          {signedIn && (
+            <Link
+              href="/notifications"
+              onClick={closeMenu}
+              className="icon-btn"
+              aria-label={
+                badgeCount > 0
+                  ? `الإشعارات، ${badgeCount} غير مقروءة`
+                  : "الإشعارات"
+              }
+            >
+              <Icon name="bell" size={22} />
+              {badgeCount > 0 && (
+                <span className="nav-dot">
+                  {badgeCount > 9 ? "9+" : badgeCount}
+                </span>
+              )}
+            </Link>
+          )}
+
           {!loading && !user && (
             <>
-              <NavLink href="/login" onClick={closeMenu}>
+              <Link
+                href="/login"
+                onClick={closeMenu}
+                className="btn btn-sm btn-ghost"
+              >
                 {t("login")}
-              </NavLink>
+              </Link>
               <Link
                 href="/register"
                 onClick={closeMenu}
-                className="rounded-xl bg-blue-700 px-4 py-2.5 text-sm font-bold text-white hover:bg-blue-800"
+                className="btn btn-sm btn-primary hidden sm:inline-flex"
               >
                 {t("register")}
               </Link>
             </>
           )}
-          {!loading && user && (
-            <>
-              <NavLink href="/dashboard" onClick={closeMenu}>
-                {t("dashboard")}
-              </NavLink>
-              <NavLink href="/profile" onClick={closeMenu}>
-                {t("profile")}
-              </NavLink>
+
+          {signedIn && (
+            <div className="hidden items-center gap-1 md:flex">
+              <DesktopLink
+                href="/dashboard"
+                label={t("dashboard")}
+                pathname={pathname}
+              />
+              <Link
+                href="/profile"
+                title={t("profile")}
+                aria-label={`${t("profile")}: ${user.name}`}
+                className="flex items-center gap-2 rounded-xl px-2 py-1.5 text-sm font-bold hover:bg-slate-100"
+              >
+                <Avatar name={user.name} src={user.profileImage} size={32} />
+                <span className="max-w-28 truncate">{user.name}</span>
+              </Link>
               <button
                 type="button"
                 onClick={handleLogout}
-                className="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-bold text-slate-700 hover:border-red-200 hover:bg-red-50 hover:text-red-700"
+                className="icon-btn"
+                aria-label={t("logout")}
+                title={t("logout")}
               >
-                {t("logout")}
+                <Icon name="logout" size={20} />
               </button>
-            </>
+            </div>
           )}
-        </div>
 
-        <div className="flex items-center gap-2 md:hidden">
-          <LanguageSwitcher />
           <button
             type="button"
             onClick={() => setMenuOpen((open) => !open)}
-            className="rounded-xl border border-slate-200 px-3 py-2 text-slate-700"
+            className="icon-btn md:hidden"
             aria-expanded={menuOpen}
-            aria-label="فتح القائمة"
+            aria-label={menuOpen ? "إغلاق القائمة" : "فتح القائمة"}
           >
-            <span className="text-lg">☰</span>
+            <Icon name={menuOpen ? "x" : "menu"} size={24} />
           </button>
         </div>
       </nav>
 
       {menuOpen && (
-        <div className="border-t border-slate-100 bg-white px-4 pb-5 pt-3 md:hidden">
-          <div className="mx-auto flex max-w-7xl flex-col gap-1">
-            <NavLink href="/" onClick={closeMenu}>
-              {t("home")}
-            </NavLink>
-            <NavLink href="/rides" onClick={closeMenu}>
-              {t("search")}
-            </NavLink>
-            {!loading && user && (
-              <NavLink href="/rides/create" onClick={closeMenu}>
-                {t("addRide")}
-              </NavLink>
+        <div className="max-h-[calc(100dvh-3.5rem)] overflow-y-auto border-t border-line bg-white px-4 pb-5 pt-3 md:hidden">
+          {signedIn && (
+            <Link
+              href="/profile"
+              onClick={closeMenu}
+              className="panel mb-3 flex items-center gap-3"
+            >
+              <Avatar name={user.name} src={user.profileImage} size={44} />
+              <span className="min-w-0">
+                <span className="block truncate font-extrabold">
+                  {user.name}
+                </span>
+                <span className="block truncate text-sm text-muted">
+                  {user.email}
+                </span>
+              </span>
+            </Link>
+          )}
+
+          <div className="grid gap-1">
+            {[...mainLinks, ...(signedIn ? userLinks : [])].map((link) => (
+              <MenuLink
+                key={link.href}
+                {...link}
+                active={pathname === link.href}
+                onClick={closeMenu}
+              />
+            ))}
+            {signedIn && user.role === "admin" && (
+              <MenuLink
+                href="/admin"
+                label="لوحة الإدارة"
+                icon="lock"
+                active={pathname === "/admin"}
+                onClick={closeMenu}
+              />
             )}
-            {!loading && user && (
-              <NavLink href="/dashboard" onClick={closeMenu}>
-                {t("dashboard")}
-              </NavLink>
-            )}
-            {!loading && user && (
-              <NavLink href="/profile" onClick={closeMenu}>
-                {t("profile")}
-              </NavLink>
-            )}
-            {!loading && user && (
-              <NavLink href="/notifications" onClick={closeMenu}>
-                الإشعارات
-              </NavLink>
-            )}
-            {!loading && user?.role === "admin" && (
-              <NavLink href="/admin" onClick={closeMenu}>
-                الإدارة
-              </NavLink>
-            )}
-            {!loading && !user && (
-              <NavLink href="/login" onClick={closeMenu}>
-                {t("login")}
-              </NavLink>
-            )}
-            {!loading && !user && (
-              <NavLink href="/register" onClick={closeMenu}>
-                {t("register")}
-              </NavLink>
-            )}
-            {!loading && user && (
+          </div>
+
+          <div className="divider my-3" />
+
+          <div className="flex items-center justify-between gap-3">
+            <LanguageSwitcher />
+            {signedIn ? (
               <button
                 type="button"
                 onClick={handleLogout}
-                className="mt-2 rounded-xl border border-red-200 px-4 py-3 text-right font-bold text-red-700"
+                className="btn btn-sm btn-danger-outline"
               >
+                <Icon name="logout" size={18} />
                 {t("logout")}
               </button>
+            ) : (
+              !loading && (
+                <Link
+                  href="/register"
+                  onClick={closeMenu}
+                  className="btn btn-sm btn-primary"
+                >
+                  {t("register")}
+                </Link>
+              )
             )}
           </div>
         </div>
       )}
-
-      {!loading && user && <MobileBottomNav visible={showBottomNav} />}
     </header>
   );
 }
 
-function NavLink({ href, onClick, children }) {
+function DesktopLink({ href, label, pathname }) {
+  const active = pathname === href;
+
+  return (
+    <Link
+      href={href}
+      aria-current={active ? "page" : undefined}
+      className={`rounded-xl px-3 py-2 text-sm font-bold ${
+        active
+          ? "bg-brand-soft text-brand-dark"
+          : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+      }`}
+    >
+      {label}
+    </Link>
+  );
+}
+
+function MenuLink({ href, label, icon, active, onClick }) {
   return (
     <Link
       href={href}
       onClick={onClick}
-      className="rounded-xl px-3 py-2.5 text-sm font-semibold text-slate-600 hover:bg-blue-50 hover:text-blue-800"
+      aria-current={active ? "page" : undefined}
+      className={`flex min-h-12 items-center gap-3 rounded-xl px-3 font-bold ${
+        active ? "bg-brand-soft text-brand-dark" : "text-slate-700"
+      }`}
     >
-      {children}
+      <Icon name={icon} size={20} className="text-slate-400" />
+      {label}
     </Link>
   );
 }

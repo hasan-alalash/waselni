@@ -1,4 +1,3 @@
-
 import connectDB from "@/app/lib/db";
 import Ride from "@/app/models/Ride";
 import { getAuthenticatedUserId } from "@/app/lib/auth";
@@ -13,30 +12,20 @@ export async function GET() {
     if (!userId) {
       return Response.json(
         { message: "يجب تسجيل الدخول أولاً" },
-        { status: 401 }
+        { status: 401 },
       );
     }
 
     const rides = await Ride.find({
       driver: userId,
     })
-      .populate(
-        "driver",
-        "name email rating"
-      )
+      .populate("driver", "name email rating")
       .sort({ date: -1 });
 
-    return Response.json(
-      { rides },
-      { status: 200 }
-    );
+    return Response.json({ rides }, { status: 200 });
   } catch (error) {
     console.error(error);
 
-    return Response.json(
-      { message: "حدث خطأ في الخادم" },
-      { status: 500 }
-    );
+    return Response.json({ message: "حدث خطأ في الخادم" }, { status: 500 });
   }
 }
-

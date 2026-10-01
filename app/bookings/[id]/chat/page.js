@@ -4,12 +4,13 @@ export default async function BookingChatPage({ params }) {
   const { id } = await params;
 
   return (
-    <main className="min-h-screen bg-gray-50 px-4 py-8 sm:px-6 sm:py-12">
-      <div className="mx-auto max-w-2xl">
-        <h1 className="text-3xl font-bold">محادثة الرحلة</h1>
-        <p className="mt-2 text-gray-600">تواصل بأمان دون كشف رقم الهاتف.</p>
-        <ChatBox bookingId={id} />
+    // ارتفاع ثابت بحجم الشاشة حتى يبقى حقل الكتابة ظاهراً والرسائل تتمرر داخله.
+    <main className="page page-narrow flex h-[calc(100dvh-7.5rem)] flex-col pb-3 sm:h-[calc(100dvh-8.5rem)] sm:pb-6">
+      <div className="mb-3">
+        <h1 className="page-title">محادثة الرحلة</h1>
+        <p className="page-subtitle">تواصل بأمان دون كشف رقم الهاتف.</p>
       </div>
+      <ChatBox bookingId={id} />
     </main>
   );
 }

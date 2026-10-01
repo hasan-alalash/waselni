@@ -1,6 +1,7 @@
 import connectDB from "@/app/lib/db";
 import Booking from "@/app/models/Booking";
 import Message from "@/app/models/Message";
+import Notification from "@/app/models/Notification";
 import { getAuthenticatedUserId } from "@/app/lib/auth";
 import { enforceRateLimit, validateSameOrigin } from "@/app/lib/security";
 
@@ -75,6 +76,23 @@ async function handleMessages(request, params, mode) {
       recipient,
       body: body.trim(),
     });
+
+    // إشعار واحد غير مقروء لكل رحلة يكفي؛ لا يُكرَّر مع كل رسالة.
+    const hasUnreadNotice = await Notification.exists({
+      recipient,
+      ride: booking.ride._id,
+      type: "new-message",
+      readAt: null,
+    });
+
+    if (!hasUnreadNotice) {
+      await Notification.create({
+        recipient,
+        ride: booking.ride._id,
+        type: "new-message",
+        message: "لديك رسالة جديدة في محادثة الرحلة",
+      });
+    }
 
     return Response.json({ message }, { status: 201 });
   } catch (error) {

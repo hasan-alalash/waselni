@@ -1,52 +1,45 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Icon from "./Icon";
+import { fetchRoute, formatDistance, formatDuration } from "@/app/lib/geo";
 
-export default function RouteSummary({ from, to }) {
+export default function RouteSummary({ from, to, stops = [] }) {
   const [summary, setSummary] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const pointsKey = [from, ...stops, to]
+    .map((point) => `${point.lat},${point.lng}`)
+    .join(";");
 
   useEffect(() => {
     let cancelled = false;
+    const points = pointsKey.split(";").map((pair) => {
+      const [lat, lng] = pair.split(",").map(Number);
+      return { lat, lng };
+    });
 
-    async function loadSummary() {
-      try {
-        const response = await fetch(
-          `https://router.project-osrm.org/route/v1/driving/${from.lng},${from.lat};${to.lng},${to.lat}?overview=false`,
-        );
-        const data = await response.json();
-
-        if (!cancelled && data.code === "Ok" && data.routes?.[0]) {
-          setSummary(data.routes[0]);
-        }
-      } catch (error) {
-        console.error(error);
-      } finally {
-        if (!cancelled) {
-          setLoading(false);
-        }
-      }
-    }
-
-    loadSummary();
+    fetchRoute(points, { withGeometry: false }).then((result) => {
+      if (!cancelled) setSummary(result);
+    });
 
     return () => {
       cancelled = true;
     };
-  }, [from, to]);
-
-  if (loading) {
-    return <p className="text-sm text-gray-500">جاري حساب المسافة والمدة...</p>;
-  }
+  }, [pointsKey]);
 
   if (!summary) {
     return null;
   }
 
   return (
-    <p className="text-sm text-gray-600">
-      المسافة: {(summary.distance / 1000).toFixed(1)} كم · المدة التقريبية:{" "}
-      {Math.round(summary.duration / 60)} دقيقة
-    </p>
+    <span className="inline-flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-slate-600">
+      <span className="inline-flex items-center gap-1.5">
+        <Icon name="route" size={16} className="text-slate-400" />
+        {formatDistance(summary.distance)}
+      </span>
+      <span className="inline-flex items-center gap-1.5">
+        <Icon name="clock" size={16} className="text-slate-400" />
+        {formatDuration(summary.duration)} تقريباً
+      </span>
+    </span>
   );
 }

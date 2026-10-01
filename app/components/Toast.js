@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import Icon from "./Icon";
 
 export default function Toast({ message, type = "error", onClose }) {
   useEffect(() => {
@@ -8,7 +9,7 @@ export default function Toast({ message, type = "error", onClose }) {
       return undefined;
     }
 
-    const timeout = window.setTimeout(onClose, 4000);
+    const timeout = window.setTimeout(onClose, 4500);
 
     return () => window.clearTimeout(timeout);
   }, [message, onClose]);
@@ -17,24 +18,24 @@ export default function Toast({ message, type = "error", onClose }) {
     return null;
   }
 
-  const styles =
-    type === "success"
-      ? "border-green-200 bg-green-50 text-green-800"
-      : "border-red-200 bg-red-50 text-red-800";
+  const success = type === "success";
 
   return (
     <div
-      role="status"
-      className={`fixed inset-x-4 top-20 z-[1000] mx-auto flex max-w-md items-center justify-between gap-4 rounded-xl border p-4 shadow-lg sm:inset-x-auto sm:right-6 sm:left-auto ${styles}`}
+      role={success ? "status" : "alert"}
+      className={`toast ${success ? "alert-success" : "alert-error"}`}
     >
-      <span>{message}</span>
+      <span className="flex items-start gap-2">
+        <Icon name={success ? "check" : "alert"} size={18} className="mt-0.5" />
+        <span>{message}</span>
+      </span>
       <button
         type="button"
         onClick={onClose}
         aria-label="إغلاق الإشعار"
-        className="text-lg font-bold"
+        className="-m-1 p-1 opacity-70 hover:opacity-100"
       >
-        ×
+        <Icon name="x" size={16} />
       </button>
     </div>
   );

@@ -1,64 +1,107 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
+import Link from "next/link";
+import Icon from "@/app/components/Icon";
 import PageSkeleton from "@/app/components/PageSkeleton";
+import { EmptyState, ErrorState, PageHeader } from "@/app/components/ui";
+import { formatDateTime } from "@/app/lib/format";
+import { useApi } from "@/app/lib/useApi";
+
+const typeMeta = {
+  "booking-created": { icon: "inbox", href: () => "/bookings/requests" },
+  "booking-status": { icon: "ticket", href: () => "/bookings" },
+  "new-message": { icon: "message", href: () => "/bookings" },
+  "ride-updated": { icon: "edit", href: (ride) => `/rides/${ride?._id}` },
+  "ride-cancelled": { icon: "alert", href: () => "/bookings" },
+  "ride-tracking": { icon: "locate", href: (ride) => `/rides/${ride?._id}` },
+  "driver-verification": {
+    icon: "shield",
+    href: () => "/driver-verification",
+  },
+};
 
 export default function NotificationsPage() {
-  const [notifications, setNotifications] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+  const { data, error } = useApi("/api/notifications");
+  const hasUnread = Boolean(data?.unreadCount);
 
   useEffect(() => {
-    async function loadNotifications() {
-      try {
-        const response = await fetch("/api/notifications");
-        const data = await response.json();
-
-        if (!response.ok) {
-          setError(data.message);
-          return;
-        }
-
-        setNotifications(data.notifications);
-      } catch (requestError) {
-        console.error(requestError);
-        setError("تعذر جلب الإشعارات");
-      } finally {
-        setLoading(false);
-      }
+    if (!hasUnread) {
+      return;
     }
 
-    loadNotifications();
-  }, []);
+    // فتح الصفحة يعلّم الإشعارات كمقروءة؛ تبقى مميَّزة في هذه الزيارة فقط.
+    fetch("/api/notifications", { method: "PATCH" }).catch(console.error);
+  }, [hasUnread]);
+
+  if (error) {
+    return (
+      <ErrorState
+        message={error}
+        action={{ href: "/login", label: "تسجيل الدخول" }}
+      />
+    );
+  }
+
+  if (!data) {
+    return <PageSkeleton variant="list" />;
+  }
 
   return (
-    <main className="min-h-screen bg-gray-50 px-4 py-8 sm:px-6 sm:py-12">
-      <div className="mx-auto max-w-3xl">
-        <h1 className="text-3xl font-bold">الإشعارات</h1>
-        {loading && <PageSkeleton variant="list" />}
-        {error && <p className="mt-8 text-red-600">{error}</p>}
-        {!loading && !error && notifications.length === 0 && (
-          <p className="mt-8 text-gray-500">لا توجد إشعارات حالياً.</p>
-        )}
-        <div className="mt-8 space-y-3">
-          {notifications.map((notification) => (
-            <article
-              key={notification._id}
-              className="rounded-xl bg-white p-5 shadow"
-            >
-              <p className="font-bold">{notification.message}</p>
-              {notification.ride && (
-                <p className="mt-2 text-sm text-gray-500">
-                  {notification.ride.from} → {notification.ride.to}
-                </p>
-              )}
-              <p className="mt-2 text-xs text-gray-400">
-                {new Date(notification.createdAt).toLocaleString("ar")}
-              </p>
-            </article>
-          ))}
+    <main className="page page-narrow">
+      <PageHeader title="الإشعارات" />
+
+      {data.notifications.length === 0 ? (
+        <div className="mt-5">
+          <EmptyState
+            icon="bell"
+            title="لا توجد إشعارات"
+            text="سنخبرك هنا عند وصول طلب حجز أو تحديث على رحلتك."
+          />
         </div>
-      </div>
+      ) : (
+        <ul className="mt-5 space-y-2">
+          {data.notifications.map((notification) => {
+            const meta = typeMeta[notification.type] || {
+              icon: "bell",
+              href: () => "/dashboard",
+            };
+            const unread = !notification.readAt;
+
+            return (
+              <li key={notification._id}>
+                <Link
+                  href={meta.href(notification.ride)}
+                  className={`card card-link flex items-start gap-3 p-4 ${unread ? "border-brand/40 bg-brand-soft/50" : ""}`}
+                >
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand-soft text-brand">
+                    <Icon name={meta.icon} size={20} />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block font-bold">
+                      {notification.message}
+                    </span>
+                    {notification.ride && (
+                      <span className="mt-0.5 block truncate text-sm text-muted">
+                        {notification.ride.from} ← {notification.ride.to}
+                      </span>
+                    )}
+                    <span className="mt-1 block text-xs text-muted">
+                      {formatDateTime(notification.createdAt)}
+                    </span>
+                  </span>
+                  {unread && (
+                    <span
+                      className="mt-2 h-2.5 w-2.5 shrink-0 rounded-full bg-brand"
+                      aria-label="غير مقروء"
+                    />
+                  )}
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      )}
     </main>
   );
 }

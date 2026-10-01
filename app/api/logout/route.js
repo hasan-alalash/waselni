@@ -11,7 +11,7 @@ export async function POST(request) {
     },
     {
       status: 200,
-    }
+    },
   );
 
   response.cookies.set("token", "", {

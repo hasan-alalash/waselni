@@ -20,25 +20,20 @@ export async function POST(request) {
     if (!userId) {
       return Response.json(
         { message: "يجب تسجيل الدخول أولاً" },
-        { status: 401 }
+        { status: 401 },
       );
     }
 
     // 2. قراءة البيانات
     const body = await request.json();
 
-    const {
-      rideId,
-      reviewedUserId,
-      rating,
-      comment,
-    } = body;
+    const { rideId, reviewedUserId, rating, comment } = body;
 
     // 3. التحقق من البيانات المطلوبة
     if (!rideId || !reviewedUserId || rating === undefined) {
       return Response.json(
         { message: "البيانات المطلوبة ناقصة" },
-        { status: 400 }
+        { status: 400 },
       );
     }
 
@@ -51,37 +46,27 @@ export async function POST(request) {
     ) {
       return Response.json(
         { message: "التقييم يجب أن يكون بين 1 و5" },
-        { status: 400 }
+        { status: 400 },
       );
     }
 
     // 4. منع المستخدم من تقييم نفسه
-    if (
-      userId ===
-      reviewedUserId.toString()
-    ) {
-      return Response.json(
-        { message: "لا يمكنك تقييم نفسك" },
-        { status: 400 }
-      );
+    if (userId === reviewedUserId.toString()) {
+      return Response.json({ message: "لا يمكنك تقييم نفسك" }, { status: 400 });
     }
 
     // 5. التحقق من صحة المعرفات
     if (!mongoose.Types.ObjectId.isValid(rideId)) {
       return Response.json(
         { message: "معرّف الرحلة غير صالح" },
-        { status: 400 }
+        { status: 400 },
       );
     }
 
-    if (
-      !mongoose.Types.ObjectId.isValid(
-        reviewedUserId
-      )
-    ) {
+    if (!mongoose.Types.ObjectId.isValid(reviewedUserId)) {
       return Response.json(
         { message: "معرّف المستخدم غير صالح" },
-        { status: 400 }
+        { status: 400 },
       );
     }
 
@@ -89,26 +74,21 @@ export async function POST(request) {
     const ride = await Ride.findById(rideId);
 
     if (!ride) {
-      return Response.json(
-        { message: "الرحلة غير موجودة" },
-        { status: 404 }
-      );
+      return Response.json({ message: "الرحلة غير موجودة" }, { status: 404 });
     }
 
     // 7. التأكد أن الرحلة مكتملة
     if (ride.status !== "completed") {
       return Response.json(
         {
-          message:
-            "لا يمكن تقييم المستخدم قبل إكمال الرحلة",
+          message: "لا يمكن تقييم المستخدم قبل إكمال الرحلة",
         },
-        { status: 400 }
+        { status: 400 },
       );
     }
 
     // 8. التأكد أن الشخص الآخر شارك فعليًا بالرحلة
-    const isDriver =
-      ride.driver.toString() === userId;
+    const isDriver = ride.driver.toString() === userId;
 
     if (isDriver) {
       // السائق يريد تقييم الراكب
@@ -121,10 +101,9 @@ export async function POST(request) {
       if (!booking) {
         return Response.json(
           {
-            message:
-              "لا يمكنك تقييم شخص لم يشارك في هذه الرحلة",
+            message: "لا يمكنك تقييم شخص لم يشارك في هذه الرحلة",
           },
-          { status: 403 }
+          { status: 403 },
         );
       }
     } else {
@@ -135,17 +114,12 @@ export async function POST(request) {
         status: "completed",
       });
 
-      if (
-        !booking ||
-        ride.driver.toString() !==
-          reviewedUserId.toString()
-      ) {
+      if (!booking || ride.driver.toString() !== reviewedUserId.toString()) {
         return Response.json(
           {
-            message:
-              "لا يمكنك تقييم هذا المستخدم",
+            message: "لا يمكنك تقييم هذا المستخدم",
           },
-          { status: 403 }
+          { status: 403 },
         );
       }
     }
@@ -160,10 +134,9 @@ export async function POST(request) {
     if (existingReview) {
       return Response.json(
         {
-          message:
-            "لقد قمت بتقييم هذا المستخدم لهذه الرحلة مسبقًا",
+          message: "لقد قمت بتقييم هذا المستخدم لهذه الرحلة مسبقًا",
         },
-        { status: 400 }
+        { status: 400 },
       );
     }
 
@@ -181,42 +154,28 @@ export async function POST(request) {
       reviewedUser: reviewedUserId,
     });
 
-    const totalRating = reviews.reduce(
-      (sum, item) => sum + item.rating,
-      0
-    );
+    const totalRating = reviews.reduce((sum, item) => sum + item.rating, 0);
 
-    const averageRating =
-      totalRating / reviews.length;
+    const averageRating = totalRating / reviews.length;
 
     // 12. تحديث تقييم المستخدم
-    await User.findByIdAndUpdate(
-      reviewedUserId,
-      {
-        rating: Number(
-          averageRating.toFixed(2)
-        ),
-      }
-    );
+    await User.findByIdAndUpdate(reviewedUserId, {
+      rating: Number(averageRating.toFixed(2)),
+    });
 
     // 13. إرسال النتيجة
     return Response.json(
       {
         message: "تم إرسال التقييم بنجاح",
         review,
-        rating: Number(
-          averageRating.toFixed(2)
-        ),
+        rating: Number(averageRating.toFixed(2)),
       },
-      { status: 201 }
+      { status: 201 },
     );
   } catch (error) {
     console.error(error);
 
-    return Response.json(
-      { message: "حدث خطأ في الخادم" },
-      { status: 500 }
-    );
+    return Response.json({ message: "حدث خطأ في الخادم" }, { status: 500 });
   }
 }
 
@@ -228,8 +187,7 @@ export async function GET(request) {
 
     const targetUserId = searchParams.get("userId");
     const rideId = searchParams.get("rideId");
-    const reviewedUserId =
-      searchParams.get("reviewedUserId");
+    const reviewedUserId = searchParams.get("reviewedUserId");
 
     // ==========================================
     // الحالة الأولى:
@@ -241,7 +199,7 @@ export async function GET(request) {
       if (!mongoose.Types.ObjectId.isValid(targetUserId)) {
         return Response.json(
           { message: "معرف المستخدم غير صالح" },
-          { status: 400 }
+          { status: 400 },
         );
       }
 
@@ -256,7 +214,7 @@ export async function GET(request) {
         {
           reviews,
         },
-        { status: 200 }
+        { status: 200 },
       );
     }
 
@@ -272,20 +230,16 @@ export async function GET(request) {
       if (!mongoose.Types.ObjectId.isValid(rideId)) {
         return Response.json(
           { message: "معرف الرحلة غير صالح" },
-          { status: 400 }
+          { status: 400 },
         );
       }
 
       // التحقق من صحة معرف المستخدم
 
-      if (
-        !mongoose.Types.ObjectId.isValid(
-          reviewedUserId
-        )
-      ) {
+      if (!mongoose.Types.ObjectId.isValid(reviewedUserId)) {
         return Response.json(
           { message: "معرف المستخدم غير صالح" },
-          { status: 400 }
+          { status: 400 },
         );
       }
 
@@ -296,7 +250,7 @@ export async function GET(request) {
       if (!userId) {
         return Response.json(
           { message: "يجب تسجيل الدخول أولاً" },
-          { status: 401 }
+          { status: 401 },
         );
       }
 
@@ -312,7 +266,7 @@ export async function GET(request) {
         {
           hasReviewed: Boolean(review),
         },
-        { status: 200 }
+        { status: 200 },
       );
     }
 
@@ -322,17 +276,13 @@ export async function GET(request) {
 
     return Response.json(
       {
-        message:
-          "يجب إرسال userId أو rideId و reviewedUserId",
+        message: "يجب إرسال userId أو rideId و reviewedUserId",
       },
-      { status: 400 }
+      { status: 400 },
     );
   } catch (error) {
     console.error(error);
 
-    return Response.json(
-      { message: "حدث خطأ في الخادم" },
-      { status: 500 }
-    );
+    return Response.json({ message: "حدث خطأ في الخادم" }, { status: 500 });
   }
 }

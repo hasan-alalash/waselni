@@ -1,11 +1,16 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import Icon from "@/app/components/Icon";
+import { useUser } from "@/app/components/UserProvider";
+import { formatTime } from "@/app/lib/format";
 
 const POLL_INTERVAL_MS = 5000;
 
 export default function ChatBox({ bookingId }) {
+  const { user } = useUser();
   const [messages, setMessages] = useState([]);
+  const [loaded, setLoaded] = useState(false);
   const [body, setBody] = useState("");
   const [error, setError] = useState("");
   const [sending, setSending] = useState(false);
@@ -36,11 +41,12 @@ export default function ChatBox({ bookingId }) {
         } else if (!silent) {
           setError(data.message);
         }
-      } catch (error) {
-        console.error(error);
+      } catch (requestError) {
+        console.error(requestError);
         if (!cancelled && !silent) setError("تعذر جلب الرسائل");
       } finally {
         inFlight = false;
+        if (!cancelled) setLoaded(true);
       }
     }
 
@@ -105,34 +111,79 @@ export default function ChatBox({ bookingId }) {
   }
 
   return (
-    <div className="mt-8 rounded-2xl bg-white p-5 shadow">
-      <div ref={listRef} className="max-h-[420px] space-y-3 overflow-y-auto">
-        {messages.map((message) => (
-          <div key={message._id} className="rounded-xl bg-gray-50 p-3">
-            <p className="text-sm font-bold">
-              {message.sender?.name || "مستخدم"}
-            </p>
-            <p className="mt-1">{message.body}</p>
-          </div>
-        ))}
-        {messages.length === 0 && (
-          <p className="text-gray-500">لا توجد رسائل بعد.</p>
+    <div className="card flex min-h-0 flex-1 flex-col overflow-hidden">
+      <div
+        ref={listRef}
+        className="flex-1 space-y-2 overflow-y-auto p-3 sm:p-4"
+        aria-live="polite"
+      >
+        {messages.map((message) => {
+          // الرسالة المرسلة للتو تعود بمعرّف المرسل فقط، والمجلوبة تعود بكائن المرسل.
+          const senderId = message.sender?._id || message.sender;
+          const mine = Boolean(user) && senderId === user._id;
+
+          return (
+            <div
+              key={message._id}
+              className={`flex ${mine ? "justify-end" : "justify-start"}`}
+            >
+              <div
+                className={`max-w-[82%] rounded-2xl px-3.5 py-2 ${
+                  mine
+                    ? "rounded-ee-md bg-brand text-white"
+                    : "rounded-es-md bg-slate-100 text-slate-900"
+                }`}
+              >
+                {!mine && message.sender?.name && (
+                  <p className="text-xs font-bold text-brand-dark">
+                    {message.sender.name}
+                  </p>
+                )}
+                <p className="whitespace-pre-line wrap-break-word">
+                  {message.body}
+                </p>
+                {message.createdAt && (
+                  <p
+                    className={`mt-0.5 text-[0.6875rem] ${mine ? "text-white/75" : "text-muted"}`}
+                  >
+                    {formatTime(message.createdAt)}
+                  </p>
+                )}
+              </div>
+            </div>
+          );
+        })}
+        {loaded && messages.length === 0 && !error && (
+          <p className="py-10 text-center text-sm text-muted">
+            لا توجد رسائل بعد. ابدأ بالاتفاق على مكان اللقاء.
+          </p>
         )}
       </div>
-      {error && <p className="mt-4 text-red-600">{error}</p>}
-      <form onSubmit={sendMessage} className="mt-5 flex gap-2">
+
+      {error && <p className="alert alert-error mx-3 mb-2">{error}</p>}
+
+      <form
+        onSubmit={sendMessage}
+        className="flex gap-2 border-t border-line p-3"
+        style={{ paddingBottom: "calc(0.75rem + env(safe-area-inset-bottom))" }}
+      >
         <input
           value={body}
           onChange={(event) => setBody(event.target.value)}
           placeholder="اكتب رسالة..."
-          className="min-w-0 flex-1 rounded-lg border p-3"
+          aria-label="نص الرسالة"
+          className="field min-w-0 flex-1"
           maxLength={2000}
+          enterKeyHint="send"
+          autoComplete="off"
         />
         <button
-          disabled={sending}
-          className="rounded-lg bg-black px-4 py-3 text-white disabled:opacity-50"
+          disabled={sending || !body.trim()}
+          className="btn btn-primary"
+          aria-label="إرسال"
         >
-          إرسال
+          <Icon name="arrowForward" size={20} className="flip-ltr" />
+          <span className="hidden sm:inline">إرسال</span>
         </button>
       </form>
     </div>

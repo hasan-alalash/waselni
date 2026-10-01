@@ -3,6 +3,7 @@ export function validateRegisterInput(input = {}) {
   const email = normalizeEmail(input.email);
   const password = typeof input.password === "string" ? input.password : "";
   const phone = normalizeText(input.phone);
+  const gender = normalizeGender(input.gender);
 
   if (!name || !email || !password) {
     return { error: "الاسم والبريد الإلكتروني وكلمة المرور مطلوبة" };
@@ -16,7 +17,11 @@ export function validateRegisterInput(input = {}) {
     return { error: "كلمة المرور يجب أن تكون 8 أحرف على الأقل" };
   }
 
-  return { value: { name, email, password, phone } };
+  if (!gender) {
+    return { error: "اختر الجنس" };
+  }
+
+  return { value: { name, email, password, phone, gender } };
 }
 
 export function validateLoginInput(input = {}) {
@@ -121,12 +126,43 @@ export function validateRideInput(input = {}, options = {}) {
       fromLocation,
       toLocation,
       recurrence,
+      allowsSmoking: input.allowsSmoking === true,
+      allowsPets: input.allowsPets === true,
+      allowsMusic: input.allowsMusic !== false,
+      womenOnly: input.womenOnly === true,
+      bookingMode: input.bookingMode === "automatic" ? "automatic" : "manual",
+      waitlistEnabled: input.waitlistEnabled !== false,
       notes: normalizeText(input.notes),
-      stops: Array.isArray(input.stops)
-        ? input.stops.map(normalizeText).filter(Boolean)
-        : [],
+      ...normalizeStops(input.stops),
     },
   };
+}
+
+const MAX_STOPS = 8;
+
+// المحطة تُرسل كنص (اسم فقط) أو ككائن { name, lat, lng } مختار من الخريطة.
+// `stops` تحفظ الأسماء بالترتيب، و`stopPoints` تحفظ ما له إحداثيات صالحة.
+function normalizeStops(value) {
+  const stops = [];
+  const stopPoints = [];
+
+  for (const item of Array.isArray(value) ? value.slice(0, MAX_STOPS) : []) {
+    const name = normalizeText(typeof item === "string" ? item : item?.name);
+
+    if (!name) {
+      continue;
+    }
+
+    stops.push(name);
+
+    const location = typeof item === "string" ? null : normalizeLocation(item);
+
+    if (location) {
+      stopPoints.push({ name, ...location });
+    }
+  }
+
+  return { stops, stopPoints };
 }
 
 export function validateBookingInput(input = {}) {
@@ -138,6 +174,10 @@ export function validateBookingInput(input = {}) {
   }
 
   return { value: { rideId, seats } };
+}
+
+export function normalizeGender(value) {
+  return value === "male" || value === "female" ? value : "";
 }
 
 export function escapeRegex(value) {

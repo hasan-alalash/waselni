@@ -2,6 +2,14 @@ import connectDB from "@/app/lib/db";
 import User from "@/app/models/User";
 import { getAuthenticatedUserId } from "@/app/lib/auth";
 import { validateSameOrigin } from "@/app/lib/security";
+import { normalizeGender } from "@/app/lib/validation";
+
+// حقول داخلية لا تُرسل إلى المتصفح.
+const PRIVATE_USER_FIELDS =
+  "-password -tokenVersion -blockedUsers " +
+  "-passwordResetTokenHash -passwordResetExpires -passwordResetAttempts " +
+  "-emailVerificationTokenHash -emailVerificationExpires -emailVerificationAttempts " +
+  "-driverVerification.licenseImage";
 
 export async function GET() {
   try {
@@ -20,9 +28,7 @@ export async function GET() {
       );
     }
 
-    const user = await User.findById(userId).select(
-      "-password -passwordResetTokenHash -passwordResetExpires -tokenVersion",
-    );
+    const user = await User.findById(userId).select(PRIVATE_USER_FIELDS);
 
     if (!user) {
       return Response.json(
@@ -80,6 +86,7 @@ export async function PATCH(request) {
     const body = await request.json();
 
     const { name, phone, city, bio, profileImage, privacy } = body;
+    const gender = normalizeGender(body.gender);
 
     if (!name || !name.trim()) {
       return Response.json(
@@ -120,7 +127,21 @@ export async function PATCH(request) {
     user.phone = phone?.trim() || "";
     user.city = city?.trim() || "";
     user.bio = bio?.trim() || "";
-    user.profileImage = profileImage?.trim() || "";
+    // الصورة تُقبل فقط إن كانت الحالية أو ملفاً رفعه هذا المستخدم نفسه.
+    const nextImage =
+      typeof profileImage === "string" ? profileImage.trim() : "";
+    if (
+      nextImage === "" ||
+      nextImage === user.profileImage ||
+      nextImage.startsWith(`/uploads/profile-${userId}-`)
+    ) {
+      user.profileImage = nextImage;
+    }
+
+    // الجنس يُحدَّد مرة واحدة لأن الرحلات النسائية تعتمد عليه.
+    if (gender && !user.gender) {
+      user.gender = gender;
+    }
 
     if (privacy && typeof privacy === "object") {
       user.privacy = {
@@ -131,9 +152,7 @@ export async function PATCH(request) {
 
     await user.save();
 
-    const updatedUser = await User.findById(userId).select(
-      "-password -passwordResetTokenHash -passwordResetExpires -tokenVersion",
-    );
+    const updatedUser = await User.findById(userId).select(PRIVATE_USER_FIELDS);
 
     return Response.json(
       {

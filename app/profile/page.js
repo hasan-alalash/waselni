@@ -1,96 +1,97 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Suspense, useState } from "react";
 import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
+import EmailVerificationBanner from "@/app/components/EmailVerificationBanner";
+import Icon from "@/app/components/Icon";
+import PageSkeleton from "@/app/components/PageSkeleton";
 import Toast from "@/app/components/Toast";
 import { useUser } from "@/app/components/UserProvider";
-import PageSkeleton from "@/app/components/PageSkeleton";
+import { Avatar, ErrorState, Rating, VerifiedBadge } from "@/app/components/ui";
+
+const genderLabels = { male: "ذكر", female: "أنثى" };
 
 export default function ProfilePage() {
-  const { user, loading, setUser } = useUser();
+  return (
+    <Suspense fallback={<PageSkeleton variant="detail" />}>
+      <ProfileContent />
+    </Suspense>
+  );
+}
 
-  const [form, setForm] = useState({
-    name: "",
-    phone: "",
-    city: "",
-    bio: "",
-    profileImage: "",
-  });
+function ProfileContent() {
+  const { user, loading } = useUser();
 
-  const [saving, setSaving] = useState(false);
-  const [uploading, setUploading] = useState(false);
-  const [privacy, setPrivacy] = useState({
-    showEmail: true,
-    showPhone: false,
-  });
-
-  const [error, setError] = useState("");
-  const [success, setSuccess] = useState("");
-
-  useEffect(() => {
-    if (!user) {
-      return;
-    }
-
-    // Sync the controlled form with the shared user cache.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setForm({
-      name: user.name || "",
-      phone: user.phone || "",
-      city: user.city || "",
-      bio: user.bio || "",
-      profileImage: user.profileImage || "",
-    });
-    setPrivacy({
-      showEmail: user.privacy?.showEmail !== false,
-      showPhone: user.privacy?.showPhone === true,
-    });
-  }, [user]);
-
-  function handleChange(e) {
-    setForm({
-      ...form,
-      [e.target.name]: e.target.value,
-    });
+  if (loading) {
+    return <PageSkeleton variant="detail" />;
   }
 
-  async function handleSubmit(e) {
-    e.preventDefault();
+  if (!user) {
+    return (
+      <ErrorState
+        message="يجب تسجيل الدخول لعرض الملف الشخصي"
+        action={{ href: "/login", label: "تسجيل الدخول" }}
+      />
+    );
+  }
 
-    setError("");
-    setSuccess("");
+  // key يعيد تهيئة النموذج إذا تبدّل الحساب.
+  return <ProfileForm key={user._id} />;
+}
+
+function ProfileForm() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const { user, setUser, refreshUser } = useUser();
+  const [form, setForm] = useState({
+    name: user.name || "",
+    phone: user.phone || "",
+    city: user.city || "",
+    bio: user.bio || "",
+    gender: user.gender || "",
+  });
+  const [privacy, setPrivacy] = useState({
+    showEmail: user.privacy?.showEmail !== false,
+    showPhone: user.privacy?.showPhone === true,
+  });
+  const [saving, setSaving] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [toast, setToast] = useState(() => ({
+    message: searchParams.get("passwordChanged") ? "تم تغيير كلمة المرور" : "",
+    type: "success",
+  }));
+
+  function handleChange(event) {
+    setForm({ ...form, [event.target.name]: event.target.value });
+  }
+
+  async function handleSubmit(event) {
+    event.preventDefault();
     setSaving(true);
 
     try {
       const response = await fetch("/api/profile", {
         method: "PATCH",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({ ...form, privacy }),
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          ...form,
+          profileImage: user.profileImage,
+          privacy,
+        }),
       });
-
       const data = await response.json();
 
       if (!response.ok) {
-        setError(data.message);
+        setToast({ message: data.message, type: "error" });
         return;
       }
 
       setUser(data.user);
-
-      setForm({
-        name: data.user.name || "",
-        phone: data.user.phone || "",
-        city: data.user.city || "",
-        bio: data.user.bio || "",
-        profileImage: data.user.profileImage || "",
-      });
-
-      setSuccess("تم تحديث الملف الشخصي بنجاح");
+      setToast({ message: "تم تحديث الملف الشخصي", type: "success" });
     } catch (error) {
       console.error(error);
-      setError("حدث خطأ أثناء تحديث الملف الشخصي");
+      setToast({ message: "حدث خطأ أثناء تحديث الملف الشخصي", type: "error" });
     } finally {
       setSaving(false);
     }
@@ -98,6 +99,7 @@ export default function ProfilePage() {
 
   async function handleImageUpload(event) {
     const file = event.target.files?.[0];
+    event.target.value = "";
 
     if (!file) {
       return;
@@ -106,7 +108,6 @@ export default function ProfilePage() {
     const imageData = new FormData();
     imageData.append("file", file);
     setUploading(true);
-    setError("");
 
     try {
       const response = await fetch("/api/profile/image", {
@@ -116,234 +117,264 @@ export default function ProfilePage() {
       const data = await response.json();
 
       if (!response.ok) {
-        setError(data.message);
+        setToast({ message: data.message, type: "error" });
         return;
       }
 
-      setForm((currentForm) => ({
-        ...currentForm,
-        profileImage: data.profileImage,
-      }));
-      setSuccess("تم رفع الصورة. اضغط حفظ التعديلات لتثبيتها في الملف الشخصي.");
+      await refreshUser();
+      setToast({ message: "تم تحديث الصورة", type: "success" });
     } catch (error) {
       console.error(error);
-      setError("تعذر رفع الصورة");
+      setToast({ message: "تعذر رفع الصورة", type: "error" });
     } finally {
       setUploading(false);
     }
   }
 
-  if (loading) {
-    return <PageSkeleton variant="detail" />;
+  async function handleLogout() {
+    try {
+      await fetch("/api/logout", { method: "POST" });
+      setUser(null);
+      window.dispatchEvent(new Event("waselni-auth-changed"));
+      router.push("/");
+    } catch (error) {
+      console.error(error);
+    }
   }
 
-  if (error && !user) {
-    return (
-      <main className="flex min-h-screen items-center justify-center">
-        <p className="text-red-600">{error}</p>
-      </main>
-    );
-  }
+  const verificationStatus = user.driverVerification?.status || "none";
 
   return (
-    <main className="min-h-screen bg-gray-50 px-6 py-12">
+    <main className="page page-medium">
       <Toast
-        message={error || success}
-        type={error ? "error" : "success"}
-        onClose={() => {
-          setError("");
-          setSuccess("");
-        }}
+        message={toast.message}
+        type={toast.type}
+        onClose={() => setToast({ message: "", type: "success" })}
       />
-      <div className="mx-auto max-w-4xl">
-        <h1 className="text-3xl font-bold">الملف الشخصي</h1>
 
-        <div className="mt-8 grid gap-6 md:grid-cols-3">
-          {/* معلومات المستخدم */}
-          <div className="rounded-2xl bg-white p-6 shadow">
-            <div className="flex flex-col items-center text-center">
-              {user.profileImage ? (
-                <img
-                  src={user.profileImage}
-                  alt={user.name}
-                  className="h-32 w-32 rounded-full object-cover"
-                />
-              ) : (
-                <div className="flex h-32 w-32 items-center justify-center rounded-full bg-gray-200 text-4xl font-bold text-gray-500">
-                  {user.name?.charAt(0)}
-                </div>
+      <section className="card card-pad">
+        <div className="flex items-center gap-4">
+          <div className="relative">
+            <Avatar name={user.name} src={user.profileImage} size={76} />
+            <label
+              className="absolute -bottom-1 -left-1 flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border-2 border-white bg-brand text-white"
+              title="تغيير الصورة"
+            >
+              <Icon name="camera" size={17} />
+              <span className="sr-only">تغيير الصورة الشخصية</span>
+              <input
+                type="file"
+                accept="image/jpeg,image/png,image/webp,image/gif"
+                onChange={handleImageUpload}
+                disabled={uploading}
+                className="sr-only"
+              />
+            </label>
+          </div>
+          <div className="min-w-0 flex-1">
+            <h1 className="truncate text-xl font-extrabold">{user.name}</h1>
+            <p className="truncate text-sm text-muted" dir="ltr">
+              {user.email}
+            </p>
+            <div className="mt-1.5 flex flex-wrap items-center gap-2">
+              <Rating value={user.rating} />
+              <span className="text-sm text-muted">
+                {user.totalRides || 0} رحلة
+              </span>
+              {user.isVerifiedDriver && <VerifiedBadge compact />}
+              {user.emailVerified && (
+                <span className="badge badge-green">
+                  <Icon name="check" size={12} />
+                  البريد مؤكد
+                </span>
               )}
-
-              <h2 className="mt-4 text-xl font-bold">{user.name}</h2>
-
-              <p className="mt-1 text-sm text-gray-500">{user.email}</p>
-
-              <div className="mt-5 w-full space-y-3 border-t pt-5">
-                <div>
-                  <p className="text-sm text-gray-500">التقييم</p>
-
-                  <p className="font-bold">⭐ {user.rating || 0}</p>
-                </div>
-
-                <div>
-                  <p className="text-sm text-gray-500">عدد الرحلات</p>
-
-                  <p className="font-bold">{user.totalRides || 0}</p>
-                </div>
-
-                <div>
-                  <p className="text-sm text-gray-500">المدينة</p>
-
-                  <p className="font-bold">{user.city || "غير محددة"}</p>
-                </div>
-              </div>
             </div>
           </div>
+        </div>
+        {uploading && <p className="help">جاري رفع الصورة...</p>}
+      </section>
 
-          {/* تعديل البيانات */}
-          <div className="rounded-2xl bg-white p-6 shadow md:col-span-2">
-            <h2 className="text-xl font-bold">تعديل المعلومات</h2>
+      <div className="mt-3">
+        <EmailVerificationBanner />
+      </div>
 
-            <form onSubmit={handleSubmit} className="mt-6 space-y-5">
-              {/* الاسم */}
-              <div>
-                <label className="mb-2 block font-medium">الاسم</label>
+      <form onSubmit={handleSubmit} className="card card-pad mt-3 space-y-4">
+        <h2 className="section-title">المعلومات الشخصية</h2>
 
-                <input
-                  type="text"
-                  name="name"
-                  value={form.name}
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div>
+            <label htmlFor="name" className="label">
+              الاسم
+            </label>
+            <input
+              id="name"
+              type="text"
+              name="name"
+              autoComplete="name"
+              value={form.name}
+              onChange={handleChange}
+              className="field"
+              required
+            />
+          </div>
+          <div>
+            <label htmlFor="phone" className="label">
+              رقم الهاتف
+            </label>
+            <input
+              id="phone"
+              type="tel"
+              name="phone"
+              inputMode="tel"
+              autoComplete="tel"
+              dir="ltr"
+              value={form.phone}
+              onChange={handleChange}
+              className="field text-start"
+            />
+          </div>
+          <div>
+            <label htmlFor="city" className="label">
+              المدينة
+            </label>
+            <input
+              id="city"
+              type="text"
+              name="city"
+              value={form.city}
+              onChange={handleChange}
+              className="field"
+            />
+          </div>
+          <div>
+            <label htmlFor="gender" className="label">
+              الجنس
+            </label>
+            {user.gender ? (
+              <input
+                id="gender"
+                value={genderLabels[user.gender]}
+                disabled
+                className="field"
+              />
+            ) : (
+              <>
+                <select
+                  id="gender"
+                  name="gender"
+                  value={form.gender}
                   onChange={handleChange}
-                  className="w-full rounded-lg border px-4 py-3 outline-none focus:ring-2"
-                />
-              </div>
-
-              {/* البريد */}
-              <div>
-                <label className="mb-2 block font-medium">
-                  البريد الإلكتروني
-                </label>
-
-                <input
-                  type="email"
-                  value={user.email}
-                  disabled
-                  className="w-full rounded-lg border bg-gray-100 px-4 py-3 text-gray-500"
-                />
-              </div>
-
-              {/* الهاتف */}
-              <div>
-                <label className="mb-2 block font-medium">رقم الهاتف</label>
-
-                <input
-                  type="text"
-                  name="phone"
-                  value={form.phone}
-                  onChange={handleChange}
-                  className="w-full rounded-lg border px-4 py-3 outline-none focus:ring-2"
-                />
-              </div>
-
-              {/* المدينة */}
-              <div>
-                <label className="mb-2 block font-medium">المدينة</label>
-
-                <input
-                  type="text"
-                  name="city"
-                  value={form.city}
-                  onChange={handleChange}
-                  className="w-full rounded-lg border px-4 py-3 outline-none focus:ring-2"
-                />
-              </div>
-
-              {/* صورة الملف الشخصي */}
-              <div>
-                <label className="mb-2 block font-medium">
-                  صورة الملف الشخصي
-                </label>
-
-                <input
-                  type="file"
-                  accept="image/jpeg,image/png,image/webp,image/gif"
-                  onChange={handleImageUpload}
-                  className="w-full rounded-lg border px-4 py-3 outline-none focus:ring-2"
-                />
-                <p className="mt-1 text-sm text-gray-500">
-                  {uploading ? "جاري رفع الصورة..." : "الحد الأقصى 5MB"}
+                  className="field"
+                >
+                  <option value="">غير محدد</option>
+                  <option value="male">ذكر</option>
+                  <option value="female">أنثى</option>
+                </select>
+                <p className="help">
+                  مطلوب للرحلات النسائية، ولا يمكن تغييره بعد الحفظ.
                 </p>
-              </div>
-
-              <div className="space-y-3 rounded-xl border bg-gray-50 p-4">
-                <h3 className="font-bold">إعدادات الخصوصية</h3>
-                <label className="flex items-center gap-3">
-                  <input
-                    type="checkbox"
-                    checked={privacy.showEmail}
-                    onChange={(event) =>
-                      setPrivacy({
-                        ...privacy,
-                        showEmail: event.target.checked,
-                      })
-                    }
-                  />
-                  إظهار البريد الإلكتروني بعد قبول الحجز
-                </label>
-                <label className="flex items-center gap-3">
-                  <input
-                    type="checkbox"
-                    checked={privacy.showPhone}
-                    onChange={(event) =>
-                      setPrivacy({
-                        ...privacy,
-                        showPhone: event.target.checked,
-                      })
-                    }
-                  />
-                  إظهار رقم الهاتف بعد قبول الحجز
-                </label>
-              </div>
-
-              {/* النبذة */}
-              <div>
-                <label className="mb-2 block font-medium">نبذة عنك</label>
-
-                <textarea
-                  name="bio"
-                  value={form.bio}
-                  onChange={handleChange}
-                  maxLength={500}
-                  rows={5}
-                  placeholder="اكتب نبذة قصيرة عن نفسك..."
-                  className="w-full rounded-lg border px-4 py-3 outline-none focus:ring-2"
-                />
-
-                <p className="mt-1 text-sm text-gray-500">
-                  {form.bio.length}/500
-                </p>
-              </div>
-
-              {/* الرسائل */}
-              {/* زر الحفظ */}
-              <button
-                type="submit"
-                disabled={saving}
-                className="rounded-lg bg-black px-6 py-3 font-medium text-white disabled:opacity-50"
-              >
-                {saving ? "جاري الحفظ..." : "حفظ التعديلات"}
-              </button>
-
-              <Link
-                href="/change-password"
-                className="block text-sm font-bold text-blue-600 hover:underline"
-              >
-                تغيير كلمة المرور
-              </Link>
-            </form>
+              </>
+            )}
           </div>
         </div>
-      </div>
+
+        <div>
+          <label htmlFor="bio" className="label">
+            نبذة عنك
+          </label>
+          <textarea
+            id="bio"
+            name="bio"
+            value={form.bio}
+            onChange={handleChange}
+            maxLength={500}
+            rows={3}
+            placeholder="عرّف الركاب والسائقين بنفسك في سطرين..."
+            className="field"
+          />
+          <p className="help">{form.bio.length}/500</p>
+        </div>
+
+        <fieldset>
+          <legend className="label">الخصوصية</legend>
+          <label className="check">
+            <input
+              type="checkbox"
+              checked={privacy.showEmail}
+              onChange={(event) =>
+                setPrivacy({ ...privacy, showEmail: event.target.checked })
+              }
+            />
+            إظهار بريدي للطرف الآخر بعد قبول الحجز
+          </label>
+          <label className="check">
+            <input
+              type="checkbox"
+              checked={privacy.showPhone}
+              onChange={(event) =>
+                setPrivacy({ ...privacy, showPhone: event.target.checked })
+              }
+            />
+            إظهار رقم هاتفي للطرف الآخر بعد قبول الحجز
+          </label>
+        </fieldset>
+
+        <button
+          type="submit"
+          disabled={saving}
+          className="btn btn-primary btn-block sm:w-auto"
+        >
+          {saving ? "جاري الحفظ..." : "حفظ التعديلات"}
+        </button>
+      </form>
+
+      <nav
+        className="card mt-3 divide-y divide-line"
+        aria-label="إعدادات الحساب"
+      >
+        <SettingsLink
+          href="/driver-verification"
+          icon="shield"
+          label="توثيق السائق"
+          hint={
+            {
+              approved: "موثّق",
+              pending: "قيد المراجعة",
+              rejected: "مرفوض، أعد الإرسال",
+              none: "غير موثّق",
+            }[verificationStatus]
+          }
+        />
+        <SettingsLink
+          href={`/users/${user._id}`}
+          icon="user"
+          label="ملفي كما يراه الآخرون"
+        />
+        <SettingsLink
+          href="/change-password"
+          icon="lock"
+          label="تغيير كلمة المرور"
+        />
+        <button
+          type="button"
+          onClick={handleLogout}
+          className="flex min-h-14 w-full items-center gap-3 px-4 text-start font-bold text-red-600"
+        >
+          <Icon name="logout" size={20} />
+          تسجيل الخروج
+        </button>
+      </nav>
     </main>
+  );
+}
+
+function SettingsLink({ href, icon, label, hint }) {
+  return (
+    <Link href={href} className="flex min-h-14 items-center gap-3 px-4">
+      <Icon name={icon} size={20} className="text-slate-400" />
+      <span className="flex-1 font-bold">{label}</span>
+      {hint && <span className="text-sm text-muted">{hint}</span>}
+      <Icon name="arrowForward" size={17} className="flip-ltr text-slate-400" />
+    </Link>
   );
 }

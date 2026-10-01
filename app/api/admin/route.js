@@ -2,13 +2,31 @@ import mongoose from "mongoose";
 import connectDB from "@/app/lib/db";
 import ActivityLog from "@/app/models/ActivityLog";
 import Booking from "@/app/models/Booking";
+import Notification from "@/app/models/Notification";
 import Report from "@/app/models/Report";
 import Review from "@/app/models/Review";
 import Ride from "@/app/models/Ride";
 import User from "@/app/models/User";
 import { getAdminUser } from "@/app/lib/admin";
-import { enforceRateLimit, getRequestId, validateSameOrigin } from "@/app/lib/security";
+import {
+  cancelRide,
+  closeBooking,
+  deleteRide,
+  deleteUserAccount,
+  isLastActiveAdmin,
+  recalculateRating,
+} from "@/app/lib/adminActions";
+import {
+  enforceRateLimit,
+  getRequestId,
+  validateSameOrigin,
+} from "@/app/lib/security";
+import { countByPeriod, lastDays } from "@/app/lib/stats";
 
+const CHART_DAYS = 30;
+
+// نظرة عامة: الإحصائيات وقوائم ما ينتظر قرار المدير. القوائم الكاملة
+// للمستخدمين والرحلات والحجوزات لها مسارات فرعية مع بحث وصفحات.
 export async function GET() {
   try {
     await connectDB();
@@ -18,85 +36,124 @@ export async function GET() {
       return Response.json({ message: "غير مصرح لك" }, { status: 403 });
     }
 
-    const [users, rides, bookings, reports, reviews, revenue, recentActivity] =
-      await Promise.all([
-        User.countDocuments(),
-        Ride.countDocuments(),
-        Booking.countDocuments(),
-        Report.countDocuments({ status: "open" }),
-        Review.countDocuments(),
-        Booking.aggregate([
-          { $match: { status: { $in: ["accepted", "completed"] } } },
-          {
-            $lookup: {
-              from: "rides",
-              localField: "ride",
-              foreignField: "_id",
-              as: "ride",
-            },
+    const [
+      users,
+      admins,
+      suspendedUsers,
+      verifiedDrivers,
+      rides,
+      activeRides,
+      bookings,
+      reviews,
+      revenue,
+    ] = await Promise.all([
+      User.countDocuments(),
+      User.countDocuments({ role: "admin" }),
+      User.countDocuments({ status: "suspended" }),
+      User.countDocuments({ isVerifiedDriver: true }),
+      Ride.countDocuments(),
+      Ride.countDocuments({ status: "active", date: { $gte: new Date() } }),
+      Booking.countDocuments(),
+      Review.countDocuments(),
+      Booking.aggregate([
+        { $match: { status: { $in: ["accepted", "completed"] } } },
+        {
+          $lookup: {
+            from: Ride.collection.name,
+            localField: "ride",
+            foreignField: "_id",
+            as: "ride",
           },
-          { $unwind: "$ride" },
-          {
-            $group: {
-              _id: null,
-              total: { $sum: { $multiply: ["$seats", "$ride.price"] } },
-            },
+        },
+        { $unwind: "$ride" },
+        {
+          $group: {
+            _id: null,
+            total: { $sum: { $multiply: ["$seats", "$ride.price"] } },
           },
-        ]),
-        ActivityLog.find()
-          .populate("actor", "name email")
-          .sort({ createdAt: -1 })
-          .limit(30),
-      ]);
+        },
+      ]),
+    ]);
 
     const [
-      recentUsers,
-      recentRides,
-      recentBookings,
+      pendingVerifications,
       openReports,
       recentReviews,
+      blockedUsers,
+      recentActivity,
     ] = await Promise.all([
-      User.find()
-        .select("name email role status createdAt")
-        .sort({ createdAt: -1 })
-        .limit(20),
-      Ride.find()
-        .populate("driver", "name email")
-        .sort({ createdAt: -1 })
-        .limit(20),
-      Booking.find()
-        .populate("passenger", "name email")
-        .populate("ride", "from to date price")
-        .sort({ createdAt: -1 })
-        .limit(20),
+      User.find({ "driverVerification.status": "pending" })
+        .select(
+          "name email vehicle driverVerification.licenseNumber driverVerification.submittedAt",
+        )
+        .sort({ "driverVerification.submittedAt": 1 })
+        .limit(50),
       Report.find({ status: "open" })
-        .populate("reporter reportedUser", "name email")
+        .populate("reporter reportedUser", "name email status role")
         .sort({ createdAt: -1 })
-        .limit(20),
+        .limit(50),
       Review.find()
         .populate("reviewer reviewedUser", "name email")
         .sort({ createdAt: -1 })
-        .limit(20),
+        .limit(50),
+      User.find({ blockedUsers: { $exists: true, $not: { $size: 0 } } })
+        .select("name email blockedUsers")
+        .populate("blockedUsers", "name email")
+        .limit(50),
+      ActivityLog.find()
+        .populate("actor", "name email")
+        .sort({ createdAt: -1 })
+        .limit(50),
     ]);
 
-    const blockedUsers = await User.find({
-      blockedUsers: { $exists: true, $not: { $size: 0 } },
-    })
-      .select("name email blockedUsers")
-      .populate("blockedUsers", "name email");
+    const days = lastDays(CHART_DAYS);
+    const since = new Date(Date.now() - CHART_DAYS * 86400000);
+    const [dailyUsers, dailyRides, dailyBookings, bookingStatus, topRoutes] =
+      await Promise.all([
+        countByPeriod(User, { since }),
+        countByPeriod(Ride, { since }),
+        countByPeriod(Booking, { since }),
+        Booking.aggregate([{ $group: { _id: "$status", count: { $sum: 1 } } }]),
+        Ride.aggregate([
+          { $group: { _id: { from: "$from", to: "$to" }, count: { $sum: 1 } } },
+          { $sort: { count: -1, "_id.from": 1 } },
+          { $limit: 5 },
+        ]),
+      ]);
 
     return Response.json({
+      charts: {
+        daily: days.map((key) => ({
+          key,
+          users: dailyUsers[key] || 0,
+          rides: dailyRides[key] || 0,
+          bookings: dailyBookings[key] || 0,
+        })),
+        bookingStatus: bookingStatus.map((row) => ({
+          status: row._id,
+          count: row.count,
+        })),
+        topRoutes: topRoutes.map((row) => ({
+          from: row._id.from,
+          to: row._id.to,
+          count: row.count,
+        })),
+      },
+      adminId: admin._id,
       stats: {
         users,
+        admins,
+        suspendedUsers,
+        verifiedDrivers,
         rides,
+        activeRides,
         bookings,
-        reports,
         reviews,
+        reports: openReports.length,
+        pendingVerifications: pendingVerifications.length,
         revenue: revenue[0]?.total || 0,
       },
-      recentUsers,
-      recentRides,
-      recentBookings,
+      pendingVerifications,
       openReports,
       recentReviews,
       blockedUsers,
@@ -109,6 +166,102 @@ export async function GET() {
       { status: 500 },
     );
   }
+}
+
+function fail(message, status = 400) {
+  return { error: Response.json({ message }, { status }) };
+}
+
+async function handleUserAction(admin, id, action) {
+  if (id === admin._id.toString()) {
+    return fail("لا يمكنك تنفيذ هذا الإجراء على حسابك");
+  }
+
+  const target = await User.findById(id).select("role status");
+
+  if (!target) {
+    return { result: null };
+  }
+
+  // تعليق أو حذف أو إزالة صلاحية مدير لا تُنفَّذ إن كان آخر مدير فعّال.
+  if (
+    target.role === "admin" &&
+    ["suspend", "delete", "demote"].includes(action) &&
+    (await isLastActiveAdmin(id))
+  ) {
+    return fail("لا يمكن إزالة آخر مدير فعّال");
+  }
+
+  switch (action) {
+    case "suspend":
+      return {
+        result: await User.findByIdAndUpdate(id, { status: "suspended" }),
+      };
+    case "activate":
+      return { result: await User.findByIdAndUpdate(id, { status: "active" }) };
+    case "promote":
+      return { result: await User.findByIdAndUpdate(id, { role: "admin" }) };
+    case "demote":
+      return {
+        // تغيير الصلاحية يُسقط جلسات المدير السابق فوراً.
+        result: await User.findByIdAndUpdate(id, {
+          role: "user",
+          $inc: { tokenVersion: 1 },
+        }),
+      };
+    case "verify-email":
+      return {
+        result: await User.findByIdAndUpdate(id, {
+          emailVerified: true,
+          emailVerificationTokenHash: "",
+          emailVerificationExpires: null,
+        }),
+      };
+    case "revoke-verification":
+      return {
+        result: await User.findByIdAndUpdate(id, {
+          isVerifiedDriver: false,
+          "driverVerification.status": "none",
+          "driverVerification.note": "",
+        }),
+      };
+    case "delete":
+      return { result: await deleteUserAccount(id) };
+    default:
+      return fail("الإجراء غير صالح");
+  }
+}
+
+async function handleVerification(id, action, note) {
+  const approved = action === "approve";
+  const rejectionNote =
+    !approved && typeof note === "string" ? note.trim().slice(0, 300) : "";
+
+  // الشرط على الحالة يمنع مراجعة الطلب نفسه مرتين.
+  const result = await User.findOneAndUpdate(
+    { _id: id, "driverVerification.status": "pending" },
+    {
+      $set: {
+        "driverVerification.status": approved ? "approved" : "rejected",
+        "driverVerification.note": rejectionNote,
+        "driverVerification.reviewedAt": new Date(),
+        isVerifiedDriver: approved,
+      },
+    },
+    { new: true },
+  );
+
+  if (result) {
+    await Notification.create({
+      recipient: id,
+      type: "driver-verification",
+      message: approved
+        ? "تم توثيق حسابك كسائق. ستظهر شارة التوثيق على رحلاتك."
+        : `تعذر توثيق حسابك كسائق${rejectionNote ? `: ${rejectionNote}` : ""}. يمكنك إعادة إرسال الطلب.`,
+    });
+  }
+
+  return { result };
 }
 
 export async function PATCH(request) {
@@ -126,72 +279,65 @@ export async function PATCH(request) {
       return Response.json({ message: "غير مصرح لك" }, { status: 403 });
     }
 
-    const { resource, id, action } = await request.json();
+    const { resource, id, action, note } = await request.json();
 
     if (!mongoose.Types.ObjectId.isValid(id)) {
       return Response.json({ message: "المعرف غير صالح" }, { status: 400 });
     }
 
-    let result;
-    if (
-      resource === "user" &&
-      ["suspend", "activate", "delete"].includes(action)
+    let outcome;
+
+    if (resource === "user") {
+      outcome = await handleUserAction(admin, id, action);
+    } else if (
+      resource === "verification" &&
+      ["approve", "reject"].includes(action)
     ) {
-      if (id === admin._id.toString()) {
-        return Response.json(
-          { message: "لا يمكنك تعديل حسابك من هنا" },
-          { status: 400 },
-        );
-      }
-      if (action === "delete") result = await User.findByIdAndDelete(id);
-      else
-        result = await User.findByIdAndUpdate(
-          id,
-          { status: action === "suspend" ? "suspended" : "active" },
-          { new: true },
-        );
-    } else if (resource === "ride" && ["cancel", "delete"].includes(action)) {
-      if (action === "delete") result = await Ride.findByIdAndDelete(id);
-      else
-        result = await Ride.findByIdAndUpdate(
-          id,
-          { status: "cancelled" },
-          { new: true },
-        );
+      outcome = await handleVerification(id, action, note);
+    } else if (resource === "ride" && action === "cancel") {
+      const ride = await Ride.findOne({ _id: id, status: "active" });
+      if (ride) await cancelRide(ride);
+      outcome = { result: ride };
+    } else if (resource === "ride" && action === "delete") {
+      outcome = { result: await deleteRide(id) };
     } else if (
       resource === "booking" &&
       ["reject", "cancel"].includes(action)
     ) {
-      result = await Booking.findByIdAndUpdate(
-        id,
-        {
-          status: action === "reject" ? "rejected" : "cancelled",
-          $push: {
-            statusHistory: {
-              status: action === "reject" ? "rejected" : "cancelled",
-              changedBy: admin._id,
-            },
-          },
-        },
-        { new: true },
-      );
+      outcome = {
+        result: await closeBooking(
+          id,
+          action === "reject" ? "rejected" : "cancelled",
+          admin._id,
+        ),
+      };
     } else if (
       resource === "report" &&
       ["reviewed", "dismissed"].includes(action)
     ) {
-      result = await Report.findByIdAndUpdate(
-        id,
-        { status: action },
-        { new: true },
-      );
+      outcome = {
+        result: await Report.findOneAndUpdate(
+          { _id: id, status: "open" },
+          { status: action },
+        ),
+      };
     } else if (resource === "review" && action === "delete") {
-      result = await Review.findByIdAndDelete(id);
+      const review = await Review.findByIdAndDelete(id);
+      if (review) await recalculateRating(review.reviewedUser);
+      outcome = { result: review };
     } else {
-      return Response.json({ message: "الإجراء غير صالح" }, { status: 400 });
+      outcome = fail("الإجراء غير صالح");
     }
 
-    if (!result) {
-      return Response.json({ message: "العنصر غير موجود" }, { status: 404 });
+    if (outcome.error) {
+      return outcome.error;
+    }
+
+    if (!outcome.result) {
+      return Response.json(
+        { message: "العنصر غير موجود أو تغيّرت حالته" },
+        { status: 404 },
+      );
     }
 
     await ActivityLog.create({
@@ -202,6 +348,11 @@ export async function PATCH(request) {
       metadata: {
         requestId: getRequestId(request),
         userAgent: request.headers.get("user-agent") || "",
+        target:
+          outcome.result.email ||
+          (outcome.result.from
+            ? `${outcome.result.from} ← ${outcome.result.to}`
+            : ""),
       },
     });
 

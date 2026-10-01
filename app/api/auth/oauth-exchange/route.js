@@ -40,9 +40,23 @@ export async function POST(request) {
         email,
         password: await bcrypt.hash(`${email}-${crypto.randomUUID()}`, 10),
         profileImage: session.user.image || "",
+        emailVerified: true,
       });
-    } else if (!user.profileImage && session.user.image) {
-      user.profileImage = session.user.image;
+    } else if (
+      !user.emailVerified ||
+      (!user.profileImage && session.user.image)
+    ) {
+      if (!user.emailVerified) {
+        // حساب محلي لم يُؤكَّد بريده قد يكون أنشأه شخص آخر؛ تُبطل كلمة مروره
+        // وجلساته قبل تسليمه لمالك البريد الذي أكّده المزوّد.
+        user.password = await bcrypt.hash(
+          `${email}-${crypto.randomUUID()}`,
+          10,
+        );
+        user.tokenVersion = (user.tokenVersion || 0) + 1;
+        user.emailVerified = true;
+      }
+      user.profileImage = user.profileImage || session.user.image || "";
       await user.save();
     }
 

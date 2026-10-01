@@ -17,18 +17,17 @@ export async function GET() {
       );
     }
 
-    const bookings = await Booking.find()
+    const rideIds = await Ride.find({ driver: userId }).distinct("_id");
+
+    const bookings = await Booking.find({ ride: { $in: rideIds } })
       .populate({
         path: "ride",
-        match: {
-          driver: userId,
-        },
         populate: {
           path: "driver",
           select: "name email rating",
         },
       })
-      .populate("passenger", "name email phone rating privacy")
+      .populate("passenger", "name email phone rating privacy profileImage")
       .sort({ createdAt: -1 });
 
     const driverBookings = bookings.filter((booking) => booking.ride !== null);

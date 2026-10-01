@@ -5,6 +5,11 @@ import {
   hasValidImageSignature,
   validateSameOrigin,
 } from "../app/lib/security.js";
+import {
+  generateEmailCode,
+  hashEmailCode,
+  isEmailCodeMatch,
+} from "../app/lib/emailCodes.js";
 
 test("CSRF protection rejects a different origin", () => {
   const request = new Request("http://localhost:3000/api/profile", {
@@ -35,4 +40,16 @@ test("login rate limit returns 429 after the configured threshold", () => {
   }
 
   assert.equal(enforceRateLimit(request, "login")?.status, 429);
+});
+
+test("email codes are 6 digits and only match their own user and purpose", () => {
+  const code = generateEmailCode();
+  const hash = hashEmailCode("user-1", "verify", code);
+
+  assert.match(code, /^\d{6}$/);
+  assert.equal(isEmailCodeMatch(hash, "user-1", "verify", code), true);
+  assert.equal(isEmailCodeMatch(hash, "user-2", "verify", code), false);
+  assert.equal(isEmailCodeMatch(hash, "user-1", "reset", code), false);
+  assert.equal(isEmailCodeMatch(hash, "user-1", "verify", "abc123"), false);
+  assert.equal(isEmailCodeMatch("", "user-1", "verify", code), false);
 });

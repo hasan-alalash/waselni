@@ -1,10 +1,22 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { signIn } from "next-auth/react";
 import Toast from "@/app/components/Toast";
+import GoogleMark from "@/app/components/GoogleMark";
+
+function getPasswordStrength(password) {
+  if (!password) return null;
+  if (password.length < 8) return { label: "ضعيفة", level: 1 };
+  if (password.length >= 12 && /\d/.test(password) && /\D/.test(password)) {
+    return { label: "قوية", level: 3 };
+  }
+  return { label: "متوسطة", level: 2 };
+}
+
+const strengthColors = ["", "bg-red-500", "bg-amber-500", "bg-emerald-500"];
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -12,29 +24,26 @@ export default function RegisterPage() {
     name: "",
     email: "",
     phone: "",
+    gender: "",
     password: "",
     confirmPassword: "",
   });
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
-
-  const passwordStrength = useMemo(() => {
-    if (!form.password) return "";
-    if (form.password.length < 8) return "ضعيفة";
-    if (form.password.length >= 12 && /\d/.test(form.password)) return "قوية";
-    return "متوسطة";
-  }, [form.password]);
+  const strength = getPasswordStrength(form.password);
 
   function handleChange(event) {
-    setForm({
-      ...form,
-      [event.target.name]: event.target.value,
-    });
+    setForm({ ...form, [event.target.name]: event.target.value });
   }
 
   async function handleSubmit(event) {
     event.preventDefault();
     setError("");
+
+    if (!form.gender) {
+      setError("اختر الجنس");
+      return;
+    }
 
     if (form.password !== form.confirmPassword) {
       setError("تأكيد كلمة المرور غير مطابق");
@@ -51,13 +60,16 @@ export default function RegisterPage() {
           name: form.name,
           email: form.email,
           phone: form.phone,
+          gender: form.gender,
           password: form.password,
         }),
       });
       const data = await response.json();
 
       if (response.ok) {
-        router.push("/login?registered=1");
+        router.push(
+          `/verify-email?email=${encodeURIComponent(form.email.trim())}`,
+        );
       } else {
         setError(data.message);
       }
@@ -70,98 +82,175 @@ export default function RegisterPage() {
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-[var(--background)] px-4 py-10">
+    <main className="page-auth">
       <Toast message={error} onClose={() => setError("")} />
-      <div className="surface w-full max-w-md p-6 sm:p-8">
-        <p className="text-sm font-bold text-teal-700">انضم إلى وصلني</p>
-        <h1 className="mt-2 text-3xl font-black text-slate-950">إنشاء حساب</h1>
-        <p className="mt-2 text-sm text-gray-600">
-          رقم الهاتف اختياري حالياً ولا يحتاج إلى توثيق.
+      <div className="card card-pad w-full max-w-md">
+        <p className="eyebrow">انضم إلى وصلني</p>
+        <h1 className="page-title">إنشاء حساب</h1>
+        <p className="page-subtitle">
+          سنرسل رمز تأكيد إلى بريدك الإلكتروني بعد التسجيل.
         </p>
 
-        <form onSubmit={handleSubmit} className="mt-6 space-y-4">
-          <input
-            type="text"
-            name="name"
-            placeholder="الاسم"
-            value={form.name}
-            onChange={handleChange}
-            className="field w-full"
-            required
-          />
-          <input
-            type="email"
-            name="email"
-            placeholder="البريد الإلكتروني"
-            value={form.email}
-            onChange={handleChange}
-            className="field w-full"
-            required
-          />
-          <input
-            type="tel"
-            name="phone"
-            placeholder="رقم الهاتف - اختياري"
-            value={form.phone}
-            onChange={handleChange}
-            className="field w-full"
-          />
+        <form onSubmit={handleSubmit} className="mt-5 space-y-4">
           <div>
+            <label htmlFor="name" className="label">
+              الاسم الكامل
+            </label>
             <input
+              id="name"
+              type="text"
+              name="name"
+              autoComplete="name"
+              value={form.name}
+              onChange={handleChange}
+              className="field"
+              required
+            />
+          </div>
+
+          <div>
+            <label htmlFor="email" className="label">
+              البريد الإلكتروني
+            </label>
+            <input
+              id="email"
+              type="email"
+              name="email"
+              inputMode="email"
+              autoComplete="email"
+              dir="ltr"
+              placeholder="name@example.com"
+              value={form.email}
+              onChange={handleChange}
+              className="field text-start"
+              required
+            />
+          </div>
+
+          <div>
+            <label htmlFor="phone" className="label">
+              رقم الهاتف{" "}
+              <span className="font-medium text-muted">(اختياري)</span>
+            </label>
+            <input
+              id="phone"
+              type="tel"
+              name="phone"
+              inputMode="tel"
+              autoComplete="tel"
+              dir="ltr"
+              value={form.phone}
+              onChange={handleChange}
+              className="field text-start"
+            />
+          </div>
+
+          <fieldset>
+            <legend className="label">الجنس</legend>
+            <div className="grid grid-cols-2 gap-2">
+              {[
+                ["male", "ذكر"],
+                ["female", "أنثى"],
+              ].map(([value, label]) => (
+                <label
+                  key={value}
+                  className={`chip justify-center ${form.gender === value ? "chip-active" : ""}`}
+                >
+                  <input
+                    type="radio"
+                    name="gender"
+                    value={value}
+                    checked={form.gender === value}
+                    onChange={handleChange}
+                    className="sr-only"
+                  />
+                  {label}
+                </label>
+              ))}
+            </div>
+            <p className="help">
+              يُستخدم لإتاحة الرحلات النسائية ولا يمكن تغييره لاحقاً.
+            </p>
+          </fieldset>
+
+          <div>
+            <label htmlFor="password" className="label">
+              كلمة المرور
+            </label>
+            <input
+              id="password"
               type="password"
               name="password"
-              placeholder="كلمة المرور - 8 أحرف على الأقل"
+              autoComplete="new-password"
               value={form.password}
               onChange={handleChange}
-              className="field w-full"
+              className="field"
               minLength={8}
               required
             />
-            {passwordStrength && (
-              <p className="mt-1 text-sm text-gray-500">
-                قوة كلمة المرور: {passwordStrength}
-              </p>
+            {strength ? (
+              <div className="mt-2 flex items-center gap-2">
+                <div className="flex flex-1 gap-1" aria-hidden="true">
+                  {[1, 2, 3].map((level) => (
+                    <span
+                      key={level}
+                      className={`h-1.5 flex-1 rounded-full ${level <= strength.level ? strengthColors[strength.level] : "bg-slate-200"}`}
+                    />
+                  ))}
+                </div>
+                <span className="text-xs font-bold text-muted">
+                  {strength.label}
+                </span>
+              </div>
+            ) : (
+              <p className="help">8 أحرف على الأقل.</p>
             )}
           </div>
-          <input
-            type="password"
-            name="confirmPassword"
-            placeholder="تأكيد كلمة المرور"
-            value={form.confirmPassword}
-            onChange={handleChange}
-            className="field w-full"
-            minLength={8}
-            required
-          />
+
+          <div>
+            <label htmlFor="confirmPassword" className="label">
+              تأكيد كلمة المرور
+            </label>
+            <input
+              id="confirmPassword"
+              type="password"
+              name="confirmPassword"
+              autoComplete="new-password"
+              value={form.confirmPassword}
+              onChange={handleChange}
+              className="field"
+              minLength={8}
+              required
+            />
+          </div>
+
           <button
             type="submit"
             disabled={loading}
-            className="btn-brand w-full rounded-xl p-3 font-bold disabled:opacity-50"
+            className="btn btn-primary btn-lg btn-block"
           >
             {loading ? "جاري إنشاء الحساب..." : "إنشاء حساب"}
           </button>
         </form>
 
-        <div className="my-5 flex items-center gap-3 text-sm text-gray-400">
-          <span className="h-px flex-1 bg-gray-200" />
+        <div className="my-5 flex items-center gap-3 text-sm text-muted">
+          <span className="divider flex-1" />
           <span>أو</span>
-          <span className="h-px flex-1 bg-gray-200" />
+          <span className="divider flex-1" />
         </div>
 
         <button
           type="button"
           onClick={() => signIn("google", { callbackUrl: "/oauth/complete" })}
-          className="w-full rounded-xl border border-slate-200 px-4 py-3 text-center font-bold hover:border-teal-300 hover:bg-teal-50"
+          className="btn btn-secondary btn-block"
         >
+          <GoogleMark />
           إنشاء حساب عبر Google
         </button>
 
-        <p className="mt-5 text-center text-sm text-gray-600">
+        <p className="mt-5 text-center text-sm text-muted">
           لديك حساب؟{" "}
-          <Link
-            href="/login"
-            className="font-bold text-blue-600 hover:underline"
-          >
+          <Link href="/login" className="link">
             تسجيل الدخول
           </Link>
         </p>

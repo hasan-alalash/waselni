@@ -1,180 +1,194 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import Link from "next/link";
+import EmailVerificationBanner from "@/app/components/EmailVerificationBanner";
+import Icon from "@/app/components/Icon";
+import { useUser } from "@/app/components/UserProvider";
+import { ErrorState } from "@/app/components/ui";
+import { BarChart, toSeries } from "@/app/components/charts";
+import { formatPrice, formatRating } from "@/app/lib/format";
+import { useApi } from "@/app/lib/useApi";
 import DashboardSkeleton from "./DashboardSkeleton";
 
+const shortcuts = [
+  { href: "/rides", icon: "search", label: "ابحث عن رحلة" },
+  { href: "/my-rides", icon: "car", label: "رحلاتي" },
+  { href: "/bookings", icon: "ticket", label: "حجوزاتي" },
+  { href: "/profile", icon: "edit", label: "تعديل ملفي الشخصي" },
+];
+
 export default function DashboardPage() {
-  const [data, setData] = useState(null);
-
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-
-  useEffect(() => {
-    async function loadDashboard() {
-      try {
-        const response = await fetch("/api/dashboard");
-
-        const result = await response.json();
-
-        if (!response.ok) {
-          setError(result.message);
-          return;
-        }
-
-        setData(result);
-      } catch (error) {
-        console.error(error);
-
-        setError("حدث خطأ أثناء تحميل لوحة التحكم");
-      } finally {
-        setLoading(false);
-      }
-    }
-
-    loadDashboard();
-  }, []);
-
-  if (loading) {
-    return <DashboardSkeleton />;
-  }
+  const { data, error } = useApi("/api/dashboard");
+  const { user } = useUser();
 
   if (error) {
     return (
-      <main className="flex min-h-screen items-center justify-center">
-        <div className="text-center">
-          <p className="text-red-600">{error}</p>
-
-          <Link
-            href="/login"
-            className="mt-4 inline-block rounded-lg bg-black px-5 py-2 text-white"
-          >
-            تسجيل الدخول
-          </Link>
-        </div>
-      </main>
+      <ErrorState
+        message={error}
+        action={{ href: "/login", label: "تسجيل الدخول" }}
+      />
     );
   }
 
+  if (!data) {
+    return <DashboardSkeleton />;
+  }
+
+  const verificationStatus = user?.driverVerification?.status || "none";
+
   return (
-    <main className="min-h-screen bg-gray-50 px-6 py-10">
-      <div className="mx-auto max-w-6xl">
-        {/* الترحيب */}
-        <div className="mb-8">
-          <h1 className="text-3xl font-bold">أهلاً {data.user.name} 👋</h1>
+    <main className="page">
+      <p className="eyebrow">لوحة التحكم</p>
+      <h1 className="page-title">أهلاً {data.user.name}</h1>
 
-          <p className="mt-2 text-gray-500">
-            من هنا يمكنك إدارة رحلاتك وحجوزاتك.
-          </p>
-        </div>
+      <div className="mt-4 space-y-3">
+        <EmailVerificationBanner />
 
-        {/* الإحصائيات */}
-        <div className="grid gap-6 md:grid-cols-3">
-          {/* رحلاتي */}
-          <div className="rounded-2xl bg-white p-6 shadow">
-            <p className="text-sm text-gray-500">رحلاتي</p>
-
-            <p className="mt-2 text-3xl font-bold">{data.ridesCount}</p>
-
-            <p className="mt-2 text-sm text-gray-400">الرحلات التي أضفتها</p>
-          </div>
-
-          {/* حجوزاتي */}
-          <div className="rounded-2xl bg-white p-6 shadow">
-            <p className="text-sm text-gray-500">حجوزاتي</p>
-
-            <p className="mt-2 text-3xl font-bold">{data.bookingsCount}</p>
-
-            <p className="mt-2 text-sm text-gray-400">الرحلات التي حجزتها</p>
-          </div>
-
-          {/* التقييم */}
-          <div className="rounded-2xl bg-white p-6 shadow">
-            <p className="text-sm text-gray-500">التقييم</p>
-
-            <p className="mt-2 text-3xl font-bold">
-              ⭐ {data.user.rating || 0}
-            </p>
-
-            <p className="mt-2 text-sm text-gray-400">تقييمك الحالي</p>
-          </div>
-        </div>
-
-        {/* طلبات الحجز */}
-        <div className="mt-8 rounded-2xl bg-white p-6 shadow">
-          <div className="flex items-center justify-between">
-            <div>
-              <h2 className="text-xl font-bold">طلبات الحجز</h2>
-
-              <p className="mt-1 text-sm text-gray-500">
-                الطلبات المرتبطة برحلاتك
-              </p>
-            </div>
-
-            <Link
-              href="/bookings/requests"
-              className="text-sm font-bold text-blue-600 hover:underline"
-            >
-              عرض الكل
-            </Link>
-          </div>
-
-          <div className="mt-6">
-            {data.pendingRequestsCount === 0 ? (
-              <p className="text-gray-500">
-                لا توجد طلبات حجز بانتظار المراجعة.
-              </p>
-            ) : (
-              <p className="text-gray-700">
-                لديك <strong>{data.pendingRequestsCount}</strong> طلب حجز
-                بانتظار المراجعة.
-              </p>
-            )}
-          </div>
-        </div>
-
-        {/* الإجراءات السريعة */}
-        <div className="mt-8 rounded-2xl bg-white p-8 shadow">
-          <h2 className="text-2xl font-bold">الإجراءات السريعة</h2>
-
-          <div className="mt-6 grid gap-4 md:grid-cols-2">
-            <Link
-              href="/rides/create"
-              className="rounded-xl bg-black px-6 py-4 text-center font-bold text-white transition hover:bg-gray-800"
-            >
-              + إضافة رحلة
-            </Link>
-
-            <Link
-              href="/rides"
-              className="rounded-xl border border-gray-300 px-6 py-4 text-center font-bold transition hover:bg-gray-50"
-            >
-              البحث عن رحلة
-            </Link>
-
-            <Link
-              href="/my-rides"
-              className="rounded-xl border border-gray-300 px-6 py-4 text-center font-bold transition hover:bg-gray-50"
-            >
-              رحلاتي
-            </Link>
-
-            <Link
-              href="/bookings"
-              className="rounded-xl border border-gray-300 px-6 py-4 text-center font-bold transition hover:bg-gray-50"
-            >
-              حجوزاتي
-            </Link>
-
-            <Link
-              href="/bookings/requests"
-              className="rounded-xl border border-gray-300 px-6 py-4 text-center font-bold transition hover:bg-gray-50 md:col-span-2"
-            >
-              طلبات الحجز
-            </Link>
-          </div>
-        </div>
+        {data.pendingRequestsCount > 0 && (
+          <Link
+            href="/bookings/requests"
+            className="alert alert-info flex items-center gap-3"
+          >
+            <Icon name="inbox" size={20} />
+            <span className="flex-1 font-bold">
+              لديك {data.pendingRequestsCount} طلب حجز بانتظار ردّك
+            </span>
+            <Icon name="arrowForward" size={18} className="flip-ltr" />
+          </Link>
+        )}
       </div>
+
+      <Link
+        href="/rides/create"
+        className="mt-4 flex items-center gap-4 rounded-2xl bg-brand p-5 text-white shadow-lg shadow-blue-900/15"
+      >
+        <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-white/15">
+          <Icon name="plus" size={26} />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-lg font-extrabold">انشر رحلة جديدة</span>
+          <span className="block text-sm text-white/80">
+            شارك المقاعد الفارغة وخفّف تكلفة الطريق
+          </span>
+        </span>
+        <Icon name="arrowForward" size={20} className="flip-ltr" />
+      </Link>
+
+      <div className="mt-4 grid grid-cols-3 gap-3">
+        <Stat label="رحلاتي" value={data.ridesCount} href="/my-rides" />
+        <Stat label="حجوزاتي" value={data.bookingsCount} href="/bookings" />
+        <Stat
+          label="تقييمي"
+          value={formatRating(data.user.rating)}
+          href={`/users/${data.user._id}`}
+        />
+      </div>
+
+      <h2 className="section-title mt-6">وصول سريع</h2>
+      <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
+        {shortcuts.map((shortcut) => (
+          <Link
+            key={shortcut.href}
+            href={shortcut.href}
+            className="card card-link flex flex-col items-start gap-3 p-4"
+          >
+            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-soft text-brand">
+              <Icon name={shortcut.icon} size={21} />
+            </span>
+            <span className="font-bold">{shortcut.label}</span>
+          </Link>
+        ))}
+      </div>
+
+      {data.insights && (
+        <>
+          <h2 className="section-title mt-6">نشاطي</h2>
+          <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <Insight
+              label="رحلات أكملتها"
+              value={data.insights.completedRides}
+            />
+            <Insight label="ركاب أوصلتهم" value={data.insights.passengers} />
+            <Insight
+              label="دخلي كسائق"
+              value={formatPrice(data.insights.earnings)}
+            />
+            <Insight
+              label="إنفاقي كراكب"
+              value={formatPrice(data.insights.spending)}
+            />
+          </div>
+          <div className="mt-3 grid gap-3 lg:grid-cols-2">
+            <BarChart
+              title="رحلاتي كسائق · آخر 6 أشهر"
+              unit="رحلة"
+              data={toSeries(data.insights.monthly, "rides")}
+            />
+            <BarChart
+              title="حجوزاتي المؤكدة · آخر 6 أشهر"
+              unit="حجز"
+              data={toSeries(data.insights.monthly, "bookings")}
+            />
+          </div>
+          <p className="help mt-2">
+            الدخل والإنفاق محسوبان من الحجوزات المقبولة والمكتملة (عدد المقاعد ×
+            سعر المقعد).
+          </p>
+        </>
+      )}
+
+      {verificationStatus !== "approved" && (
+        <Link
+          href="/driver-verification"
+          className="card card-link mt-4 flex items-center gap-3 p-4"
+        >
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600">
+            <Icon name="shield" size={22} />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block font-extrabold">
+              {verificationStatus === "pending"
+                ? "طلب التوثيق قيد المراجعة"
+                : verificationStatus === "rejected"
+                  ? "تعذر توثيق حسابك، أعد المحاولة"
+                  : "وثّق حسابك كسائق"}
+            </span>
+            <span className="block text-sm text-muted">
+              شارة التوثيق تزيد ثقة الركاب برحلاتك
+            </span>
+          </span>
+          <Icon
+            name="arrowForward"
+            size={18}
+            className="flip-ltr text-slate-400"
+          />
+        </Link>
+      )}
+
+      {user?.role === "admin" && (
+        <Link href="/admin" className="btn btn-secondary btn-block mt-4">
+          <Icon name="lock" size={18} />
+          لوحة الإدارة
+        </Link>
+      )}
     </main>
+  );
+}
+
+function Insight({ label, value }) {
+  return (
+    <div className="card p-3 sm:p-4">
+      <p className="text-xs font-bold text-muted sm:text-sm">{label}</p>
+      <p className="mt-1 truncate text-lg font-extrabold">{value}</p>
+    </div>
+  );
+}
+
+function Stat({ label, value, href }) {
+  return (
+    <Link href={href} className="card card-link p-3 text-center sm:p-4">
+      <p className="text-2xl font-extrabold text-brand">{value}</p>
+      <p className="mt-0.5 text-xs font-bold text-muted sm:text-sm">{label}</p>
+    </Link>
   );
 }

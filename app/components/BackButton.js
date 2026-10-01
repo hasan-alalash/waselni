@@ -1,31 +1,41 @@
 "use client";
 
 import { usePathname, useRouter } from "next/navigation";
+import Icon from "./Icon";
 
 const fallbackRoutes = [
   ["/admin", "/dashboard"],
-  ["/dashboard", "/"],
-  ["/profile", "/dashboard"],
-  ["/notifications", "/dashboard"],
-  ["/bookings", "/dashboard"],
-  ["/my-rides", "/dashboard"],
+  ["/driver-verification", "/profile"],
+  ["/bookings/", "/bookings"],
   ["/rides/create", "/my-rides"],
   ["/rides/", "/rides"],
-  ["/rides", "/"],
   ["/users/", "/rides"],
-  ["/login", "/"],
-  ["/register", "/"],
   ["/forgot-password", "/login"],
   ["/reset-password", "/login"],
+  ["/verify-email", "/login"],
   ["/change-password", "/profile"],
+  ["/notifications", "/dashboard"],
+  ["/my-rides", "/dashboard"],
   ["/oauth/", "/login"],
+];
+
+// الصفحات الرئيسية يوصل إليها شريط التنقل، فلا تحتاج زر رجوع.
+const rootPages = [
+  "/",
+  "/rides",
+  "/dashboard",
+  "/bookings",
+  "/profile",
+  "/login",
+  "/register",
+  "/onboarding",
 ];
 
 export default function BackButton() {
   const pathname = usePathname();
   const router = useRouter();
 
-  if (!pathname || pathname === "/") {
+  if (!pathname || rootPages.includes(pathname)) {
     return null;
   }
 
@@ -42,16 +52,14 @@ export default function BackButton() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-7xl px-4 pt-4 sm:px-6 lg:px-8">
+    <div className="mx-auto w-full max-w-6xl px-4 pt-3 sm:px-6">
       <button
         type="button"
         onClick={goBack}
-        className="group inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-bold text-slate-600 shadow-sm hover:border-teal-200 hover:bg-teal-50 hover:text-teal-800"
+        className="btn btn-sm btn-ghost -mx-2 text-slate-600"
         aria-label="العودة إلى الصفحة السابقة"
       >
-        <span className="text-lg leading-none transition-transform group-hover:-translate-x-0.5">
-          ←
-        </span>
+        <Icon name="arrowBack" size={18} className="flip-ltr" />
         رجوع
       </button>
     </div>

@@ -1,79 +1,148 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { use, useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import dynamic from "next/dynamic";
-import RouteSummary from "@/app/components/RouteSummary";
+import Icon from "@/app/components/Icon";
 import Toast from "@/app/components/Toast";
 import PageSkeleton from "@/app/components/PageSkeleton";
+import { useUser } from "@/app/components/UserProvider";
+import { ErrorState, StatusBadge } from "@/app/components/ui";
+import { formatDay, formatPrice, formatTime } from "@/app/lib/format";
+import { fetchRoute, hasCoordinates } from "@/app/lib/geo";
+import { useApi } from "@/app/lib/useApi";
+import {
+  useDriverLocation,
+  useLocationSharing,
+} from "@/app/lib/useLiveLocation";
+import {
+  DriverCard,
+  ReviewsCard,
+  RouteTimeline,
+  SafetyCard,
+  SharingCard,
+  SummaryCard,
+  TrackingCard,
+} from "./RideSections";
 
 const RideMap = dynamic(() => import("@/app/components/RideMap"), {
   ssr: false,
   loading: () => (
-    <div className="loading-block">
+    <div className="loading-block map-hero">
       <span className="loading-spinner" aria-hidden="true" />
       <span>يتم تجهيز الخريطة</span>
     </div>
   ),
 });
 
+const bookingStatusText = {
+  pending: "طلبك بانتظار موافقة السائق.",
+  accepted: "حجزك مؤكَّد في هذه الرحلة.",
+  waitlisted: "أنت في قائمة الانتظار لهذه الرحلة.",
+};
+
 export default function RideDetailsPage({ params }) {
-  const [ride, setRide] = useState(null);
+  const { id } = use(params);
+  const router = useRouter();
+  const { user } = useUser();
+  const { data, error: loadError, reload } = useApi(`/api/rides/${id}`);
   const [seats, setSeats] = useState(1);
+  const [booking, setBooking] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
+  const [route, setRoute] = useState(null);
+
+  const ride = data?.ride;
+  const viewerBooking = data?.viewerBooking;
+  const hasMap =
+    hasCoordinates(ride?.fromLocation) && hasCoordinates(ride?.toLocation);
+  // مفتاح نصي ثابت حتى لا يُعاد طلب المسار مع كل إعادة رسم.
+  const pointsKey = hasMap
+    ? [ride.fromLocation, ...(ride.stopPoints || []), ride.toLocation]
+        .map((point) => `${point.lat},${point.lng}`)
+        .join(";")
+    : "";
 
   useEffect(() => {
-    async function getRide() {
-      try {
-        const { id } = await params;
+    if (!pointsKey) return undefined;
 
-        const response = await fetch(`/api/rides/${id}`);
+    let cancelled = false;
+    const points = pointsKey.split(";").map((pair) => {
+      const [lat, lng] = pair.split(",").map(Number);
+      return { lat, lng };
+    });
 
-        const data = await response.json();
+    fetchRoute(points).then((result) => {
+      if (!cancelled) setRoute(result);
+    });
 
-        if (response.ok) {
-          setRide(data.ride);
-        } else {
-          setError(data.message);
-        }
-      } catch (error) {
-        setError("حدث خطأ أثناء جلب الرحلة");
-      }
-    }
+    return () => {
+      cancelled = true;
+    };
+  }, [pointsKey]);
 
-    getRide();
-  }, [params]);
+  const isOwner = Boolean(user && ride && ride.driver?._id === user._id);
+  const canTrack =
+    ride?.status === "active" && viewerBooking?.status === "accepted";
+  const sharing = useLocationSharing(id);
+  const live = useDriverLocation(id, canTrack);
 
   async function handleBooking() {
     setMessage("");
     setError("");
+    setBooking(true);
 
-    const response = await fetch("/api/bookings", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        rideId: ride._id,
-        seats: Number(seats),
-      }),
-    });
+    try {
+      const response = await fetch("/api/bookings", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ rideId: ride._id, seats }),
+      });
+      const result = await response.json();
 
-    const data = await response.json();
-
-    if (response.ok) {
-      setMessage(data.message);
-    } else {
-      setError(data.message);
+      if (response.ok) {
+        setMessage(result.message);
+        reload();
+      } else if (response.status === 401) {
+        router.push("/login");
+      } else {
+        setError(result.message);
+      }
+    } catch (requestError) {
+      console.error(requestError);
+      setError("تعذر الاتصال بالخادم");
+    } finally {
+      setBooking(false);
     }
   }
 
-  if (error) {
+  async function handleShare() {
+    const shareData = {
+      title: `رحلة من ${ride.from} إلى ${ride.to}`,
+      text: `رحلة من ${ride.from} إلى ${ride.to} · ${formatDay(ride.date)} ${formatTime(ride.date)}`,
+      url: window.location.href,
+    };
+
+    try {
+      if (navigator.share) {
+        await navigator.share(shareData);
+      } else {
+        await navigator.clipboard.writeText(shareData.url);
+        setError("");
+        setMessage("تم نسخ رابط الرحلة");
+      }
+    } catch {
+      // أغلق المستخدم نافذة المشاركة؛ لا شيء يُعرض.
+    }
+  }
+
+  if (loadError) {
     return (
-      <main className="flex min-h-screen items-center justify-center">
-        <p className="text-red-600">{error}</p>
-      </main>
+      <ErrorState
+        message={loadError}
+        action={{ href: "/rides", label: "العودة إلى الرحلات" }}
+      />
     );
   }
 
@@ -81,8 +150,56 @@ export default function RideDetailsPage({ params }) {
     return <PageSkeleton variant="detail" />;
   }
 
+  const departed = new Date(ride.date) <= new Date();
+  const isBookable = ride.status === "active" && !departed;
+  const isFull = ride.availableSeats < 1;
+  const maxSeats = Math.max(1, ride.availableSeats);
+  const blockedByGender =
+    ride.womenOnly && user && !isOwner && user.gender !== "female";
+  const canBook = !isOwner && isBookable && !viewerBooking;
+
+  const driverPosition = isOwner
+    ? sharing.position
+    : live?.active
+      ? live.location
+      : null;
+  const driverStale = !isOwner && Boolean(live?.stale);
+  const liveLabel = driverPosition
+    ? isOwner
+      ? "تشارك موقعك"
+      : driverStale
+        ? "انقطع التحديث"
+        : "مباشر"
+    : "";
+
+  const bookingAction = (
+    <>
+      <div className="mb-2 flex items-center justify-between text-sm">
+        <span className="text-muted">
+          الإجمالي ({seats} {seats === 1 ? "مقعد" : "مقاعد"})
+        </span>
+        <span className="font-extrabold">
+          {formatPrice(ride.price * seats)}
+        </span>
+      </div>
+      <button
+        type="button"
+        onClick={handleBooking}
+        disabled={booking || blockedByGender}
+        className="btn btn-primary btn-lg btn-block"
+      >
+        <Icon name="seat" size={19} />
+        {booking
+          ? "جاري الحجز..."
+          : isFull
+            ? "الانضمام لقائمة الانتظار"
+            : "حجز مقعد"}
+      </button>
+    </>
+  );
+
   return (
-    <main className="min-h-screen bg-gray-50 px-6 py-12">
+    <main className="page page-medium">
       <Toast
         message={error || message}
         type={error ? "error" : "success"}
@@ -91,147 +208,222 @@ export default function RideDetailsPage({ params }) {
           setMessage("");
         }}
       />
-      <div className="mx-auto max-w-3xl rounded-2xl bg-white p-8 shadow">
-        <h1 className="text-3xl font-bold">
-          {ride.from} → {ride.to}
-        </h1>
 
-        {ride.fromLocation && ride.toLocation ? (
-          <section className="mt-6">
-            <h2 className="mb-3 text-xl font-bold">خريطة الرحلة</h2>
-            <RideMap from={ride.fromLocation} to={ride.toLocation} />
-            <div className="mt-3">
-              <RouteSummary from={ride.fromLocation} to={ride.toLocation} />
-            </div>
-          </section>
-        ) : (
-          <p className="mt-6 rounded-lg bg-amber-50 p-4 text-amber-700">
-            لا تتوفر إحداثيات الخريطة لهذه الرحلة القديمة.
+      <header className="mb-3 flex items-center justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="text-xl font-extrabold sm:text-2xl">تفاصيل الرحلة</h1>
+          <p className="truncate text-sm text-muted">
+            {formatDay(ride.date)} · {formatTime(ride.date)}
           </p>
-        )}
+        </div>
+        <button
+          type="button"
+          onClick={handleShare}
+          className="icon-btn border border-line bg-white"
+          aria-label="مشاركة الرحلة"
+        >
+          <Icon name="share" size={19} />
+        </button>
+      </header>
 
-        <div className="mt-8 space-y-4">
-          <p>
-            <strong>السائق:</strong>{" "}
-            <Link
-              href={`/users/${ride.driver._id}`}
-              className="font-bold text-blue-600 hover:underline"
-            >
-              {ride.driver.name}
-            </Link>
-          </p>
-
-          <p>
-            <strong>تقييم السائق:</strong> {ride.driver.rating}
-          </p>
-
-          <p>
-            <strong>التاريخ:</strong> {new Date(ride.date).toLocaleString("ar")}
-          </p>
-
-          {ride.expectedArrival && (
-            <p>
-              <strong>الوصول المتوقع:</strong>{" "}
-              {new Date(ride.expectedArrival).toLocaleString("ar")}
-            </p>
-          )}
-
-          {ride.tripType === "round-trip" && ride.returnDate && (
-            <p>
-              <strong>رحلة العودة:</strong>{" "}
-              {new Date(ride.returnDate).toLocaleString("ar")}
-            </p>
-          )}
-
-          <p>
-            <strong>المقاعد المتاحة:</strong> {ride.availableSeats}
-          </p>
-
-          <p>
-            <strong>السعر:</strong> {ride.price}
-          </p>
-
-          <div className="grid gap-3 rounded-xl bg-gray-50 p-4 sm:grid-cols-2">
-            <p>
-              <strong>الأمتعة:</strong> {ride.luggageLimit || 0}
-            </p>
-            <p>
-              <strong>التدخين:</strong>{" "}
-              {ride.allowsSmoking ? "مسموح" : "غير مسموح"}
-            </p>
-            <p>
-              <strong>الحيوانات:</strong>{" "}
-              {ride.allowsPets ? "مسموح" : "غير مسموح"}
-            </p>
-            <p>
-              <strong>الموسيقى:</strong>{" "}
-              {ride.allowsMusic ? "مسموحة" : "غير مسموحة"}
-            </p>
-            <p>
-              <strong>نوع الرحلة:</strong>{" "}
-              {ride.womenOnly ? "نسائية فقط" : "مشتركة"}
-            </p>
-          </div>
-          <div className="rounded-xl bg-gray-50 p-4">
-            <h2 className="text-lg font-bold">معلومات السيارة</h2>
-
-            <div className="mt-3 space-y-2">
-              <p>
-                <strong>نوع السيارة:</strong> {ride.carType}
-              </p>
-
-              <p>
-                <strong>موديل السيارة:</strong> {ride.carModel}
-              </p>
-
-              <p>
-                <strong>لون السيارة:</strong> {ride.carColor}
-              </p>
-            </div>
-          </div>
-
-          <p>
-            <strong>الملاحظات:</strong> {ride.notes || "لا توجد ملاحظات"}
-          </p>
-
-          <div>
-            <strong>نقاط التوقف:</strong>
-
-            {ride.stops.length > 0 ? (
-              <ul className="mt-2 list-inside list-disc">
-                {ride.stops.map((stop, index) => (
-                  <li key={index}>{stop}</li>
-                ))}
-              </ul>
-            ) : (
-              <p className="mt-2">لا توجد نقاط توقف</p>
+      <div className="grid gap-4 lg:grid-cols-[1fr_20rem] lg:items-start">
+        {/* على الموبايل تصبح الأقسام عناصر مباشرة في الشبكة لتظهر لوحة الحجز بعد السائق. */}
+        <div className="contents lg:block lg:space-y-4">
+          <div className="order-1 space-y-4">
+            {hasMap && (
+              <RideMap
+                from={ride.fromLocation}
+                to={ride.toLocation}
+                stops={ride.stopPoints || []}
+                fromName={ride.from}
+                toName={ride.to}
+                route={route?.positions}
+                driver={driverPosition}
+                driverStale={driverStale}
+                liveLabel={liveLabel}
+              />
             )}
+
+            {(ride.status !== "active" ||
+              ride.womenOnly ||
+              ride.tripType === "round-trip") && (
+              <div className="flex flex-wrap items-center gap-2">
+                {ride.status !== "active" && (
+                  <StatusBadge status={ride.status} kind="ride" />
+                )}
+                {ride.womenOnly && (
+                  <span className="badge badge-pink">رحلة نسائية</span>
+                )}
+                {ride.tripType === "round-trip" && (
+                  <span className="badge">ذهاب وإياب</span>
+                )}
+              </div>
+            )}
+
+            {isOwner && ride.status === "active" && (
+              <SharingCard sharing={sharing} />
+            )}
+            {canTrack && (
+              <TrackingCard live={live} ride={ride} departed={departed} />
+            )}
+
+            <DriverCard driver={ride.driver} reviewsCount={data.reviewsCount} />
           </div>
-        </div>
-        <div className="mt-8 border-t pt-6">
-          <h2 className="text-xl font-bold">حجز مقعد</h2>
 
-          <div className="mt-4 flex items-center gap-4">
-            <label>عدد المقاعد:</label>
-
-            <input
-              type="number"
-              min="1"
-              max={ride.availableSeats}
-              value={seats}
-              onChange={(e) => setSeats(e.target.value)}
-              className="w-24 rounded-lg border p-3"
+          <div className="order-3 space-y-4">
+            <RouteTimeline ride={ride} route={route} />
+            <ReviewsCard
+              driverId={ride.driver._id}
+              reviews={data.reviews || []}
+              reviewsCount={data.reviewsCount || 0}
             />
+            <SummaryCard ride={ride} />
+            <SafetyCard driver={ride.driver} onShare={handleShare} />
+          </div>
+        </div>
+
+        <aside className="card card-pad order-2 lg:sticky lg:top-20 lg:order-0">
+          <div className="flex flex-wrap items-end justify-between gap-2">
+            <div>
+              <p className="text-sm text-muted">السعر للمقعد</p>
+              <p className="whitespace-nowrap text-3xl font-extrabold text-brand">
+                {formatPrice(ride.price)}
+              </p>
+            </div>
+            <span className={`badge ${isFull ? "badge-amber" : "badge-green"}`}>
+              <Icon name="seat" size={13} />
+              {isFull ? "مكتملة" : `${ride.availableSeats} مقاعد متاحة`}
+            </span>
           </div>
 
-          <button
-            onClick={handleBooking}
-            className="mt-4 rounded-lg bg-black px-6 py-3 text-white"
-          >
-            حجز مقعد
-          </button>
-        </div>
+          {isOwner ? (
+            <div className="mt-4 grid gap-2">
+              <p className="alert alert-info">هذه رحلتك.</p>
+              <Link href="/bookings/requests" className="btn btn-primary">
+                طلبات الحجز
+              </Link>
+              {ride.status === "active" && (
+                <Link
+                  href={`/rides/${ride._id}/edit`}
+                  className="btn btn-secondary"
+                >
+                  تعديل الرحلة
+                </Link>
+              )}
+            </div>
+          ) : viewerBooking ? (
+            <div className="mt-4 grid gap-2">
+              <p
+                className={`alert ${
+                  viewerBooking.status === "accepted"
+                    ? "alert-success"
+                    : "alert-info"
+                }`}
+              >
+                {bookingStatusText[viewerBooking.status]} ({viewerBooking.seats}{" "}
+                {viewerBooking.seats === 1 ? "مقعد" : "مقاعد"})
+              </p>
+              {viewerBooking.status === "accepted" && (
+                <Link
+                  href={`/bookings/${viewerBooking._id}/chat`}
+                  className="btn btn-primary"
+                >
+                  <Icon name="message" size={17} />
+                  محادثة السائق
+                </Link>
+              )}
+              <Link href="/bookings" className="btn btn-secondary">
+                عرض حجوزاتي
+              </Link>
+            </div>
+          ) : !isBookable ? (
+            <p className="alert alert-warning mt-4">
+              هذه الرحلة لم تعد متاحة للحجز.
+            </p>
+          ) : (
+            <>
+              <div className="mt-4 flex items-center justify-between">
+                <span className="label mb-0">عدد المقاعد</span>
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => setSeats((value) => Math.max(1, value - 1))}
+                    disabled={seats <= 1}
+                    className="icon-btn border border-line disabled:opacity-40"
+                    aria-label="إنقاص عدد المقاعد"
+                  >
+                    −
+                  </button>
+                  <span
+                    className="w-10 text-center text-lg font-extrabold"
+                    aria-live="polite"
+                  >
+                    {seats}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setSeats((value) => Math.min(maxSeats, value + 1))
+                    }
+                    disabled={seats >= maxSeats}
+                    className="icon-btn border border-line disabled:opacity-40"
+                    aria-label="زيادة عدد المقاعد"
+                  >
+                    +
+                  </button>
+                </div>
+              </div>
+
+              <fieldset className="mt-4">
+                <legend className="label">طريقة الدفع</legend>
+                <div className="grid gap-2">
+                  <label className="flex items-center gap-3 rounded-xl border border-brand bg-brand-soft p-3">
+                    <input
+                      type="radio"
+                      name="payment"
+                      defaultChecked
+                      className="accent-brand"
+                    />
+                    <Icon name="cash" size={20} className="text-brand" />
+                    <span className="text-sm font-bold">
+                      نقداً للسائق عند الركوب
+                    </span>
+                  </label>
+                  <label className="flex items-center gap-3 rounded-xl border border-line p-3 opacity-60">
+                    <input type="radio" name="payment" disabled />
+                    <Icon name="card" size={20} />
+                    <span className="flex-1 text-sm font-bold">
+                      دفع إلكتروني
+                    </span>
+                    <span className="badge badge-amber">قريباً</span>
+                  </label>
+                </div>
+              </fieldset>
+
+              {blockedByGender && (
+                <p className="alert alert-warning mt-4">
+                  {user.gender
+                    ? "هذه الرحلة مخصصة للنساء فقط."
+                    : "هذه رحلة نسائية. حدّد الجنس في ملفك الشخصي للحجز."}
+                </p>
+              )}
+
+              {ride.bookingMode !== "automatic" && !isFull && (
+                <p className="help mt-3">
+                  يُرسل طلبك للسائق ولا يُؤكَّد قبل موافقته.
+                </p>
+              )}
+
+              {/* على الشاشات الصغيرة يظهر زر الحجز في الشريط الثابت أسفل الصفحة. */}
+              <div className="mt-4 hidden lg:block">{bookingAction}</div>
+            </>
+          )}
+        </aside>
       </div>
+
+      {canBook && (
+        <div className="action-bar mt-4 lg:hidden">{bookingAction}</div>
+      )}
     </main>
   );
 }

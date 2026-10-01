@@ -3,6 +3,7 @@ import User from "@/app/models/User";
 import Booking from "@/app/models/Booking";
 import Ride from "@/app/models/Ride";
 import { getAuthenticatedUserId } from "@/app/lib/auth";
+import { requireVerifiedEmail } from "@/app/lib/emailVerification";
 import { validateBookingInput } from "@/app/lib/validation";
 import Notification from "@/app/models/Notification";
 import { sendExternalNotification } from "@/app/lib/externalNotifications";
@@ -26,6 +27,9 @@ export async function POST(request) {
         { status: 401 },
       );
     }
+
+    const verificationError = await requireVerifiedEmail(userId);
+    if (verificationError) return verificationError;
 
     const body = await request.json();
 
@@ -55,6 +59,22 @@ export async function POST(request) {
         { message: "لا يمكنك حجز رحلتك الخاصة" },
         { status: 400 },
       );
+    }
+
+    if (ride.womenOnly) {
+      const passenger = await User.findById(userId).select("gender").lean();
+
+      if (passenger?.gender !== "female") {
+        return Response.json(
+          {
+            message:
+              passenger?.gender === ""
+                ? "هذه رحلة نسائية. حدّد الجنس في ملفك الشخصي أولاً"
+                : "هذه الرحلة مخصصة للنساء فقط",
+          },
+          { status: 403 },
+        );
+      }
     }
 
     const existingBooking = await Booking.findOne({
@@ -182,7 +202,8 @@ export async function GET() {
         path: "ride",
         populate: {
           path: "driver",
-          select: "name email phone rating privacy",
+          select:
+            "name email phone rating privacy profileImage isVerifiedDriver",
         },
       })
       .sort({ createdAt: -1 });

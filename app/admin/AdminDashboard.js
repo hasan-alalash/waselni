@@ -1,268 +1,526 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import Link from "next/link";
+import ConfirmDialog from "@/app/components/ConfirmDialog";
+import Icon from "@/app/components/Icon";
 import Toast from "@/app/components/Toast";
+import { ErrorState, PageHeader } from "@/app/components/ui";
+import { BarChart, BarList, toSeries } from "@/app/components/charts";
+import {
+  bookingStatusLabels,
+  formatDate,
+  formatDateTime,
+  formatPrice,
+} from "@/app/lib/format";
+import { useApi } from "@/app/lib/useApi";
 import AdminSkeleton from "./AdminSkeleton";
+import BookingsTab from "./BookingsTab";
+import RidesTab from "./RidesTab";
+import UsersTab from "./UsersTab";
+import { Action, Empty, Row } from "./adminUi";
 
-const sections = [
+const tabs = [
+  ["overview", "نظرة عامة"],
+  ["verifications", "طلبات التوثيق"],
+  ["reports", "البلاغات"],
   ["users", "المستخدمون"],
-  ["recentRides", "الرحلات"],
-  ["recentBookings", "الحجوزات"],
-  ["openReports", "البلاغات"],
-  ["recentReviews", "التقييمات"],
-  ["blockedUsers", "المستخدمون المحظورون"],
-  ["recentActivity", "سجل النشاطات"],
+  ["rides", "الرحلات"],
+  ["bookings", "الحجوزات"],
+  ["reviews", "التقييمات"],
+  ["blocks", "الحظر"],
+  ["activity", "السجل"],
 ];
 
-export default function AdminDashboard() {
-  const [data, setData] = useState(null);
-  const [error, setError] = useState("");
-  const [toast, setToast] = useState("");
+const actionLabels = {
+  suspend: "تعليق",
+  activate: "تفعيل",
+  delete: "حذف",
+  promote: "ترقية إلى مدير",
+  demote: "إزالة صلاحية المدير",
+  "create-admin": "إنشاء مدير",
+  "verify-email": "تأكيد البريد",
+  "revoke-verification": "سحب التوثيق",
+  approve: "قبول التوثيق",
+  reject: "رفض",
+  cancel: "إلغاء",
+  reviewed: "مراجعة بلاغ",
+  dismissed: "تجاهل بلاغ",
+};
 
-  async function loadDashboard() {
+const resourceLabels = {
+  user: "مستخدم",
+  ride: "رحلة",
+  booking: "حجز",
+  report: "بلاغ",
+  review: "تقييم",
+  verification: "توثيق سائق",
+};
+
+export default function AdminDashboard() {
+  const { data, error, reload } = useApi("/api/admin");
+  const [tab, setTab] = useState("overview");
+  const [toast, setToast] = useState({ message: "", type: "success" });
+  const [working, setWorking] = useState(false);
+  const [confirm, setConfirm] = useState(null);
+  const [rejecting, setRejecting] = useState(null);
+  const [rejectNote, setRejectNote] = useState("");
+
+  // ينفّذ إجراء المدير ويعيد true عند نجاحه ليحدّث التبويب قائمته.
+  async function takeAction(resource, id, action, note) {
+    setWorking(true);
+
     try {
-      const response = await fetch("/api/admin");
+      const response = await fetch("/api/admin", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ resource, id, action, note }),
+      });
       const result = await response.json();
-      if (!response.ok) {
-        setError(result.message);
-        return;
+
+      setToast({
+        message: result.message,
+        type: response.ok ? "success" : "error",
+      });
+
+      if (response.ok) {
+        reload();
       }
-      setData(result);
+
+      return response.ok;
     } catch (requestError) {
       console.error(requestError);
-      setError("تعذر تحميل لوحة الإدارة");
+      setToast({ message: "تعذر الاتصال بالخادم", type: "error" });
+      return false;
+    } finally {
+      setWorking(false);
     }
-  }
-
-  useEffect(() => {
-    let cancelled = false;
-
-    async function loadInitialDashboard() {
-      try {
-        const response = await fetch("/api/admin");
-        const result = await response.json();
-
-        if (cancelled) return;
-        if (!response.ok) {
-          setError(result.message);
-          return;
-        }
-        setData(result);
-      } catch (requestError) {
-        console.error(requestError);
-        if (!cancelled) setError("تعذر تحميل لوحة الإدارة");
-      }
-    }
-
-    loadInitialDashboard();
-
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  async function takeAction(resource, id, action) {
-    const response = await fetch("/api/admin", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ resource, id, action }),
-    });
-    const result = await response.json();
-    setToast(result.message);
-    if (response.ok) loadDashboard();
   }
 
   if (error) {
-    return (
-      <main className="flex min-h-screen items-center justify-center text-red-600">
-        {error}
-      </main>
-    );
+    return <ErrorState message={error} />;
   }
 
   if (!data) {
     return <AdminSkeleton />;
   }
 
+  const { stats } = data;
+  const counts = {
+    verifications: stats.pendingVerifications,
+    reports: stats.reports,
+  };
+  const statCards = [
+    ["المستخدمون", stats.users, "users"],
+    ["المديرون", stats.admins, "users"],
+    ["حسابات معلّقة", stats.suspendedUsers, "users"],
+    ["سائقون موثّقون", stats.verifiedDrivers, "users"],
+    ["رحلات قادمة", stats.activeRides, "rides"],
+    ["كل الرحلات", stats.rides, "rides"],
+    ["الحجوزات", stats.bookings, "bookings"],
+    ["قيمة الحجوزات", formatPrice(stats.revenue), "bookings"],
+  ];
+  const tabProps = { working, takeAction, askConfirm: setConfirm };
+
   return (
-    <main className="min-h-screen bg-gray-100 px-4 py-8 sm:px-6 sm:py-12">
-      <Toast message={toast} type="success" onClose={() => setToast("")} />
-      <div className="mx-auto max-w-7xl">
-        <h1 className="text-3xl font-bold">لوحة تحكم المدير</h1>
-        <p className="mt-2 text-gray-600">
-          هذه الصفحة متاحة للحسابات التي تحمل صلاحية admin فقط.
-        </p>
+    <main className="page">
+      <Toast
+        message={toast.message}
+        type={toast.type}
+        onClose={() => setToast({ message: "", type: "success" })}
+      />
+      <ConfirmDialog
+        open={Boolean(confirm)}
+        title={confirm?.title}
+        text={confirm?.text}
+        confirmLabel={confirm?.confirmLabel}
+        danger={confirm?.danger}
+        loading={working}
+        onConfirm={async () => {
+          await confirm.run();
+          setConfirm(null);
+        }}
+        onClose={() => setConfirm(null)}
+      />
 
-        <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
-          {[
-            ["المستخدمون", data.stats.users],
-            ["الرحلات", data.stats.rides],
-            ["الحجوزات", data.stats.bookings],
-            ["البلاغات المفتوحة", data.stats.reports],
-            ["التقييمات", data.stats.reviews],
-            ["الإيرادات", `${data.stats.revenue} ل.س`],
-          ].map(([label, value]) => (
-            <div key={label} className="rounded-xl bg-white p-5 shadow">
-              <p className="text-sm text-gray-500">{label}</p>
-              <p className="mt-2 text-2xl font-bold">{value}</p>
+      <PageHeader
+        eyebrow="للمديرين فقط"
+        title="لوحة الإدارة"
+        subtitle="كل إجراء هنا يُسجَّل في سجل النشاطات باسم المدير الذي نفّذه."
+      />
+
+      <div
+        className="-mx-4 mt-5 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0"
+        role="tablist"
+      >
+        {tabs.map(([value, label]) => (
+          <button
+            key={value}
+            type="button"
+            role="tab"
+            aria-selected={tab === value}
+            onClick={() => setTab(value)}
+            className={`chip shrink-0 ${tab === value ? "chip-active" : ""}`}
+          >
+            {label}
+            {counts[value] > 0 && (
+              <span className="badge badge-red">{counts[value]}</span>
+            )}
+          </button>
+        ))}
+      </div>
+
+      <div className="mt-4 space-y-2">
+        {tab === "overview" && (
+          <>
+            {(stats.pendingVerifications > 0 || stats.reports > 0) && (
+              <div className="grid gap-2 sm:grid-cols-2">
+                {stats.pendingVerifications > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setTab("verifications")}
+                    className="alert alert-warning flex items-center gap-3 text-start font-bold"
+                  >
+                    <Icon name="shield" size={20} />
+                    <span className="flex-1">
+                      {stats.pendingVerifications} طلب توثيق بانتظار المراجعة
+                    </span>
+                    <Icon name="arrowForward" size={18} className="flip-ltr" />
+                  </button>
+                )}
+                {stats.reports > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setTab("reports")}
+                    className="alert alert-error flex items-center gap-3 text-start font-bold"
+                  >
+                    <Icon name="alert" size={20} />
+                    <span className="flex-1">
+                      {stats.reports} بلاغ مفتوح بانتظار المراجعة
+                    </span>
+                    <Icon name="arrowForward" size={18} className="flip-ltr" />
+                  </button>
+                )}
+              </div>
+            )}
+
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+              {statCards.map(([label, value, target]) => (
+                <button
+                  key={label}
+                  type="button"
+                  onClick={() => setTab(target)}
+                  className="card card-link p-3 text-start sm:p-4"
+                >
+                  <p className="text-xs font-bold text-muted sm:text-sm">
+                    {label}
+                  </p>
+                  <p className="mt-1 truncate text-xl font-extrabold">
+                    {value}
+                  </p>
+                </button>
+              ))}
             </div>
-          ))}
-        </div>
 
-        <div className="mt-8 grid gap-6 lg:grid-cols-2">
-          <AdminSection title="المستخدمون">
-            {data.recentUsers.map((user) => (
-              <AdminRow
-                key={user._id}
-                title={`${user.name} - ${user.email}`}
-                meta={`${user.role} / ${user.status}`}
-              >
-                {user.role !== "admin" && user.status === "active" && (
-                  <ActionButton
-                    onClick={() => takeAction("user", user._id, "suspend")}
-                    label="تعليق"
-                    danger
-                  />
-                )}
-                {user.role !== "admin" && user.status === "suspended" && (
-                  <ActionButton
-                    onClick={() => takeAction("user", user._id, "activate")}
-                    label="تفعيل"
-                  />
-                )}
-                {user.role !== "admin" && (
-                  <ActionButton
-                    onClick={() => takeAction("user", user._id, "delete")}
-                    label="حذف"
-                    danger
-                  />
-                )}
-              </AdminRow>
-            ))}
-          </AdminSection>
-
-          <AdminSection title="الرحلات">
-            {data.recentRides.map((ride) => (
-              <AdminRow
-                key={ride._id}
-                title={`${ride.from} → ${ride.to}`}
-                meta={`${ride.driver?.name || ""} / ${ride.status}`}
-              >
-                {ride.status === "active" && (
-                  <ActionButton
-                    onClick={() => takeAction("ride", ride._id, "cancel")}
-                    label="إلغاء"
-                    danger
-                  />
-                )}
-                <ActionButton
-                  onClick={() => takeAction("ride", ride._id, "delete")}
-                  label="حذف"
-                  danger
-                />
-              </AdminRow>
-            ))}
-          </AdminSection>
-
-          <AdminSection title="الحجوزات">
-            {data.recentBookings.map((booking) => (
-              <AdminRow
-                key={booking._id}
-                title={`${booking.passenger?.name || ""} - ${booking.ride?.from || ""} → ${booking.ride?.to || ""}`}
-                meta={booking.status}
-              >
-                {!["cancelled", "rejected", "completed"].includes(
-                  booking.status,
-                ) && (
-                  <ActionButton
-                    onClick={() => takeAction("booking", booking._id, "reject")}
-                    label="رفض"
-                    danger
-                  />
-                )}
-              </AdminRow>
-            ))}
-          </AdminSection>
-
-          <AdminSection title="البلاغات المفتوحة">
-            {data.openReports.map((report) => (
-              <AdminRow
-                key={report._id}
-                title={report.reason}
-                meta={`${report.reporter?.name || ""} → ${report.reportedUser?.name || ""}`}
-              >
-                <ActionButton
-                  onClick={() => takeAction("report", report._id, "reviewed")}
-                  label="مراجعة"
-                />
-                <ActionButton
-                  onClick={() => takeAction("report", report._id, "dismissed")}
-                  label="تجاهل"
-                  danger
-                />
-              </AdminRow>
-            ))}
-          </AdminSection>
-
-          <AdminSection title="التقييمات">
-            {data.recentReviews.map((review) => (
-              <AdminRow
-                key={review._id}
-                title={`${review.rating}/5 - ${review.comment || "بدون تعليق"}`}
-                meta={review.reviewer?.name || ""}
-              >
-                <ActionButton
-                  onClick={() => takeAction("review", review._id, "delete")}
-                  label="حذف"
-                  danger
-                />
-              </AdminRow>
-            ))}
-          </AdminSection>
-
-          <AdminSection title="سجل النشاطات">
-            {data.recentActivity.map((entry) => (
-              <AdminRow
-                key={entry._id}
-                title={`${entry.action} / ${entry.resourceType}`}
-                meta={entry.actor?.name || ""}
+            <h2 className="section-title pt-3">آخر 30 يوماً</h2>
+            <div className="grid gap-2 lg:grid-cols-3">
+              <BarChart
+                title="مستخدمون جدد"
+                unit="مستخدم"
+                data={toSeries(data.charts.daily, "users")}
               />
-            ))}
-          </AdminSection>
-        </div>
+              <BarChart
+                title="رحلات منشورة"
+                unit="رحلة"
+                data={toSeries(data.charts.daily, "rides")}
+              />
+              <BarChart
+                title="حجوزات"
+                unit="حجز"
+                data={toSeries(data.charts.daily, "bookings")}
+              />
+            </div>
+            <div className="grid gap-2 lg:grid-cols-2">
+              <BarList
+                title="الحجوزات حسب الحالة (كل الوقت)"
+                items={[...data.charts.bookingStatus]
+                  .sort((a, b) => b.count - a.count)
+                  .map((row) => ({
+                    label: bookingStatusLabels[row.status] || row.status,
+                    value: row.count,
+                  }))}
+              />
+              <BarList
+                title="أكثر المسارات نشراً (كل الوقت)"
+                items={data.charts.topRoutes.map((row) => ({
+                  label: `${row.from} ← ${row.to}`,
+                  value: row.count,
+                }))}
+              />
+            </div>
+
+            <h2 className="section-title pt-3">آخر النشاطات</h2>
+            <ActivityList entries={data.recentActivity.slice(0, 6)} />
+          </>
+        )}
+
+        {tab === "verifications" &&
+          (data.pendingVerifications.length === 0 ? (
+            <Empty text="لا توجد طلبات توثيق بانتظار المراجعة." />
+          ) : (
+            data.pendingVerifications.map((driver) => (
+              <div key={driver._id} className="card card-pad">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="truncate font-extrabold">{driver.name}</p>
+                    <p className="truncate text-sm text-muted" dir="ltr">
+                      {driver.email}
+                    </p>
+                  </div>
+                  <span className="text-xs text-muted">
+                    {formatDate(driver.driverVerification?.submittedAt)}
+                  </span>
+                </div>
+
+                <dl className="panel mt-3 grid grid-cols-2 gap-2 text-sm">
+                  <Detail
+                    label="رقم الرخصة"
+                    value={driver.driverVerification?.licenseNumber}
+                  />
+                  <Detail label="رقم اللوحة" value={driver.vehicle?.plate} />
+                  <Detail
+                    label="السيارة"
+                    value={`${driver.vehicle?.type || ""} ${driver.vehicle?.model || ""}`}
+                  />
+                  <Detail label="اللون" value={driver.vehicle?.color} />
+                </dl>
+
+                <a
+                  href={`/api/driver-verification/document?userId=${driver._id}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="btn btn-sm btn-secondary mt-3"
+                >
+                  <Icon name="camera" size={16} />
+                  عرض صورة الرخصة
+                </a>
+
+                {rejecting === driver._id ? (
+                  <div className="mt-3 space-y-2">
+                    <label htmlFor="rejectNote" className="label">
+                      سبب الرفض (يظهر للسائق)
+                    </label>
+                    <textarea
+                      id="rejectNote"
+                      value={rejectNote}
+                      onChange={(event) => setRejectNote(event.target.value)}
+                      rows={2}
+                      maxLength={300}
+                      className="field"
+                      placeholder="مثال: صورة الرخصة غير واضحة"
+                    />
+                    <div className="flex gap-2">
+                      <button
+                        type="button"
+                        disabled={working}
+                        onClick={async () => {
+                          await takeAction(
+                            "verification",
+                            driver._id,
+                            "reject",
+                            rejectNote,
+                          );
+                          setRejecting(null);
+                          setRejectNote("");
+                        }}
+                        className="btn btn-sm btn-danger"
+                      >
+                        تأكيد الرفض
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setRejecting(null)}
+                        className="btn btn-sm btn-secondary"
+                      >
+                        تراجع
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="mt-3 grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      disabled={working}
+                      onClick={() =>
+                        takeAction("verification", driver._id, "approve")
+                      }
+                      className="btn btn-success"
+                    >
+                      <Icon name="check" size={18} />
+                      توثيق
+                    </button>
+                    <button
+                      type="button"
+                      disabled={working}
+                      onClick={() => setRejecting(driver._id)}
+                      className="btn btn-danger-outline"
+                    >
+                      رفض
+                    </button>
+                  </div>
+                )}
+              </div>
+            ))
+          ))}
+
+        {tab === "reports" &&
+          (data.openReports.length === 0 ? (
+            <Empty text="لا توجد بلاغات مفتوحة." />
+          ) : (
+            data.openReports.map((report) => {
+              const reported = report.reportedUser;
+
+              return (
+                <div key={report._id} className="card card-pad">
+                  <p className="text-sm text-muted">
+                    {report.reporter?.name || "مستخدم محذوف"} يبلّغ عن{" "}
+                    {reported ? (
+                      <Link href={`/users/${reported._id}`} className="link">
+                        {reported.name}
+                      </Link>
+                    ) : (
+                      "مستخدم محذوف"
+                    )}{" "}
+                    · {formatDate(report.createdAt)}
+                  </p>
+                  <p className="mt-2 whitespace-pre-line font-bold">
+                    {report.reason}
+                  </p>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <Action
+                      disabled={working}
+                      label="تمت المراجعة"
+                      onClick={() =>
+                        takeAction("report", report._id, "reviewed")
+                      }
+                    />
+                    <Action
+                      disabled={working}
+                      label="تجاهل"
+                      onClick={() =>
+                        takeAction("report", report._id, "dismissed")
+                      }
+                    />
+                    {reported?.status === "active" &&
+                      reported.role !== "admin" && (
+                        <Action
+                          disabled={working}
+                          label="تعليق المبلَّغ عنه"
+                          danger
+                          onClick={() =>
+                            setConfirm({
+                              title: `تعليق حساب ${reported.name}؟`,
+                              text: "سيُسجَّل خروجه فوراً، ويُغلق البلاغ كمراجَع.",
+                              confirmLabel: "تعليق",
+                              danger: true,
+                              run: async () => {
+                                if (
+                                  await takeAction(
+                                    "user",
+                                    reported._id,
+                                    "suspend",
+                                  )
+                                ) {
+                                  await takeAction(
+                                    "report",
+                                    report._id,
+                                    "reviewed",
+                                  );
+                                }
+                              },
+                            })
+                          }
+                        />
+                      )}
+                  </div>
+                </div>
+              );
+            })
+          ))}
+
+        {tab === "users" && <UsersTab adminId={data.adminId} {...tabProps} />}
+        {tab === "rides" && <RidesTab {...tabProps} />}
+        {tab === "bookings" && <BookingsTab {...tabProps} />}
+
+        {tab === "reviews" &&
+          (data.recentReviews.length === 0 ? (
+            <Empty text="لا توجد تقييمات." />
+          ) : (
+            data.recentReviews.map((review) => (
+              <Row
+                key={review._id}
+                title={`${review.rating}/5 · ${review.comment || "بدون تعليق"}`}
+                meta={`${review.reviewer?.name || "مستخدم محذوف"} عن ${review.reviewedUser?.name || "مستخدم محذوف"} · ${formatDate(review.createdAt)}`}
+                wrap
+              >
+                <Action
+                  disabled={working}
+                  label="حذف"
+                  danger
+                  onClick={() =>
+                    setConfirm({
+                      title: "حذف هذا التقييم؟",
+                      text: "يُعاد حساب متوسط تقييم المستخدم بعد الحذف.",
+                      confirmLabel: "حذف",
+                      danger: true,
+                      run: () => takeAction("review", review._id, "delete"),
+                    })
+                  }
+                />
+              </Row>
+            ))
+          ))}
+
+        {tab === "blocks" &&
+          (data.blockedUsers.length === 0 ? (
+            <Empty text="لم يحظر أي مستخدم مستخدماً آخر." />
+          ) : (
+            data.blockedUsers.map((user) => (
+              <Row
+                key={user._id}
+                title={user.name}
+                meta={`حظر: ${user.blockedUsers.map((blocked) => blocked.name).join("، ")}`}
+                wrap
+              />
+            ))
+          ))}
+
+        {tab === "activity" && <ActivityList entries={data.recentActivity} />}
       </div>
     </main>
   );
 }
 
-function AdminSection({ title, children }) {
-  return (
-    <section className="rounded-2xl bg-white p-5 shadow">
-      <h2 className="text-xl font-bold">{title}</h2>
-      <div className="mt-4 space-y-3">{children}</div>
-    </section>
-  );
+function ActivityList({ entries }) {
+  if (entries.length === 0) {
+    return <Empty text="لا توجد نشاطات مسجلة." />;
+  }
+
+  return entries.map((entry) => (
+    <Row
+      key={entry._id}
+      title={`${actionLabels[entry.action] || entry.action} · ${resourceLabels[entry.resourceType] || entry.resourceType}${entry.metadata?.target ? `: ${entry.metadata.target}` : ""}`}
+      meta={`${entry.actor?.name || "مدير محذوف"} · ${formatDateTime(entry.createdAt)}`}
+      wrap
+    />
+  ));
 }
 
-function AdminRow({ title, meta, children }) {
+function Detail({ label, value }) {
   return (
-    <div className="flex flex-col gap-3 rounded-xl border p-3 sm:flex-row sm:items-center sm:justify-between">
-      <div className="min-w-0">
-        <p className="truncate font-bold">{title}</p>
-        <p className="text-sm text-gray-500">{meta}</p>
-      </div>
-      {children && <div className="flex flex-wrap gap-2">{children}</div>}
+    <div className="min-w-0">
+      <dt className="text-xs text-muted">{label}</dt>
+      <dd className="truncate font-bold">{value?.trim() || "—"}</dd>
     </div>
-  );
-}
-
-function ActionButton({ onClick, label, danger = false }) {
-  return (
-    <button
-      onClick={onClick}
-      className={`rounded-lg border px-3 py-2 text-sm ${danger ? "border-red-200 text-red-700 hover:bg-red-50" : "hover:bg-gray-50"}`}
-    >
-      {label}
-    </button>
   );
 }

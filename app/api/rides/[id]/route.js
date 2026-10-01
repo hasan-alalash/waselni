@@ -6,6 +6,9 @@ import User from "@/app/models/User";
 import { validateRideInput } from "@/app/lib/validation";
 import { validateSameOrigin } from "@/app/lib/security";
 import { notifyRidePassengers } from "@/app/lib/rideNotifications";
+import Review from "@/app/models/Review";
+
+const OPEN_BOOKING_STATUSES = ["pending", "accepted", "waitlisted"];
 
 export async function GET(request, { params }) {
   try {
@@ -15,14 +18,37 @@ export async function GET(request, { params }) {
 
     const ride = await Ride.findById(id).populate(
       "driver",
-      "name rating profileImage city",
+      "name rating profileImage city isVerifiedDriver totalRides",
     );
 
     if (!ride) {
       return Response.json({ message: "الرحلة غير موجودة" }, { status: 404 });
     }
 
-    return Response.json({ ride }, { status: 200 });
+    const [reviews, reviewsCount, userId] = await Promise.all([
+      Review.find({ reviewedUser: ride.driver._id })
+        .select("rating comment createdAt")
+        .populate("reviewer", "name profileImage")
+        .sort({ createdAt: -1 })
+        .limit(3),
+      Review.countDocuments({ reviewedUser: ride.driver._id }),
+      getAuthenticatedUserId(),
+    ]);
+
+    // حجز الزائر الحالي لهذه الرحلة، حتى تعرض الصفحة حالته بدل زر الحجز.
+    const viewerBooking =
+      userId && userId !== ride.driver._id.toString()
+        ? await Booking.findOne({
+            ride: ride._id,
+            passenger: userId,
+            status: { $in: OPEN_BOOKING_STATUSES },
+          }).select("status seats")
+        : null;
+
+    return Response.json(
+      { ride, reviews, reviewsCount, viewerBooking },
+      { status: 200 },
+    );
   } catch (error) {
     console.error(error);
 
@@ -84,6 +110,7 @@ export async function PATCH(request, { params }) {
 
       ride.status = "cancelled";
       await ride.save();
+      await Ride.updateOne({ _id: ride._id }, { $unset: { liveLocation: 1 } });
       await notifyRidePassengers(
         ride._id,
         "ride-cancelled",
@@ -109,6 +136,7 @@ export async function PATCH(request, { params }) {
       ride.status = "completed";
 
       await ride.save();
+      await Ride.updateOne({ _id: ride._id }, { $unset: { liveLocation: 1 } });
       await User.findByIdAndUpdate(ride.driver, {
         $inc: {
           totalRides: 1,
@@ -181,6 +209,8 @@ export async function PATCH(request, { params }) {
       luggageLimit,
       notes,
       stops,
+      stopPoints,
+      womenOnly,
     } = validation.value;
 
     // عدد المقاعد المحجوزة حالياً
@@ -215,6 +245,9 @@ export async function PATCH(request, { params }) {
     }
     ride.notes = notes || "";
     ride.stops = stops || [];
+    if (body.stops !== undefined) {
+      ride.stopPoints = stopPoints || [];
+    }
     if (body.expectedArrival !== undefined) {
       ride.expectedArrival = expectedArrival;
     }
@@ -237,6 +270,17 @@ export async function PATCH(request, { params }) {
       ride.allowsMusic = Boolean(body.allowsMusic);
     }
     if (body.womenOnly !== undefined) {
+      if (womenOnly && !ride.womenOnly) {
+        const driver = await User.findById(userId).select("gender").lean();
+
+        if (driver?.gender !== "female") {
+          return Response.json(
+            { message: "الرحلات النسائية تنشرها السائقات فقط" },
+            { status: 403 },
+          );
+        }
+      }
+
       ride.womenOnly = Boolean(body.womenOnly);
     }
     if (body.bookingMode !== undefined) {

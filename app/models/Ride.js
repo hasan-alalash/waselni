@@ -154,6 +154,36 @@ const rideSchema = new mongoose.Schema(
       default: [],
     },
 
+    // المحطات التي اختيرت من الخريطة؛ `stops` تبقى قائمة الأسماء للبحث والعرض.
+    stopPoints: {
+      type: [
+        {
+          _id: false,
+          name: { type: String, required: true, trim: true },
+          lat: { type: Number, required: true },
+          lng: { type: Number, required: true },
+        },
+      ],
+      default: [],
+    },
+
+    // موقع السائق المباشر. لا يُعاد مع الرحلة افتراضياً؛ يُقرأ فقط من مسار
+    // التتبع الذي يتحقق أن الطالب هو السائق أو راكب مقبول.
+    liveLocation: {
+      type: new mongoose.Schema(
+        {
+          lat: { type: Number, required: true },
+          lng: { type: Number, required: true },
+          heading: { type: Number, default: null },
+          speed: { type: Number, default: null },
+          startedAt: { type: Date, required: true },
+          updatedAt: { type: Date, required: true },
+        },
+        { _id: false },
+      ),
+      select: false,
+    },
+
     status: {
       type: String,
       enum: ["active", "completed", "cancelled"],

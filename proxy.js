@@ -29,5 +29,6 @@ export const config = {
     "/change-password/:path*",
     "/notifications/:path*",
     "/admin/:path*",
+    "/driver-verification/:path*",
   ],
 };

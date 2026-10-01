@@ -1,191 +1,230 @@
-import connectDB from "../lib/db";
-import Ride from "../models/Ride";
-import DeleteRideButton from "./DeleteRideButton";
-import CompleteRideButton from "./CompleteRideButton";
-import { getAuthenticatedUserId } from "../lib/auth";
-import { cookies } from "next/headers";
+"use client";
+
+import { useState } from "react";
 import Link from "next/link";
-export default async function MyRidesPage() {
-  // قراءة الـ cookies خارج try حتى تبقى الصفحة ديناميكية ولا تُبنى مسبقاً.
-  const cookieStore = await cookies();
+import ConfirmDialog from "@/app/components/ConfirmDialog";
+import Icon from "@/app/components/Icon";
+import PageSkeleton from "@/app/components/PageSkeleton";
+import Toast from "@/app/components/Toast";
+import {
+  EmptyState,
+  ErrorState,
+  Meta,
+  PageHeader,
+  RouteLine,
+  StatusBadge,
+} from "@/app/components/ui";
+import { formatDateTime, formatPrice } from "@/app/lib/format";
+import { useApi } from "@/app/lib/useApi";
 
-  if (!cookieStore.get("token")) {
-    return <LoginMessage />;
-  }
+const tabs = [
+  ["active", "القادمة"],
+  ["past", "السابقة"],
+];
 
-  let userId = null;
-  let rides = [];
+const confirmations = {
+  completed: {
+    title: "إكمال الرحلة؟",
+    text: "ستُعلَّم الحجوزات المقبولة كمكتملة ويستطيع الركاب تقييمك.",
+    confirmLabel: "إكمال الرحلة",
+  },
+  cancelled: {
+    title: "إلغاء الرحلة؟",
+    text: "سيصل إشعار بالإلغاء إلى كل الركاب الحاجزين، ولا يمكن التراجع.",
+    confirmLabel: "إلغاء الرحلة",
+    danger: true,
+  },
+};
 
-  try {
-    await connectDB();
+export default function MyRidesPage() {
+  const { data, error: loadError, reload } = useApi("/api/rides/my-rides");
+  const rides = data?.rides;
+  const [tab, setTab] = useState("active");
+  const [pending, setPending] = useState(null);
+  const [working, setWorking] = useState(false);
+  const [toast, setToast] = useState({ message: "", type: "success" });
 
-    userId = await getAuthenticatedUserId();
+  async function confirmAction() {
+    setWorking(true);
 
-    if (userId) {
-      rides = await Ride.find({
-        driver: userId,
-      })
-        .sort({ date: -1 })
-        .lean();
+    try {
+      const response = await fetch(`/api/rides/${pending.rideId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status: pending.status }),
+      });
+      const data = await response.json();
+
+      setToast({
+        message: data.message,
+        type: response.ok ? "success" : "error",
+      });
+
+      if (response.ok) {
+        reload();
+      }
+    } catch (error) {
+      console.error(error);
+      setToast({ message: "تعذر الاتصال بالخادم", type: "error" });
+    } finally {
+      setWorking(false);
+      setPending(null);
     }
-  } catch (error) {
-    console.error(error);
-
-    return <ErrorMessage />;
   }
 
-  if (!userId) {
-    return <LoginMessage />;
+  if (loadError) {
+    return (
+      <ErrorState
+        message={loadError}
+        action={{ href: "/login", label: "تسجيل الدخول" }}
+      />
+    );
   }
+
+  if (!rides) {
+    return <PageSkeleton variant="list" />;
+  }
+
+  const visibleRides = rides
+    .filter((ride) => (ride.status === "active") === (tab === "active"))
+    // القادمة: الأقرب أولاً. السابقة: الأحدث أولاً.
+    .sort((first, second) =>
+      tab === "active"
+        ? new Date(first.date) - new Date(second.date)
+        : new Date(second.date) - new Date(first.date),
+    );
 
   return (
-    <main className="min-h-screen bg-gray-50 px-6 py-12">
-      <div className="mx-auto max-w-5xl">
-
-        <h1 className="text-3xl font-bold">
-          رحلاتي
-        </h1>
-
-        {rides.length === 0 ? (
-          <p className="mt-8 text-gray-500">
-            لم تقم بإضافة أي رحلة حتى الآن.
-          </p>
-        ) : (
-          <div className="mt-8 space-y-4">
-
-            {rides.map((ride) => (
-              <div
-                key={ride._id.toString()}
-                className="rounded-2xl bg-white p-6 shadow"
-              >
-                <h2 className="text-xl font-bold">
-                  {ride.from} → {ride.to}
-                </h2>
-
-                <div className="mt-4 space-y-2">
-
-                  <p>
-                    <strong>تاريخ الرحلة:</strong>{" "}
-                    {new Date(
-                      ride.date
-                    ).toLocaleString("ar")}
-                  </p>
-
-                  <p>
-                    <strong>إجمالي المقاعد:</strong>{" "}
-                    {ride.seats}
-                  </p>
-
-                  <p>
-                    <strong>المقاعد المتاحة:</strong>{" "}
-                    {ride.availableSeats}
-                  </p>
-
-                  <p>
-                    <strong>السعر للمقعد:</strong>{" "}
-                    {ride.price}
-                  </p>
-
-                 <div className="rounded-xl bg-gray-50 p-4">
-  <p className="font-bold">
-    معلومات السيارة
-  </p>
-
-  <div className="mt-2 space-y-1">
-    <p>
-      <strong>النوع:</strong>{" "}
-      {ride.carType}
-    </p>
-
-    <p>
-      <strong>الموديل:</strong>{" "}
-      {ride.carModel}
-    </p>
-
-    <p>
-      <strong>اللون:</strong>{" "}
-      {ride.carColor}
-    </p>
-  </div>
-</div>
-
-                  <p>
-                    <strong>الحالة:</strong>{" "}
-                    {getStatusText(ride.status)}
-                  </p>
-                  
-                </div>
-
- <div className="mt-6 flex flex-wrap gap-3">
-  {ride.status === "active" && (
-    <>
-      <Link
-        href={`/rides/${ride._id}/edit`}
-        className="rounded-lg bg-blue-600 px-4 py-2 text-white"
-      >
-        تعديل الرحلة
-      </Link>
-
-      <DeleteRideButton
-        rideId={ride._id.toString()}
+    <main className="page page-medium">
+      <Toast
+        message={toast.message}
+        type={toast.type}
+        onClose={() => setToast({ message: "", type: "success" })}
+      />
+      <ConfirmDialog
+        open={Boolean(pending)}
+        {...(pending ? confirmations[pending.status] : {})}
+        loading={working}
+        onConfirm={confirmAction}
+        onClose={() => setPending(null)}
       />
 
-      <CompleteRideButton
-        rideId={ride._id.toString()}
-      />
-    </>
-  )}
+      <PageHeader title="رحلاتي" subtitle="الرحلات التي نشرتها كسائق.">
+        <Link href="/rides/create" className="btn btn-primary">
+          <Icon name="plus" size={19} />
+          رحلة جديدة
+        </Link>
+      </PageHeader>
 
-  {ride.status === "completed" && (
-    <span className="rounded-lg bg-green-100 px-4 py-2 text-green-700">
-      تم إكمال الرحلة
-    </span>
-  )}
-
-  {ride.status === "cancelled" && (
-    <span className="rounded-lg bg-red-100 px-4 py-2 text-red-700">
-      الرحلة ملغاة
-    </span>
-  )}
-</div>
-
-              </div>
-            ))}
-
-          </div>
-        )}
-
+      <div className="mt-5 flex gap-2" role="tablist">
+        {tabs.map(([value, label]) => (
+          <button
+            key={value}
+            type="button"
+            role="tab"
+            aria-selected={tab === value}
+            onClick={() => setTab(value)}
+            className={`chip ${tab === value ? "chip-active" : ""}`}
+          >
+            {label}
+          </button>
+        ))}
       </div>
-    </main>
-  );
-}
 
-function getStatusText(status) {
-  const statusMap = {
-    active: "نشطة",
-    completed: "مكتملة",
-    cancelled: "ملغاة",
-  };
+      {visibleRides.length === 0 ? (
+        <div className="mt-4">
+          <EmptyState
+            icon="car"
+            title={
+              tab === "active" ? "لا توجد رحلات قادمة" : "لا توجد رحلات سابقة"
+            }
+            text={
+              tab === "active" ? "انشر رحلتك وشارك المقاعد الفارغة." : undefined
+            }
+            action={
+              tab === "active"
+                ? { href: "/rides/create", label: "نشر رحلة" }
+                : undefined
+            }
+          />
+        </div>
+      ) : (
+        <div className="mt-4 space-y-3">
+          {visibleRides.map((ride) => (
+            <article key={ride._id} className="card card-pad">
+              <div className="flex items-start justify-between gap-3">
+                <p className="font-extrabold">{formatDateTime(ride.date)}</p>
+                <StatusBadge status={ride.status} kind="ride" />
+              </div>
 
-  return statusMap[status] || status;
-}
+              <div className="mt-3">
+                <RouteLine
+                  from={ride.from}
+                  to={ride.to}
+                  stops={ride.stops}
+                  compact
+                />
+              </div>
 
-function LoginMessage() {
-  return (
-    <main className="flex min-h-screen items-center justify-center">
-      <p className="text-red-600">
-        يجب تسجيل الدخول أولاً
-      </p>
-    </main>
-  );
-}
+              <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1">
+                <Meta icon="seat">
+                  {ride.seats - ride.availableSeats} محجوز من {ride.seats}
+                </Meta>
+                <Meta icon="cash">{formatPrice(ride.price)} للمقعد</Meta>
+                <Meta icon="car">
+                  {ride.carModel} · {ride.carColor}
+                </Meta>
+              </div>
 
-function ErrorMessage() {
-  return (
-    <main className="flex min-h-screen items-center justify-center">
-      <p className="text-red-600">
-        حدث خطأ أثناء جلب الرحلات
-      </p>
+              <div className="mt-4 flex flex-wrap gap-2">
+                <Link
+                  href={`/rides/${ride._id}`}
+                  className="btn btn-sm btn-secondary"
+                >
+                  عرض
+                </Link>
+                {ride.status === "active" && (
+                  <>
+                    <Link
+                      href={`/rides/${ride._id}#live`}
+                      className="btn btn-sm btn-secondary"
+                    >
+                      <Icon name="locate" size={16} />
+                      مشاركة موقعي
+                    </Link>
+                    <Link
+                      href={`/rides/${ride._id}/edit`}
+                      className="btn btn-sm btn-secondary"
+                    >
+                      <Icon name="edit" size={16} />
+                      تعديل
+                    </Link>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setPending({ rideId: ride._id, status: "completed" })
+                      }
+                      className="btn btn-sm btn-success"
+                    >
+                      <Icon name="check" size={16} />
+                      إكمال
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setPending({ rideId: ride._id, status: "cancelled" })
+                      }
+                      className="btn btn-sm btn-danger-outline"
+                    >
+                      إلغاء
+                    </button>
+                  </>
+                )}
+              </div>
+            </article>
+          ))}
+        </div>
+      )}
     </main>
   );
 }

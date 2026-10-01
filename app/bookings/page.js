@@ -1,190 +1,248 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import ReviewForm from "./ReviewForm";
+import { useState } from "react";
 import Link from "next/link";
+import ConfirmDialog from "@/app/components/ConfirmDialog";
+import Icon from "@/app/components/Icon";
+import PageSkeleton from "@/app/components/PageSkeleton";
+import Toast from "@/app/components/Toast";
+import {
+  Avatar,
+  EmptyState,
+  ErrorState,
+  Meta,
+  PageHeader,
+  RouteLine,
+  StatusBadge,
+  VerifiedBadge,
+} from "@/app/components/ui";
+import {
+  bookingStatusLabels,
+  formatDateTime,
+  formatPrice,
+} from "@/app/lib/format";
+import { useApi } from "@/app/lib/useApi";
+import ReviewForm from "./ReviewForm";
+
 export default function BookingsPage() {
-  const [bookings, setBookings] = useState([]);
-  const [error, setError] = useState("");
+  const { data, error: loadError, reload } = useApi("/api/bookings");
+  // حجز لرحلة حُذفت لاحقاً لا يمكن عرضه.
+  const bookings = data?.bookings.filter((booking) => booking.ride);
+  const [cancelId, setCancelId] = useState(null);
+  const [working, setWorking] = useState(false);
+  const [toast, setToast] = useState({ message: "", type: "success" });
 
-  async function getBookings() {
+  async function cancelBooking() {
+    setWorking(true);
+
     try {
-      setError("");
-
-      const response = await fetch("/api/bookings");
-
+      const response = await fetch(`/api/bookings/${cancelId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status: "cancelled" }),
+      });
       const data = await response.json();
 
+      setToast({
+        message: data.message,
+        type: response.ok ? "success" : "error",
+      });
+
       if (response.ok) {
-        setBookings(data.bookings);
-      } else {
-        setError(data.message);
+        reload();
       }
     } catch (error) {
-      setError("حدث خطأ أثناء جلب الحجوزات");
+      console.error(error);
+      setToast({ message: "تعذر الاتصال بالخادم", type: "error" });
+    } finally {
+      setWorking(false);
+      setCancelId(null);
     }
   }
 
-  useEffect(() => {
-    async function loadBookings() {
-      try {
-        const response = await fetch("/api/bookings");
-
-        const data = await response.json();
-
-        if (response.ok) {
-          setBookings(data.bookings);
-        } else {
-          setError(data.message);
-        }
-      } catch (error) {
-        setError("حدث خطأ أثناء جلب الحجوزات");
-      }
-    }
-
-    loadBookings();
-  }, []);
-
-  async function cancelBooking(id) {
-    setError("");
-
-    const response = await fetch(`/api/bookings/${id}`, {
-      method: "PATCH",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        status: "cancelled",
-      }),
-    });
-
-    const data = await response.json();
-
-    if (response.ok) {
-      getBookings();
-    } else {
-      setError(data.message);
-    }
+  if (loadError) {
+    return (
+      <ErrorState
+        message={loadError}
+        action={{ href: "/login", label: "تسجيل الدخول" }}
+      />
+    );
   }
 
-  function getStatusText(status) {
-    const statuses = {
-      pending: "قيد الانتظار",
-      accepted: "تم القبول",
-      waitlisted: "قائمة الانتظار",
-      rejected: "مرفوض",
-      cancelled: "ملغى",
-      completed: "مكتمل",
-    };
-
-    return statuses[status] || status;
+  if (!bookings) {
+    return <PageSkeleton variant="list" />;
   }
 
   return (
-    <main className="min-h-screen bg-gray-50 px-6 py-12">
-      <div className="mx-auto max-w-5xl">
-        <h1 className="text-3xl font-bold">حجوزاتي</h1>
+    <main className="page page-medium">
+      <Toast
+        message={toast.message}
+        type={toast.type}
+        onClose={() => setToast({ message: "", type: "success" })}
+      />
+      <ConfirmDialog
+        open={Boolean(cancelId)}
+        title="إلغاء الحجز؟"
+        text="سيُبلَّغ السائق بالإلغاء ويعود مقعدك متاحاً لغيرك."
+        confirmLabel="إلغاء الحجز"
+        danger
+        loading={working}
+        onConfirm={cancelBooking}
+        onClose={() => setCancelId(null)}
+      />
 
-        {error && <p className="mt-6 text-red-600">{error}</p>}
+      <PageHeader title="حجوزاتي" subtitle="الرحلات التي حجزت فيها كراكب.">
+        <Link href="/bookings/requests" className="btn btn-secondary">
+          <Icon name="inbox" size={18} />
+          طلبات على رحلاتي
+        </Link>
+      </PageHeader>
 
-        {bookings.length === 0 && !error && (
-          <p className="mt-8 text-gray-500">لا توجد حجوزات حتى الآن.</p>
-        )}
-
-        <div className="mt-8 space-y-4">
-          {bookings.map((booking) => (
-            <div key={booking._id} className="rounded-2xl bg-white p-6 shadow">
-              <h2 className="text-xl font-bold">
-                {booking.ride.from} → {booking.ride.to}
-              </h2>
-
-              <div className="mt-4 space-y-2">
-                <p>
-                  <strong>السائق:</strong> {booking.ride.driver.name}
-                </p>
-
-                <p>
-                  <strong>البريد الإلكتروني:</strong>{" "}
-                  {booking.ride.driver.email || "مخفي حسب إعدادات الخصوصية"}
-                </p>
-
-                <p>
-                  <strong>تاريخ الرحلة:</strong>{" "}
-                  {new Date(booking.ride.date).toLocaleString("ar")}
-                </p>
-
-                <p>
-                  <strong>عدد المقاعد:</strong> {booking.seats}
-                </p>
-
-                <p>
-                  <strong>السعر للمقعد:</strong> {booking.ride.price}
-                </p>
-
-                <p>
-                  <strong>إجمالي السعر:</strong>{" "}
-                  {booking.ride.price * booking.seats}
-                </p>
-
-                <p>
-                  <strong>حالة الحجز:</strong> {getStatusText(booking.status)}
-                </p>
-              </div>
-
-              {booking.statusHistory?.length > 0 && (
-                <details className="mt-5 rounded-lg bg-gray-50 p-4">
-                  <summary className="cursor-pointer font-bold">
-                    سجل حالة الحجز
-                  </summary>
-                  <ul className="mt-3 space-y-2 text-sm text-gray-600">
-                    {booking.statusHistory.map((entry, index) => (
-                      <li key={`${entry.changedAt}-${index}`}>
-                        {getStatusText(entry.status)} -{" "}
-                        {new Date(entry.changedAt).toLocaleString("ar")}
-                      </li>
-                    ))}
-                  </ul>
-                </details>
-              )}
-
-              {["pending", "accepted"].includes(booking.status) && (
-                <button
-                  onClick={() => cancelBooking(booking._id)}
-                  className="mt-6 rounded-lg bg-red-600 px-5 py-3 text-white"
-                >
-                  إلغاء الحجز
-                </button>
-              )}
-              {booking.status === "completed" &&
-                booking.ride.status === "completed" && (
-                  <ReviewForm
-                    rideId={booking.ride._id}
-                    reviewedUserId={booking.ride.driver._id}
-                    title="تقييم السائق"
-                    placeholder="اكتب تجربتك مع السائق..."
-                  />
-                )}
-
-              {["accepted", "completed"].includes(booking.status) && (
-                <Link
-                  href={`/bookings/${booking._id}/chat`}
-                  className="mt-4 inline-block rounded-lg border px-5 py-3 font-bold"
-                >
-                  فتح المحادثة
-                </Link>
-              )}
-
-              {booking.status === "accepted" &&
-                booking.ride.status === "completed" && (
-                  <ReviewForm
-                    rideId={booking.ride._id}
-                    reviewedUserId={booking.ride.driver._id}
-                  />
-                )}
-            </div>
-          ))}
+      {bookings.length === 0 ? (
+        <div className="mt-5">
+          <EmptyState
+            icon="ticket"
+            title="لا توجد حجوزات بعد"
+            text="ابحث عن رحلة تناسبك واحجز مقعدك."
+            action={{ href: "/rides", label: "البحث عن رحلة" }}
+          />
         </div>
-      </div>
+      ) : (
+        <div className="mt-5 space-y-3">
+          {bookings.map((booking) => {
+            const { ride } = booking;
+            const driver = ride.driver;
+            const canChat = ["accepted", "completed"].includes(booking.status);
+            const canReview =
+              ["accepted", "completed"].includes(booking.status) &&
+              ride.status === "completed" &&
+              driver;
+
+            return (
+              <article key={booking._id} className="card card-pad">
+                <div className="flex items-start justify-between gap-3">
+                  <p className="font-extrabold">{formatDateTime(ride.date)}</p>
+                  <StatusBadge status={booking.status} />
+                </div>
+
+                <div className="mt-3">
+                  <RouteLine
+                    from={ride.from}
+                    to={ride.to}
+                    stops={ride.stops}
+                    compact
+                  />
+                </div>
+
+                <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1">
+                  <Meta icon="seat">
+                    {booking.seats} {booking.seats === 1 ? "مقعد" : "مقاعد"}
+                  </Meta>
+                  <Meta icon="cash">
+                    {formatPrice(ride.price * booking.seats)} نقداً للسائق
+                  </Meta>
+                </div>
+
+                {driver && (
+                  <>
+                    <div className="divider my-3" />
+                    <Link
+                      href={`/users/${driver._id}`}
+                      className="flex items-center gap-3"
+                    >
+                      <Avatar
+                        name={driver.name}
+                        src={driver.profileImage}
+                        size={40}
+                      />
+                      <span className="min-w-0 flex-1">
+                        <span className="flex flex-wrap items-center gap-2">
+                          <span className="truncate font-bold">
+                            {driver.name}
+                          </span>
+                          {driver.isVerifiedDriver && <VerifiedBadge compact />}
+                        </span>
+                        {canChat && (driver.phone || driver.email) && (
+                          <span
+                            className="block truncate text-sm text-muted"
+                            dir="ltr"
+                          >
+                            {driver.phone || driver.email}
+                          </span>
+                        )}
+                      </span>
+                    </Link>
+                  </>
+                )}
+
+                {(canChat ||
+                  ["pending", "accepted", "waitlisted"].includes(
+                    booking.status,
+                  )) && (
+                  <div className="mt-4 flex flex-wrap gap-2">
+                    {canChat && (
+                      <Link
+                        href={`/bookings/${booking._id}/chat`}
+                        className="btn btn-sm btn-primary"
+                      >
+                        <Icon name="message" size={17} />
+                        المحادثة
+                      </Link>
+                    )}
+                    <Link
+                      href={`/rides/${ride._id}`}
+                      className="btn btn-sm btn-secondary"
+                    >
+                      {booking.status === "accepted" && (
+                        <Icon name="locate" size={16} />
+                      )}
+                      {booking.status === "accepted"
+                        ? "التفاصيل وتتبّع السائق"
+                        : "تفاصيل الرحلة"}
+                    </Link>
+                    {["pending", "accepted", "waitlisted"].includes(
+                      booking.status,
+                    ) && (
+                      <button
+                        type="button"
+                        onClick={() => setCancelId(booking._id)}
+                        className="btn btn-sm btn-danger-outline"
+                      >
+                        إلغاء الحجز
+                      </button>
+                    )}
+                  </div>
+                )}
+
+                {canReview && (
+                  <ReviewForm
+                    rideId={ride._id}
+                    reviewedUserId={driver._id}
+                    title="قيّم السائق"
+                    placeholder="كيف كانت تجربتك مع السائق؟"
+                  />
+                )}
+
+                {booking.statusHistory?.length > 1 && (
+                  <details className="mt-3 text-sm">
+                    <summary className="font-bold text-muted">
+                      سجل الحجز
+                    </summary>
+                    <ul className="mt-2 space-y-1 text-muted">
+                      {booking.statusHistory.map((entry, index) => (
+                        <li key={`${entry.changedAt}-${index}`}>
+                          {bookingStatusLabels[entry.status] || entry.status} ·{" "}
+                          {formatDateTime(entry.changedAt)}
+                        </li>
+                      ))}
+                    </ul>
+                  </details>
+                )}
+              </article>
+            );
+          })}
+        </div>
+      )}
     </main>
   );
 }

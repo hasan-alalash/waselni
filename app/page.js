@@ -4,6 +4,7 @@ import dynamic from "next/dynamic";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import Icon from "@/app/components/Icon";
 import { useUser } from "@/app/components/UserProvider";
 
 const LocationPicker = dynamic(
@@ -19,10 +20,28 @@ const LocationPicker = dynamic(
   },
 );
 
+const features = [
+  {
+    icon: "cash",
+    title: "وفّر في كل رحلة",
+    text: "تقاسم تكلفة الطريق مع من يسلكون اتجاهك بدل السفر وحدك.",
+  },
+  {
+    icon: "shield",
+    title: "سائقون موثّقون",
+    text: "تقييمات حقيقية وشارة توثيق بعد مراجعة رخصة القيادة.",
+  },
+  {
+    icon: "message",
+    title: "تواصل آمن",
+    text: "محادثة داخل التطبيق بعد قبول الحجز دون كشف رقم هاتفك.",
+  },
+];
+
 export default function Home() {
   const router = useRouter();
   const { user, loading: userLoading } = useUser();
-  const [menuOpen, setMenuOpen] = useState(false);
+  const [mapOpen, setMapOpen] = useState(false);
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [date, setDate] = useState("");
@@ -33,154 +52,158 @@ export default function Home() {
     }
   }, [router]);
 
-  function handleSearch() {
+  function handleSearch(event) {
+    event.preventDefault();
     const params = new URLSearchParams();
 
-    if (from) {
-      params.set("from", from);
-    }
-
-    if (to) {
-      params.set("to", to);
-    }
-
-    if (date) {
-      params.set("date", date);
-    }
+    if (from.trim()) params.set("from", from.trim());
+    if (to.trim()) params.set("to", to.trim());
+    if (date) params.set("date", date);
 
     router.push(`/rides?${params.toString()}`);
   }
 
   return (
-    <main className="min-h-screen overflow-hidden bg-[var(--background)]">
-      {/* Hero */}
-      <section className="mx-auto max-w-7xl px-4 py-12 sm:px-6 sm:py-20 lg:px-8">
-        <div className="max-w-3xl">
-          <p className="mb-5 inline-flex rounded-full bg-teal-50 px-3 py-1.5 text-sm font-bold text-teal-800">
-            تنقّل أذكى، ورفقة أفضل
-          </p>
-          <h1 className="text-4xl font-black leading-[1.12] tracking-tight text-slate-950 sm:text-6xl">
-            سافر مع أشخاص
-            <br />
-            <span className="text-teal-700">بنفس اتجاهك</span>
-          </h1>
-
-          <p className="mt-6 max-w-2xl text-base leading-8 text-slate-600 sm:text-lg">
-            ابحث عن رحلة مناسبة لك، أو شارك رحلتك مع أشخاص يسلكون نفس الطريق.
-          </p>
-        </div>
-
-        <div className="mt-8 max-w-xl">
-          <button
-            type="button"
-            onClick={() => setMenuOpen((open) => !open)}
-            className="flex w-full items-center justify-between rounded-2xl border border-blue-100 bg-white px-5 py-4 text-right font-bold text-slate-800 shadow-sm hover:border-blue-300 hover:bg-blue-50"
-            aria-expanded={menuOpen}
-          >
-            <span>استكشف وصلني</span>
-            <span
-              className={`text-xl text-blue-700 transition-transform ${menuOpen ? "rotate-180" : ""}`}
-            >
-              ⌄
-            </span>
-          </button>
-          {menuOpen && (
-            <div className="mt-2 grid grid-cols-2 gap-2 rounded-2xl border border-slate-200 bg-white p-3 shadow-xl">
-              <QuickLink href="/rides" label="البحث عن رحلة" />
-              {!userLoading && user && (
-                <QuickLink href="/dashboard" label="لوحة التحكم" />
-              )}
-              {!userLoading && user && (
-                <QuickLink href="/rides/create" label="إضافة رحلة" />
-              )}
-              {!userLoading && user && (
-                <QuickLink href="/bookings" label="حجوزاتي" />
-              )}
-              {!userLoading && user && (
-                <QuickLink href="/notifications" label="الإشعارات" />
-              )}
-              {!userLoading && user && (
-                <QuickLink href="/profile" label="الملف الشخصي" />
-              )}
-              {!userLoading && user?.role === "admin" && (
-                <QuickLink href="/admin" label="لوحة الإدارة" />
-              )}
-              {!userLoading && !user && (
-                <QuickLink href="/login" label="تسجيل الدخول" />
-              )}
-              {!userLoading && !user && (
-                <QuickLink href="/register" label="إنشاء حساب" />
-              )}
-            </div>
-          )}
-        </div>
-
-        {/* Search */}
-        <div className="surface mt-10 max-w-6xl p-4 sm:p-7">
-          <div className="mb-6 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
-            <div>
-              <p className="text-sm font-bold text-teal-700">اكتشف طريقك</p>
-              <h2 className="mt-1 text-2xl font-black text-slate-900">
-                ابحث عن رحلة
-              </h2>
-            </div>
-            <p className="text-sm text-slate-500">
-              اختر من الخريطة أو اكتب المدينة مباشرة
+    <main>
+      <section className="bg-linear-to-b from-brand-soft to-background">
+        <div className="page pb-6 sm:pb-10">
+          <div className="max-w-2xl">
+            <p className="badge badge-blue">تنقّل أذكى، ورفقة أفضل</p>
+            <h1 className="mt-3 text-3xl font-extrabold leading-tight sm:text-5xl sm:leading-tight">
+              سافر مع أشخاص <span className="text-brand">بنفس اتجاهك</span>
+            </h1>
+            <p className="mt-3 text-base text-muted sm:text-lg">
+              ابحث عن رحلة تناسبك، أو شارك مقاعد سيارتك مع من يسلكون طريقك.
             </p>
           </div>
 
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <input
-              type="text"
-              placeholder="من"
-              value={from}
-              onChange={(e) => setFrom(e.target.value)}
-              className="field w-full"
-            />
-
-            <input
-              type="text"
-              placeholder="إلى"
-              value={to}
-              onChange={(e) => setTo(e.target.value)}
-              className="field w-full"
-            />
-
-            <input
-              type="date"
-              value={date}
-              onChange={(e) => setDate(e.target.value)}
-              className="field w-full"
-            />
+          <form onSubmit={handleSearch} className="card card-pad mt-6">
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_12rem_auto]">
+              <div>
+                <label htmlFor="home-from" className="label">
+                  من
+                </label>
+                <input
+                  id="home-from"
+                  type="text"
+                  placeholder="مدينة الانطلاق"
+                  value={from}
+                  onChange={(event) => setFrom(event.target.value)}
+                  className="field"
+                />
+              </div>
+              <div>
+                <label htmlFor="home-to" className="label">
+                  إلى
+                </label>
+                <input
+                  id="home-to"
+                  type="text"
+                  placeholder="مدينة الوصول"
+                  value={to}
+                  onChange={(event) => setTo(event.target.value)}
+                  className="field"
+                />
+              </div>
+              <div>
+                <label htmlFor="home-date" className="label">
+                  التاريخ
+                </label>
+                <input
+                  id="home-date"
+                  type="date"
+                  value={date}
+                  onChange={(event) => setDate(event.target.value)}
+                  className="field"
+                />
+              </div>
+              <button
+                type="submit"
+                className="btn btn-primary btn-lg self-end sm:col-span-2 lg:col-span-1"
+              >
+                <Icon name="search" size={20} />
+                ابحث
+              </button>
+            </div>
 
             <button
-              onClick={handleSearch}
-              className="btn-brand rounded-xl p-3 font-bold shadow-sm"
+              type="button"
+              onClick={() => setMapOpen((open) => !open)}
+              aria-expanded={mapOpen}
+              className="btn btn-sm btn-ghost -mx-2 mt-3"
             >
-              بحث
+              <Icon name="pin" size={17} />
+              {mapOpen ? "إخفاء الخريطة" : "أو اختر المكان من الخريطة"}
             </button>
+
+            {mapOpen && (
+              <div className="mt-3">
+                <LocationPicker
+                  onChange={(points) => {
+                    // اسم المدينة هو آخر جزء من "حي، مدينة" وهو ما يطابقه البحث.
+                    const cityOf = (name) =>
+                      name?.split("،").pop().trim() || "";
+                    setFrom(cityOf(points.from?.name));
+                    setTo(cityOf(points.to?.name));
+                  }}
+                />
+              </div>
+            )}
+          </form>
+        </div>
+      </section>
+
+      <section className="page pt-2">
+        {!userLoading && (
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Link
+              href="/rides"
+              className="card card-link card-pad flex items-center gap-3"
+            >
+              <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-brand-soft text-brand">
+                <Icon name="search" size={24} />
+              </span>
+              <span className="min-w-0">
+                <span className="block font-extrabold">تصفّح الرحلات</span>
+                <span className="block text-sm text-muted">
+                  كل الرحلات القادمة المتاحة للحجز
+                </span>
+              </span>
+            </Link>
+            <Link
+              href={user ? "/rides/create" : "/register"}
+              className="card card-link card-pad flex items-center gap-3"
+            >
+              <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-600">
+                <Icon name="car" size={24} />
+              </span>
+              <span className="min-w-0">
+                <span className="block font-extrabold">
+                  {user ? "انشر رحلتك" : "انضم كسائق أو راكب"}
+                </span>
+                <span className="block text-sm text-muted">
+                  {user
+                    ? "شارك المقاعد الفارغة وخفّف تكلفة الطريق"
+                    : "أنشئ حساباً مجاناً خلال دقيقة"}
+                </span>
+              </span>
+            </Link>
           </div>
-          <div className="mt-8 overflow-hidden rounded-2xl border border-slate-200 bg-slate-50 p-2 sm:p-3">
-            <LocationPicker
-              onChange={(data) => {
-                setFrom(data.from?.address || "");
-                setTo(data.to?.address || "");
-              }}
-            />
-          </div>
+        )}
+
+        <h2 className="section-title mt-8">لماذا وصلني؟</h2>
+        <div className="mt-3 grid gap-3 sm:grid-cols-3">
+          {features.map((feature) => (
+            <div key={feature.title} className="card card-pad">
+              <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-brand-soft text-brand">
+                <Icon name={feature.icon} size={22} />
+              </span>
+              <h3 className="mt-3 font-extrabold">{feature.title}</h3>
+              <p className="mt-1 text-sm text-muted">{feature.text}</p>
+            </div>
+          ))}
         </div>
       </section>
     </main>
-  );
-}
-
-function QuickLink({ href, label }) {
-  return (
-    <Link
-      href={href}
-      className="rounded-xl bg-blue-50 px-3 py-3 text-center text-sm font-bold text-blue-800 hover:bg-blue-100"
-    >
-      {label}
-    </Link>
   );
 }

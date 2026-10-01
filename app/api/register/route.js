@@ -1,4 +1,7 @@
+import { after } from "next/server";
 import connectDB from "@/app/lib/db";
+import { issueEmailVerification } from "@/app/lib/emailVerification";
+import { isEmailDeliveryConfigured } from "@/app/lib/externalNotifications";
 import User from "@/app/models/User";
 import bcrypt from "bcryptjs";
 import { validateRegisterInput } from "@/app/lib/validation";
@@ -29,7 +32,7 @@ export async function POST(request) {
       );
     }
 
-    const { name, email, password, phone } = validation.value;
+    const { name, email, password, phone, gender } = validation.value;
 
     const existingUser = await User.findOne({ email });
 
@@ -51,11 +54,15 @@ export async function POST(request) {
       email,
       password: hashedPassword,
       phone,
+      gender,
       privacy: {
         showEmail: true,
         showPhone: false,
       },
     });
+
+    const verification = await issueEmailVerification(user);
+    after(verification.send);
 
     return Response.json(
       {

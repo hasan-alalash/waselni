@@ -2,6 +2,7 @@ import connectDB from "@/app/lib/db";
 import crypto from "node:crypto";
 import Ride from "@/app/models/Ride";
 import { getAuthenticatedUserId } from "@/app/lib/auth";
+import { requireVerifiedEmail } from "@/app/lib/emailVerification";
 import User from "@/app/models/User";
 import { escapeRegex, validateRideInput } from "@/app/lib/validation";
 import { enforceRateLimit, validateSameOrigin } from "@/app/lib/security";
@@ -31,6 +32,9 @@ export async function POST(request) {
         },
       );
     }
+
+    const verificationError = await requireVerifiedEmail(userId);
+    if (verificationError) return verificationError;
 
     const validation = validateRideInput(await request.json(), {
       requireLocations: true,
@@ -71,7 +75,19 @@ export async function POST(request) {
       recurrence,
       notes,
       stops,
+      stopPoints,
     } = validation.value;
+
+    if (womenOnly) {
+      const driver = await User.findById(userId).select("gender").lean();
+
+      if (driver?.gender !== "female") {
+        return Response.json(
+          { message: "الرحلات النسائية تنشرها السائقات فقط" },
+          { status: 403 },
+        );
+      }
+    }
 
     const groupId = recurrence.enabled ? crypto.randomUUID() : "";
     const rideDates = getRideDates(date, recurrence);
@@ -104,6 +120,7 @@ export async function POST(request) {
       },
       notes: notes || "",
       stops: stops || [],
+      stopPoints: stopPoints || [],
     }));
 
     const rides = await Ride.insertMany(ridePayloads);
@@ -163,12 +180,21 @@ export async function GET(request) {
       date: { $gte: now },
     };
 
+    // الراكب قد يصعد أو ينزل عند محطة وسيطة، لذلك يطابق البحث المحطات أيضاً.
+    const placeConditions = [];
+
     if (from?.trim()) {
-      filter.from = { $regex: escapeRegex(from.trim()), $options: "i" };
+      const pattern = { $regex: escapeRegex(from.trim()), $options: "i" };
+      placeConditions.push({ $or: [{ from: pattern }, { stops: pattern }] });
     }
 
     if (to?.trim()) {
-      filter.to = { $regex: escapeRegex(to.trim()), $options: "i" };
+      const pattern = { $regex: escapeRegex(to.trim()), $options: "i" };
+      placeConditions.push({ $or: [{ to: pattern }, { stops: pattern }] });
+    }
+
+    if (placeConditions.length > 0) {
+      filter.$and = placeConditions;
     }
 
     if (date) {
@@ -225,13 +251,23 @@ export async function GET(request) {
       // تقييم السائق محفوظ في مجموعة المستخدمين، لذلك يتم الفرز عبر lookup.
       rides = await Ride.aggregate([
         { $match: filter },
+        // aggregate لا يطبّق select: false، فيُستبعد موقع السائق المباشر يدوياً.
+        { $project: { liveLocation: 0 } },
         {
           $lookup: {
             from: User.collection.name,
             localField: "driver",
             foreignField: "_id",
             pipeline: [
-              { $project: { name: 1, rating: 1, profileImage: 1, city: 1 } },
+              {
+                $project: {
+                  name: 1,
+                  rating: 1,
+                  profileImage: 1,
+                  city: 1,
+                  isVerifiedDriver: 1,
+                },
+              },
             ],
             as: "driver",
           },
@@ -250,7 +286,7 @@ export async function GET(request) {
             : { date: 1, _id: 1 };
 
       rides = await Ride.find(filter)
-        .populate("driver", "name rating profileImage city")
+        .populate("driver", "name rating profileImage city isVerifiedDriver")
         .sort(sortOrder)
         .skip(skip)
         .limit(limit);

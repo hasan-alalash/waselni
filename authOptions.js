@@ -37,7 +37,12 @@ export const authOptions = {
     signIn: "/login",
   },
   callbacks: {
-    async signIn({ profile }) {
+    async signIn({ account, profile }) {
+      // الحساب المحلي يُربط بالبريد، لذلك لا يُقبل بريد لم يؤكده المزوّد.
+      if (account?.provider === "google" && profile?.email_verified !== true) {
+        return false;
+      }
+
       return Boolean(profile?.email);
     },
     async session({ session, token }) {

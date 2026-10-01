@@ -17,6 +17,10 @@ const translations = {
     login: "تسجيل الدخول",
     register: "إنشاء حساب",
     logout: "تسجيل الخروج",
+    myRides: "رحلاتي",
+    myBookings: "حجوزاتي",
+    requests: "طلبات الحجز",
+    verification: "توثيق السائق",
   },
   en: {
     home: "Home",
@@ -27,6 +31,10 @@ const translations = {
     login: "Log in",
     register: "Create account",
     logout: "Log out",
+    myRides: "My rides",
+    myBookings: "My bookings",
+    requests: "Booking requests",
+    verification: "Driver verification",
   },
   tr: {
     home: "Ana sayfa",
@@ -37,6 +45,10 @@ const translations = {
     login: "Giriş yap",
     register: "Hesap oluştur",
     logout: "Çıkış yap",
+    myRides: "Yolculuklarım",
+    myBookings: "Rezervasyonlarım",
+    requests: "Rezervasyon talepleri",
+    verification: "Sürücü doğrulama",
   },
 };
 

@@ -1,43 +1,49 @@
 "use client";
 
-import { useState } from "react";
+import { Suspense, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { signIn } from "next-auth/react";
 import Toast from "@/app/components/Toast";
+import GoogleMark from "@/app/components/GoogleMark";
+
+const notices = {
+  registered: "تم إنشاء حسابك. سجّل الدخول للمتابعة.",
+  verified: "تم تأكيد بريدك الإلكتروني. سجّل الدخول للمتابعة.",
+  reset: "تم تغيير كلمة المرور. سجّل الدخول بكلمة المرور الجديدة.",
+};
 
 export default function LoginPage() {
-  const router = useRouter();
-  const [form, setForm] = useState({
-    email: "",
-    password: "",
-  });
+  return (
+    <Suspense fallback={<main className="page-auth" />}>
+      <LoginForm />
+    </Suspense>
+  );
+}
 
+function LoginForm() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const notice = Object.keys(notices).find((key) => searchParams.get(key));
+  const [form, setForm] = useState({ email: "", password: "" });
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
-  function handleChange(e) {
-    setForm({
-      ...form,
-      [e.target.name]: e.target.value,
-    });
+  function handleChange(event) {
+    setForm({ ...form, [event.target.name]: event.target.value });
   }
 
-  async function handleSubmit(e) {
-    e.preventDefault();
-
+  async function handleSubmit(event) {
+    event.preventDefault();
     setError("");
     setLoading(true);
 
     try {
       const response = await fetch("/api/login", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify(form),
       });
-
       const data = await response.json();
 
       if (response.ok) {
@@ -46,8 +52,8 @@ export default function LoginPage() {
       } else {
         setError(data.message);
       }
-    } catch (error) {
-      console.error(error);
+    } catch (requestError) {
+      console.error(requestError);
       setError("تعذر الاتصال بالخادم");
     } finally {
       setLoading(false);
@@ -55,70 +61,84 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-[var(--background)] px-4 py-10">
+    <main className="page-auth">
       <Toast message={error} onClose={() => setError("")} />
-      <div className="surface w-full max-w-md p-6 sm:p-8">
-        <p className="text-sm font-bold text-teal-700">مرحباً بعودتك</p>
-        <h1 className="mt-2 text-3xl font-black text-slate-950">
-          تسجيل الدخول
-        </h1>
+      <div className="card card-pad w-full max-w-md">
+        <p className="eyebrow">مرحباً بعودتك</p>
+        <h1 className="page-title">تسجيل الدخول</h1>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <input
-            type="email"
-            name="email"
-            placeholder="البريد الإلكتروني"
-            value={form.email}
-            onChange={handleChange}
-            className="field w-full"
-          />
+        {notice && (
+          <p className="alert alert-success mt-4">{notices[notice]}</p>
+        )}
 
-          <input
-            type="password"
-            name="password"
-            placeholder="كلمة المرور"
-            value={form.password}
-            onChange={handleChange}
-            className="field w-full"
-          />
+        <form onSubmit={handleSubmit} className="mt-5 space-y-4">
+          <div>
+            <label htmlFor="email" className="label">
+              البريد الإلكتروني
+            </label>
+            <input
+              id="email"
+              type="email"
+              name="email"
+              inputMode="email"
+              autoComplete="email"
+              dir="ltr"
+              placeholder="name@example.com"
+              value={form.email}
+              onChange={handleChange}
+              className="field text-start"
+              required
+            />
+          </div>
+
+          <div>
+            <div className="flex items-center justify-between">
+              <label htmlFor="password" className="label">
+                كلمة المرور
+              </label>
+              <Link href="/forgot-password" className="link mb-1.5 text-sm">
+                نسيت كلمة المرور؟
+              </Link>
+            </div>
+            <input
+              id="password"
+              type="password"
+              name="password"
+              autoComplete="current-password"
+              value={form.password}
+              onChange={handleChange}
+              className="field"
+              required
+            />
+          </div>
 
           <button
             type="submit"
             disabled={loading}
-            className="btn-brand w-full rounded-xl p-3 font-bold disabled:opacity-50"
+            className="btn btn-primary btn-lg btn-block"
           >
             {loading ? "جاري تسجيل الدخول..." : "تسجيل الدخول"}
           </button>
         </form>
-        <div className="my-5 flex items-center gap-3 text-sm text-gray-400">
-          <span className="h-px flex-1 bg-gray-200" />
+
+        <div className="my-5 flex items-center gap-3 text-sm text-muted">
+          <span className="divider flex-1" />
           <span>أو</span>
-          <span className="h-px flex-1 bg-gray-200" />
+          <span className="divider flex-1" />
         </div>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <button
-            type="button"
-            onClick={() => signIn("google", { callbackUrl: "/oauth/complete" })}
-            className="rounded-xl border border-slate-200 px-4 py-3 text-center font-bold hover:border-teal-300 hover:bg-teal-50"
-          >
-            المتابعة عبر Google
-          </button>
-        </div>
-        <p className="mt-3 text-xs text-slate-500">
-          تتطلب Google إعداد مفاتيح OAuth في ملف البيئة.
-        </p>
-        <Link
-          href="/forgot-password"
-          className="mt-4 block text-sm font-bold text-blue-600 hover:underline"
+
+        <button
+          type="button"
+          onClick={() => signIn("google", { callbackUrl: "/oauth/complete" })}
+          className="btn btn-secondary btn-block"
         >
-          نسيت كلمة المرور؟
-        </Link>
-        <p className="mt-4 text-center text-sm text-gray-600">
+          <GoogleMark />
+          المتابعة عبر Google
+        </button>
+
+        <p className="mt-5 text-center text-sm text-muted">
           ليس لديك حساب؟{" "}
-          <Link
-            href="/register"
-            className="font-bold text-blue-600 hover:underline"
-          >
+          <Link href="/register" className="link">
             إنشاء حساب
           </Link>
         </p>

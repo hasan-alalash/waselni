@@ -26,6 +26,13 @@ const userSchema = new mongoose.Schema(
       default: "",
     },
 
+    // فارغ للحسابات القديمة وحسابات OAuth حتى يحدده المستخدم من ملفه الشخصي.
+    gender: {
+      type: String,
+      enum: ["", "male", "female"],
+      default: "",
+    },
+
     city: {
       type: String,
       default: "",
@@ -71,9 +78,62 @@ const userSchema = new mongoose.Schema(
       default: null,
     },
 
+    passwordResetAttempts: {
+      type: Number,
+      default: 0,
+    },
+
+    emailVerified: {
+      type: Boolean,
+      default: false,
+    },
+
+    emailVerificationTokenHash: {
+      type: String,
+      default: "",
+    },
+
+    emailVerificationExpires: {
+      type: Date,
+      default: null,
+    },
+
+    emailVerificationAttempts: {
+      type: Number,
+      default: 0,
+    },
+
     tokenVersion: {
       type: Number,
       default: 0,
+    },
+
+    // السيارة الافتراضية تُعبَّأ تلقائياً عند نشر رحلة جديدة.
+    vehicle: {
+      type: { type: String, default: "", trim: true },
+      model: { type: String, default: "", trim: true },
+      color: { type: String, default: "", trim: true },
+      plate: { type: String, default: "", trim: true },
+    },
+
+    driverVerification: {
+      status: {
+        type: String,
+        enum: ["none", "pending", "approved", "rejected"],
+        default: "none",
+      },
+      licenseNumber: { type: String, default: "", trim: true },
+      // اسم الملف داخل مجلد خاص غير منشور؛ يُعرض للمدير وصاحبه فقط.
+      licenseImage: { type: String, default: "" },
+      note: { type: String, default: "", trim: true },
+      submittedAt: { type: Date, default: null },
+      reviewedAt: { type: Date, default: null },
+    },
+
+    // نسخة مبسطة من حالة التوثيق تُعرض للعامة مع بيانات السائق.
+    isVerifiedDriver: {
+      type: Boolean,
+      default: false,
     },
 
     role: {

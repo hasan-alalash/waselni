@@ -12,7 +12,7 @@ export default function LanguageSwitcher() {
         value={locale}
         onChange={(event) => setLocale(event.target.value)}
         aria-label="اختيار اللغة"
-        className="rounded-lg border bg-white px-2 py-2 text-sm"
+        className="field min-h-10 w-auto py-1.5 text-sm"
       >
         <option value="ar">العربية</option>
         <option value="en">English</option>

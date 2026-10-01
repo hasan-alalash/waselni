@@ -5,6 +5,8 @@ const ride = {
   from: "حلب",
   to: "دمشق",
   date: "2026-12-01T10:00:00.000Z",
+  status: "active",
+  seats: 3,
   availableSeats: 3,
   price: 150,
   carType: "Sedan",
@@ -38,8 +40,10 @@ test("searches rides and renders a result card", async ({ page }) => {
   await page.getByPlaceholder("من").fill("حلب");
   await page.getByPlaceholder("إلى").fill("دمشق");
   await page.getByRole("button", { name: "بحث عن الرحلات" }).click();
-  await expect(page.getByText("حلب → دمشق")).toBeVisible();
-  await expect(page.getByText("150 للمقعد")).toBeVisible();
+  await expect(
+    page.getByRole("link", { name: "رحلة من حلب إلى دمشق" }),
+  ).toBeVisible();
+  await expect(page.getByText("150 ل.س")).toBeVisible();
 });
 
 test("submits a booking from ride details", async ({ page }) => {

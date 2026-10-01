@@ -35,14 +35,14 @@ export default function OnboardingPage() {
   }
 
   return (
-    <main className="min-h-screen bg-[var(--background)] px-5 py-6 sm:px-8">
-      <div className="mx-auto flex min-h-[calc(100vh-3rem)] max-w-md flex-col">
+    <main className="px-5 py-6 sm:px-8">
+      <div className="mx-auto flex min-h-[calc(100dvh-3rem)] max-w-md flex-col">
         <div className="flex items-center justify-between">
-          <span className="text-xl font-black text-blue-700">وصلني</span>
+          <span className="text-xl font-extrabold text-brand">وصلني</span>
           <button
             type="button"
             onClick={() => finish("/")}
-            className="text-sm font-bold text-slate-500 hover:text-blue-700"
+            className="btn btn-sm btn-ghost"
           >
             تخطي
           </button>
@@ -50,13 +50,13 @@ export default function OnboardingPage() {
 
         <div className="flex flex-1 flex-col justify-center py-8 text-center">
           <OnboardingVisual type={current.visual} />
-          <p className="mt-9 text-sm font-black tracking-[0.18em] text-blue-700">
+          <p className="mt-9 text-sm font-extrabold text-brand">
             {current.eyebrow}
           </p>
-          <h1 className="mt-3 text-4xl font-black leading-tight text-slate-950">
+          <h1 className="mt-3 text-3xl font-extrabold leading-tight sm:text-4xl">
             {current.title}
           </h1>
-          <p className="mx-auto mt-5 max-w-sm text-base leading-8 text-slate-600">
+          <p className="mx-auto mt-5 max-w-sm text-base leading-8 text-muted">
             {current.body}
           </p>
         </div>
@@ -69,7 +69,7 @@ export default function OnboardingPage() {
             {slides.map((slide, index) => (
               <span
                 key={slide.title}
-                className={`h-2 rounded-full transition-all ${index === step ? "w-8 bg-blue-700" : "w-2 bg-blue-200"}`}
+                className={`h-2 rounded-full transition-all ${index === step ? "w-8 bg-brand" : "w-2 bg-blue-200"}`}
               />
             ))}
           </div>
@@ -78,7 +78,7 @@ export default function OnboardingPage() {
             <button
               type="button"
               onClick={() => setStep((value) => value + 1)}
-              className="btn-brand w-full rounded-2xl px-5 py-4 text-base font-black shadow-lg"
+              className="btn btn-primary btn-lg btn-block"
             >
               التالي
             </button>
@@ -87,14 +87,14 @@ export default function OnboardingPage() {
               <button
                 type="button"
                 onClick={() => finish("/register")}
-                className="btn-brand w-full rounded-2xl px-5 py-4 text-base font-black shadow-lg"
+                className="btn btn-primary btn-lg btn-block"
               >
                 إنشاء حساب
               </button>
               <button
                 type="button"
                 onClick={() => finish("/login")}
-                className="w-full rounded-2xl border border-blue-200 bg-white px-5 py-4 text-base font-black text-blue-700 hover:bg-blue-50"
+                className="btn btn-secondary btn-lg btn-block"
               >
                 تسجيل الدخول
               </button>
@@ -108,7 +108,7 @@ export default function OnboardingPage() {
 
 function OnboardingVisual({ type }) {
   return (
-    <div className="relative mx-auto flex h-64 w-full max-w-xs items-center justify-center overflow-hidden rounded-[2rem] bg-gradient-to-br from-blue-700 to-blue-500 shadow-xl shadow-blue-200">
+    <div className="relative mx-auto flex h-56 w-full max-w-xs sm:h-64 items-center justify-center overflow-hidden rounded-[2rem] bg-linear-to-br from-brand-dark to-brand shadow-xl shadow-blue-200">
       <div className="absolute -left-12 -top-12 h-40 w-40 rounded-full bg-white/10" />
       <div className="absolute -bottom-16 -right-10 h-48 w-48 rounded-full bg-sky-300/20" />
       {type === "route" && (

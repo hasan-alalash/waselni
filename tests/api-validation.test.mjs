@@ -28,6 +28,7 @@ test("register API contract normalizes email and rejects weak passwords", () => 
     name: "  Hasan ",
     email: " HASAN@EXAMPLE.COM ",
     password: "password123",
+    gender: "male",
   });
 
   assert.deepEqual(result.value, {
@@ -35,7 +36,12 @@ test("register API contract normalizes email and rejects weak passwords", () => 
     email: "hasan@example.com",
     password: "password123",
     phone: "",
+    gender: "male",
   });
+  assert.notEqual(
+    validateRegisterInput({ ...result.value, gender: "other" }).error,
+    undefined,
+  );
   assert.equal(
     validateRegisterInput({ ...result.value, password: "123" }).error !==
       undefined,
@@ -169,4 +175,24 @@ test("ride search treats user text as a literal, not a regex", () => {
   assert.equal(pattern.test("(a+)+$ .*"), true);
   assert.equal(pattern.test("aaaa anything"), false);
   assert.equal(new RegExp(escapeRegex("حلب"), "i").test("مدينة حلب"), true);
+});
+
+test("rides API contract keeps stop names and the coordinates picked on the map", () => {
+  const result = validateRideInput({
+    ...validRide,
+    womenOnly: true,
+    stops: [
+      { name: "حمص", lat: 34.73, lng: 36.71 },
+      "حماة",
+      { name: "", lat: 1, lng: 1 },
+      { name: "بدون موقع", lat: 999, lng: 0 },
+    ],
+  });
+
+  assert.deepEqual(result.value.stops, ["حمص", "حماة", "بدون موقع"]);
+  assert.deepEqual(result.value.stopPoints, [
+    { name: "حمص", lat: 34.73, lng: 36.71 },
+  ]);
+  assert.equal(result.value.womenOnly, true);
+  assert.equal(result.value.bookingMode, "manual");
 });

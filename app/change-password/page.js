@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import Toast from "@/app/components/Toast";
 
 export default function ChangePasswordPage() {
   const router = useRouter();
@@ -29,8 +28,8 @@ export default function ChangePasswordPage() {
       }
 
       router.push("/profile?passwordChanged=1");
-    } catch (error) {
-      console.error(error);
+    } catch (requestError) {
+      console.error(requestError);
       setError("تعذر تغيير كلمة المرور");
     } finally {
       setLoading(false);
@@ -38,41 +37,60 @@ export default function ChangePasswordPage() {
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-gray-50 px-4 py-12">
-      <Toast message={error} onClose={() => setError("")} />
-      <form
-        onSubmit={handleSubmit}
-        className="w-full max-w-md space-y-4 rounded-2xl bg-white p-6 shadow sm:p-8"
-      >
-        <h1 className="text-2xl font-bold">تغيير كلمة المرور</h1>
-        <input
-          type="password"
-          placeholder="كلمة المرور الحالية"
-          value={form.currentPassword}
-          onChange={(event) =>
-            setForm({ ...form, currentPassword: event.target.value })
-          }
-          className="w-full rounded-lg border p-3"
-          required
-        />
-        <input
-          type="password"
-          placeholder="كلمة المرور الجديدة"
-          value={form.newPassword}
-          onChange={(event) =>
-            setForm({ ...form, newPassword: event.target.value })
-          }
-          className="w-full rounded-lg border p-3"
-          minLength={8}
-          required
-        />
-        <button
-          disabled={loading}
-          className="w-full rounded-lg bg-black p-3 text-white disabled:opacity-50"
-        >
-          {loading ? "جاري الحفظ..." : "تغيير كلمة المرور"}
-        </button>
-      </form>
+    <main className="page-auth">
+      <div className="card card-pad w-full max-w-md">
+        <h1 className="page-title">تغيير كلمة المرور</h1>
+        <p className="page-subtitle">
+          سيُسجَّل خروج حسابك من الأجهزة الأخرى بعد التغيير.
+        </p>
+
+        <form onSubmit={handleSubmit} className="mt-5 space-y-4">
+          <div>
+            <label htmlFor="currentPassword" className="label">
+              كلمة المرور الحالية
+            </label>
+            <input
+              id="currentPassword"
+              type="password"
+              autoComplete="current-password"
+              value={form.currentPassword}
+              onChange={(event) =>
+                setForm({ ...form, currentPassword: event.target.value })
+              }
+              className="field"
+              required
+            />
+          </div>
+
+          <div>
+            <label htmlFor="newPassword" className="label">
+              كلمة المرور الجديدة
+            </label>
+            <input
+              id="newPassword"
+              type="password"
+              autoComplete="new-password"
+              value={form.newPassword}
+              onChange={(event) =>
+                setForm({ ...form, newPassword: event.target.value })
+              }
+              className="field"
+              minLength={8}
+              required
+            />
+            <p className="help">8 أحرف على الأقل.</p>
+          </div>
+
+          {error && <p className="alert alert-error">{error}</p>}
+
+          <button
+            disabled={loading}
+            className="btn btn-primary btn-lg btn-block"
+          >
+            {loading ? "جاري الحفظ..." : "تغيير كلمة المرور"}
+          </button>
+        </form>
+      </div>
     </main>
   );
 }

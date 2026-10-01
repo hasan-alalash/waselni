@@ -8,6 +8,9 @@ const limits = {
   upload: { windowMs: 10 * 60 * 1000, max: 10 },
   admin: { windowMs: 60 * 1000, max: 60 },
   ride: { windowMs: 60 * 60 * 1000, max: 20 },
+  email: { windowMs: 15 * 60 * 1000, max: 5 },
+  // السائق يرسل موقعه كل بضع ثوانٍ أثناء الرحلة.
+  location: { windowMs: 60 * 1000, max: 40 },
 };
 
 const SWEEP_INTERVAL_MS = 60 * 1000;
@@ -103,17 +106,11 @@ export function validateSameOrigin(request) {
   const source = origin || (referer ? new URL(referer).origin : null);
 
   if (source && source !== expectedOrigin) {
-    return Response.json(
-      { message: "مصدر الطلب غير صالح" },
-      { status: 403 },
-    );
+    return Response.json({ message: "مصدر الطلب غير صالح" }, { status: 403 });
   }
 
   if (!source && process.env.NODE_ENV === "production") {
-    return Response.json(
-      { message: "رأس حماية الطلب مفقود" },
-      { status: 403 },
-    );
+    return Response.json({ message: "رأس حماية الطلب مفقود" }, { status: 403 });
   }
 
   return null;
@@ -131,9 +128,9 @@ export function hasValidImageSignature(buffer, contentType) {
   if (contentType === "image/png") {
     return (
       buffer.length >= 8 &&
-      buffer.subarray(0, 8).equals(
-        Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
-      )
+      buffer
+        .subarray(0, 8)
+        .equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))
     );
   }
 
