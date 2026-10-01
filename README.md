@@ -1,36 +1,224 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://github.com/vercel/next.js/tree/canary/packages/create-next-app).
+# وصلني
 
-## Getting Started
+وصلني منصة عربية لمشاركة الرحلات. يستطيع المستخدم البحث عن رحلة، حجز مقعد،
+نشر رحلة خاصة به، التواصل مع الطرف الآخر، وتقييم التجربة. يدعم التطبيق اللغة
+العربية مع أساس جاهز للإنجليزية والتركية، ويعمل بواجهة RTL متجاوبة مع الهاتف
+والحاسوب.
 
-First, run the development server:
+## التقنيات
+
+- Next.js 16 App Router وReact 19.
+- MongoDB وMongoose.
+- JWT للجلسات المحلية وAuth.js لتسجيل الدخول عبر Google وApple عند ضبط المفاتيح.
+- bcryptjs لتجزئة كلمات المرور.
+- Leaflet وOpenStreetMap وOSRM للخرائط والمسارات.
+- Tailwind CSS 4 مع نظام تصميم مخصص.
+- Playwright لاختبارات المتصفح وNode Test لاختبارات العقود والأمان.
+
+## المتطلبات
+
+- Node.js 20 أو أحدث.
+- npm.
+- MongoDB محلي أو MongoDB Atlas.
+- متصفح Chromium عند تشغيل اختبارات Playwright.
+
+## التثبيت والتشغيل
 
 ```bash
+npm install
+cp .env.example .env.local
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+على Windows يمكن نسخ `.env.example` يدوياً إلى `.env.local`. افتح:
 
-You can start editing the page by modifying `app/page.js`. The page auto-updates as you edit the file.
+```text
+http://localhost:3000
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+إذا كان المنفذ مستخدماً:
 
-## Learn More
+```bash
+npm run dev -- --port 3001
+```
 
-To learn more about Next.js, take a look at the following resources:
+يجب عندها تغيير `NEXTAUTH_URL` و`APP_ORIGIN` إلى المنفذ نفسه.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## متغيرات البيئة
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+```env
+MONGO_URI=mongodb://localhost:27017/waselni
+JWT_SECRET=قيمة عشوائية طويلة
+NEXTAUTH_SECRET=قيمة عشوائية مختلفة وطويلة
+NEXTAUTH_URL=http://localhost:3000
+APP_ORIGIN=http://localhost:3000
 
-## Deploy on Vercel
+AUTH_GOOGLE_ID=
+AUTH_GOOGLE_SECRET=
+AUTH_APPLE_ID=
+AUTH_APPLE_SECRET=
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+RESEND_API_KEY=
+NOTIFICATION_FROM_EMAIL=
+TWILIO_ACCOUNT_SID=
+TWILIO_AUTH_TOKEN=
+TWILIO_FROM_PHONE=
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+TEST_DATABASE_URI=
+```
+
+لا تضع `.env.local` أو أي سر في Git. في الإنتاج يجب أن يكون كل من
+`JWT_SECRET` و`NEXTAUTH_SECRET` قيمة عشوائية فريدة بطول 32 محرفاً على الأقل.
+تغيير `JWT_SECRET` يسجل خروج كل الجلسات الحالية.
+
+## الحسابات والصلاحيات
+
+التسجيل العادي يحفظ الاسم والبريد والهاتف الاختياري دون تأكيد الهاتف أو البريد
+في مرحلة التطوير. يمكن رفع صورة شخصية من صفحة الملف. يمكن للمستخدم تغيير
+كلمة المرور أو استعادتها. رابط الاستعادة يُرسل بالبريد عبر Resend عند ضبط
+`RESEND_API_KEY` و`NOTIFICATION_FROM_EMAIL` (وهما مطلوبان في الإنتاج لتعمل
+الاستعادة)، وفي التطوير يظهر الرابط في الصفحة أيضاً.
+
+تغيير كلمة المرور أو استعادتها يسجّل خروج كل الأجهزة الأخرى، وتعليق الحساب
+أو حذفه يُسقط جلساته فوراً.
+
+للدخول عبر Google، أضف Redirect URI التالي في Google Cloud:
+
+```text
+http://localhost:3000/api/auth/callback/google
+```
+
+وللإنتاج استبدل الأصل بدومين الموقع. تسجيل Apple موجود كنقطة تكامل اختيارية
+ويحتاج Services ID وPrivate Key وClient Secret من Apple Developer.
+
+حساب المدير لا يُنشأ من الواجهة. بعد إنشاء الحساب، عيّن الصلاحية مباشرة في
+قاعدة البيانات:
+
+```js
+db.users.updateOne(
+  { email: "admin@example.com" },
+  { $set: { role: "admin", status: "active" } }
+)
+```
+
+لوحة المدير على `/admin` محمية في الصفحة وفي كل `/api/admin`. المستخدم العادي
+لا يستطيع الوصول إليها حتى بإرسال طلب مباشر.
+
+## الوظائف الرئيسية
+
+### المستخدم
+
+- إنشاء الحساب وتسجيل الدخول والخروج.
+- Google OAuth، وApple عند ضبط بياناته.
+- تغيير واستعادة كلمة المرور.
+- رفع صورة حقيقية مع فحص الحجم والنوع وتوقيع الملف.
+- إعدادات خصوصية للبريد والهاتف.
+- حظر مستخدم والإبلاغ عنه.
+- اختيار اللغة واتجاه الصفحة.
+
+### الرحلات
+
+- نشر رحلة مع نقطة انطلاق ووجهة من الخريطة.
+- حفظ الإحداثيات ورسم المسار.
+- بحث مرن باسم المدينة.
+- فرز حسب التاريخ والسعر والتقييم والمقاعد.
+- وقت انطلاق ووصول متوقع.
+- رحلة ذهاب فقط أو ذهاب وإياب.
+- تكرار أسبوعي حتى 52 نسخة.
+- محطات قابلة لإعادة الترتيب.
+- حد للأمتعة.
+- خيارات التدخين والحيوانات والموسيقى والرحلة النسائية.
+- تعديل وإلغاء الرحلات.
+- عرض الرحلات على خريطة جماعية.
+
+### الحجوزات والتواصل
+
+- قبول تلقائي أو يدوي.
+- قائمة انتظار عند امتلاء الرحلة.
+- تحديث ذري للمقاعد لتقليل خطر الحجز المتزامن.
+- سجل كامل لتغييرات حالة الحجز.
+- محادثة بعد قبول الحجز فقط دون كشف بيانات الاتصال.
+- إشعارات داخل التطبيق عند تغيّر الحجز أو الرحلة.
+- Resend وTwilio اختياريان للبريد والرسائل النصية.
+
+### الإدارة
+
+- إحصائيات المستخدمين والرحلات والحجوزات والتقييمات والإيرادات.
+- تعليق وتفعيل وحذف المستخدمين.
+- إلغاء وحذف الرحلات.
+- رفض وإلغاء الحجوزات.
+- مراجعة البلاغات والتقييمات.
+- عرض المستخدمين المحظورين.
+- سجل نشاطات المدير مع request ID وUser-Agent.
+
+## الأمان
+
+- Cookie الجلسة `HttpOnly` و`SameSite=Strict`.
+- فحص Origin/Referer للطلبات التي تغيّر البيانات.
+- Rate limiting لتسجيل الدخول والتسجيل والحجز والرفع والمحادثة والإدارة.
+- التحقق من MIME وحجم وتوقيع الصور.
+- التحقق من الحساب المعلّق قبل الدخول المحلي أو OAuth.
+- سجل إجراءات الإدارة.
+- الأسرار الضعيفة مرفوضة في بيئة الإنتاج.
+
+محدد الطلبات الحالي داخل الذاكرة مناسب للتطوير أو خادم واحد. في الإنتاج
+استخدم Redis أو خدمة rate limiting موزعة. في MongoDB Atlas اسمح فقط بعناوين IP
+خوادم الإنتاج من Network Access، ولا تستخدم `0.0.0.0/0`. عند كشف مفتاح Google
+أو Apple أو Resend أو Twilio، ألغِه من لوحة المزود وأنشئ مفتاحاً جديداً.
+
+## الاختبارات والفحص
+
+```bash
+npm run lint
+npm test
+npm run build
+npm run test:e2e
+npm run test:e2e:ui
+```
+
+اختبارات Node تغطي عقود التسجيل والدخول والرحلات والحجوزات والحماية الأمنية.
+اختبارات Playwright تغطي البحث، الحجز، OAuth endpoint، حماية المدير، المحادثة،
+والـ responsive على سطح المكتب والهاتف.
+
+اختبار التزامن يحتاج قاعدة منفصلة:
+
+```powershell
+$env:TEST_DATABASE_URI="mongodb://localhost:27017/waselni_test"
+npm run test:integration
+```
+
+لا تشغله على قاعدة الإنتاج.
+
+## هيكل المجلدات
+
+```text
+app/
+  api/             مسارات API
+  components/      المكونات المشتركة والتنقل والخرائط
+  lib/             المصادقة والتحقق والأمان والإشعارات
+  models/          نماذج MongoDB
+  admin/           لوحة المدير
+  dashboard/       لوحة المستخدم
+  rides/           البحث والنشر والتعديل والتفاصيل
+  bookings/        الحجوزات والطلبات والمحادثة
+public/uploads/    صور الملفات الشخصية المحلية
+tests/             اختبارات العقود والأمان والتكامل
+```
+
+## خدمات خارجية
+
+خرائط OpenStreetMap وNominatim وOSRM تحتاج اتصالاً بالإنترنت. يجب الالتزام
+بسياسات الاستخدام ومعدلات الطلب الخاصة بهذه الخدمات، ويفضل استخدام مزود
+خرائط أو proxy خاص عند التوسع. تخزين الصور في `public/uploads` مناسب للتطوير؛
+في الإنتاج استخدم Object Storage مع فحص ملفات ضارة ونسخ احتياطية.
+
+## ملاحظات الإنتاج
+
+- استخدم MongoDB Atlas مع IP allowlist وTLS.
+- شغّل `npm run build` ثم `npm start`.
+- ضع الأسرار في مدير أسرار المنصة.
+- فعّل HTTPS.
+- استخدم Redis للـ rate limiting والجلسات الموزعة.
+- أضف مراقبة أخطاء مثل Sentry وسجلات مركزية.
+- راجع سياسة الخصوصية واحتفاظ البيانات قبل الإطلاق التجاري.
+- لا تستخدم حسابات أو مفاتيح التطوير في الإنتاج.

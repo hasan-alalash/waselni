@@ -1,0 +1,233 @@
+import connectDB from "@/app/lib/db";
+import Booking from "@/app/models/Booking";
+import Ride from "@/app/models/Ride";
+import { getAuthenticatedUserId } from "@/app/lib/auth";
+import Notification from "@/app/models/Notification";
+import User from "@/app/models/User";
+import { sendExternalNotification } from "@/app/lib/externalNotifications";
+import { validateSameOrigin } from "@/app/lib/security";
+
+export async function PATCH(request, { params }) {
+  try {
+    const originError = validateSameOrigin(request);
+    if (originError) return originError;
+
+    await connectDB();
+
+    // التحقق من تسجيل الدخول
+    const userId = await getAuthenticatedUserId();
+
+    if (!userId) {
+      return Response.json(
+        { message: "يجب تسجيل الدخول أولاً" },
+        { status: 401 },
+      );
+    }
+
+    const { id } = await params;
+
+    const body = await request.json();
+    const { status } = body;
+
+    // التحقق من الحالة المطلوبة
+    if (!["accepted", "rejected", "cancelled"].includes(status)) {
+      return Response.json(
+        { message: "حالة الحجز غير صحيحة" },
+        { status: 400 },
+      );
+    }
+
+    // البحث عن الحجز
+    const booking = await Booking.findById(id);
+
+    if (!booking) {
+      return Response.json({ message: "الحجز غير موجود" }, { status: 404 });
+    }
+
+    // البحث عن الرحلة
+    const ride = await Ride.findById(booking.ride);
+
+    if (!ride) {
+      return Response.json({ message: "الرحلة غير موجودة" }, { status: 404 });
+    }
+
+    // ==========================================
+    // السائق يقبل أو يرفض طلب الحجز
+    // ==========================================
+
+    if (status === "accepted" || status === "rejected") {
+      // يجب أن يكون الحجز ما زال pending
+      if (!["pending", "waitlisted"].includes(booking.status)) {
+        return Response.json(
+          { message: "لا يمكن تعديل هذا الحجز" },
+          { status: 400 },
+        );
+      }
+
+      // لا يمكن تعديل حجز لرحلة غير نشطة
+      if (ride.status !== "active") {
+        return Response.json(
+          { message: "لا يمكن تعديل حجز لرحلة غير نشطة" },
+          { status: 400 },
+        );
+      }
+
+      // التأكد أن المستخدم هو صاحب الرحلة
+      if (ride.driver.toString() !== userId) {
+        return Response.json(
+          { message: "غير مصرح لك بتعديل هذا الحجز" },
+          { status: 403 },
+        );
+      }
+
+      // ==========================================
+      // قبول الحجز
+      // ==========================================
+
+      const previousStatus = booking.status;
+      const claimedBooking = await Booking.findOneAndUpdate(
+        { _id: id, status: previousStatus },
+        { $set: { status } },
+        { new: true },
+      );
+
+      if (!claimedBooking) {
+        return Response.json(
+          { message: "لا يمكن تعديل هذا الحجز" },
+          { status: 409 },
+        );
+      }
+
+      if (status === "accepted") {
+        const updatedRide = await Ride.findOneAndUpdate(
+          {
+            _id: ride._id,
+            status: "active",
+            availableSeats: { $gte: booking.seats },
+          },
+          { $inc: { availableSeats: -booking.seats } },
+          { new: true },
+        );
+
+        if (!updatedRide) {
+          await Booking.findOneAndUpdate(
+            { _id: id, status: "accepted" },
+            { $set: { status: previousStatus } },
+          );
+
+          return Response.json(
+            { message: "لم تعد هناك مقاعد كافية" },
+            { status: 400 },
+          );
+        }
+      }
+
+      await Booking.updateOne(
+        { _id: id },
+        {
+          $push: {
+            statusHistory: {
+              status,
+              changedBy: userId,
+            },
+          },
+        },
+      );
+
+      await Notification.create({
+        recipient: booking.passenger,
+        ride: ride._id,
+        type: "booking-status",
+        message: status === "accepted" ? "تم قبول حجزك" : "تم رفض طلب حجزك",
+      });
+
+      const passenger = await User.findById(booking.passenger).select(
+        "email phone privacy",
+      );
+      if (passenger) {
+        await sendExternalNotification({
+          email: passenger.privacy?.showEmail !== false ? passenger.email : "",
+          phone: passenger.privacy?.showPhone === true ? passenger.phone : "",
+          subject: "تحديث حالة الحجز",
+          message:
+            status === "accepted"
+              ? "تم قبول حجزك في وصلني."
+              : "تم رفض طلب حجزك في وصلني.",
+        });
+      }
+
+      return Response.json(
+        {
+          message:
+            status === "accepted"
+              ? "تم قبول الحجز بنجاح"
+              : "تم رفض الحجز بنجاح",
+          booking: claimedBooking,
+        },
+        { status: 200 },
+      );
+    }
+
+    // ==========================================
+    // الراكب يلغي الحجز
+    // ==========================================
+
+    if (status === "cancelled") {
+      // التأكد أن المستخدم هو صاحب الحجز
+      if (booking.passenger.toString() !== userId) {
+        return Response.json(
+          { message: "غير مصرح لك بإلغاء هذا الحجز" },
+          { status: 403 },
+        );
+      }
+
+      // لا يمكن إلغاء حجز منتهي أو مرفوض أو ملغى
+      if (!["pending", "accepted", "waitlisted"].includes(booking.status)) {
+        return Response.json(
+          { message: "لا يمكن إلغاء هذا الحجز" },
+          { status: 400 },
+        );
+      }
+
+      // ==========================================
+      // إذا كان الحجز مقبولاً
+      // نعيد المقاعد إلى الرحلة
+      // ==========================================
+
+      if (booking.status === "accepted") {
+        await Ride.findOneAndUpdate(
+          { _id: ride._id, status: "active" },
+          { $inc: { availableSeats: booking.seats } },
+        );
+      }
+
+      // تغيير حالة الحجز
+      booking.status = "cancelled";
+      booking.statusHistory.push({
+        status: "cancelled",
+        changedBy: userId,
+      });
+
+      await booking.save();
+
+      await Notification.create({
+        recipient: ride.driver,
+        ride: ride._id,
+        type: "booking-status",
+        message: "قام الراكب بإلغاء حجزه",
+      });
+
+      return Response.json(
+        {
+          message: "تم إلغاء الحجز بنجاح",
+          booking,
+        },
+        { status: 200 },
+      );
+    }
+  } catch (error) {
+    console.error(error);
+
+    return Response.json({ message: "حدث خطأ في الخادم" }, { status: 500 });
+  }
+}

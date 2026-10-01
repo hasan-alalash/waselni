@@ -1,0 +1,216 @@
+import connectDB from "@/app/lib/db";
+import User from "@/app/models/User";
+import Booking from "@/app/models/Booking";
+import Ride from "@/app/models/Ride";
+import { getAuthenticatedUserId } from "@/app/lib/auth";
+import { validateBookingInput } from "@/app/lib/validation";
+import Notification from "@/app/models/Notification";
+import { sendExternalNotification } from "@/app/lib/externalNotifications";
+import { enforceRateLimit, validateSameOrigin } from "@/app/lib/security";
+
+export async function POST(request) {
+  try {
+    const originError = validateSameOrigin(request);
+    if (originError) return originError;
+
+    const rateLimitError = enforceRateLimit(request, "booking");
+    if (rateLimitError) return rateLimitError;
+
+    await connectDB();
+
+    const userId = await getAuthenticatedUserId();
+
+    if (!userId) {
+      return Response.json(
+        { message: "يجب تسجيل الدخول أولاً" },
+        { status: 401 },
+      );
+    }
+
+    const body = await request.json();
+
+    const validation = validateBookingInput(body);
+
+    if (validation.error) {
+      return Response.json({ message: validation.error }, { status: 400 });
+    }
+
+    const { rideId, seats } = validation.value;
+
+    const ride = await Ride.findById(rideId);
+
+    if (!ride) {
+      return Response.json({ message: "الرحلة غير موجودة" }, { status: 404 });
+    }
+
+    if (ride.status !== "active") {
+      return Response.json(
+        { message: "هذه الرحلة غير متاحة للحجز" },
+        { status: 400 },
+      );
+    }
+
+    if (ride.driver.toString() === userId) {
+      return Response.json(
+        { message: "لا يمكنك حجز رحلتك الخاصة" },
+        { status: 400 },
+      );
+    }
+
+    const existingBooking = await Booking.findOne({
+      ride: rideId,
+      passenger: userId,
+      status: { $in: ["pending", "accepted", "waitlisted", "completed"] },
+    });
+
+    if (existingBooking) {
+      return Response.json(
+        { message: "لديك حجز قائم لهذه الرحلة" },
+        { status: 409 },
+      );
+    }
+
+    let bookingStatus = "pending";
+
+    if (ride.availableSeats >= seats && ride.bookingMode === "automatic") {
+      const updatedRide = await Ride.findOneAndUpdate(
+        {
+          _id: ride._id,
+          status: "active",
+          availableSeats: { $gte: seats },
+        },
+        { $inc: { availableSeats: -seats } },
+        { new: true },
+      );
+
+      if (updatedRide) {
+        bookingStatus = "accepted";
+      }
+    }
+
+    if (bookingStatus === "pending" && ride.availableSeats < seats) {
+      if (!ride.waitlistEnabled) {
+        return Response.json(
+          { message: "عدد المقاعد المطلوبة غير متوفر" },
+          { status: 400 },
+        );
+      }
+      bookingStatus = "waitlisted";
+    }
+
+    let booking;
+
+    try {
+      booking = await Booking.create({
+        ride: rideId,
+        passenger: userId,
+        seats,
+        status: bookingStatus,
+        statusHistory: [{ status: bookingStatus, changedBy: userId }],
+      });
+    } catch (error) {
+      if (error?.code === 11000) {
+        return Response.json(
+          { message: "لديك حجز قائم لهذه الرحلة" },
+          { status: 409 },
+        );
+      }
+
+      throw error;
+    }
+
+    await Notification.create({
+      recipient: ride.driver,
+      ride: ride._id,
+      type: "booking-created",
+      message:
+        bookingStatus === "accepted"
+          ? "تم قبول حجز جديد تلقائياً لرحلتك"
+          : bookingStatus === "waitlisted"
+            ? "انضم راكب إلى قائمة انتظار رحلتك"
+            : "لديك طلب حجز جديد بانتظار المراجعة",
+    });
+
+    const driver = await User.findById(ride.driver).select(
+      "email phone privacy",
+    );
+    if (driver) {
+      await sendExternalNotification({
+        email: driver.privacy?.showEmail !== false ? driver.email : "",
+        phone: driver.privacy?.showPhone === true ? driver.phone : "",
+        subject: "تحديث جديد على رحلتك",
+        message: "لديك تحديث جديد متعلق بحجز على رحلتك في وصلني.",
+      });
+    }
+
+    return Response.json(
+      {
+        message:
+          bookingStatus === "accepted"
+            ? "تم قبول الحجز تلقائياً"
+            : bookingStatus === "waitlisted"
+              ? "تمت إضافتك إلى قائمة الانتظار"
+              : "تم إرسال طلب الحجز بنجاح",
+        booking,
+      },
+      { status: 201 },
+    );
+  } catch (error) {
+    console.error(error);
+
+    return Response.json({ message: "حدث خطأ في الخادم" }, { status: 500 });
+  }
+}
+
+export async function GET() {
+  try {
+    await connectDB();
+
+    const userId = await getAuthenticatedUserId();
+
+    if (!userId) {
+      return Response.json(
+        { message: "يجب تسجيل الدخول أولاً" },
+        { status: 401 },
+      );
+    }
+
+    const bookings = await Booking.find({
+      passenger: userId,
+    })
+      .populate({
+        path: "ride",
+        populate: {
+          path: "driver",
+          select: "name email phone rating privacy",
+        },
+      })
+      .sort({ createdAt: -1 });
+
+    for (const booking of bookings) {
+      if (
+        ["pending", "waitlisted", "rejected", "cancelled"].includes(
+          booking.status,
+        )
+      ) {
+        if (booking.ride?.driver) {
+          booking.ride.driver.email = undefined;
+          booking.ride.driver.phone = undefined;
+        }
+      } else if (booking.ride?.driver) {
+        if (booking.ride.driver.privacy?.showEmail === false) {
+          booking.ride.driver.email = undefined;
+        }
+        if (booking.ride.driver.privacy?.showPhone !== true) {
+          booking.ride.driver.phone = undefined;
+        }
+      }
+    }
+
+    return Response.json({ bookings }, { status: 200 });
+  } catch (error) {
+    console.error(error);
+
+    return Response.json({ message: "حدث خطأ في الخادم" }, { status: 500 });
+  }
+}

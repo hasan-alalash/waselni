@@ -1,0 +1,84 @@
+import connectDB from "@/app/lib/db";
+import Booking from "@/app/models/Booking";
+import Message from "@/app/models/Message";
+import { getAuthenticatedUserId } from "@/app/lib/auth";
+import { enforceRateLimit, validateSameOrigin } from "@/app/lib/security";
+
+export async function GET(request, { params }) {
+  return handleMessages(request, params, "read");
+}
+
+export async function POST(request, { params }) {
+  const originError = validateSameOrigin(request);
+  if (originError) return originError;
+
+  const rateLimitError = enforceRateLimit(request, "booking");
+  if (rateLimitError) return rateLimitError;
+
+  return handleMessages(request, params, "write");
+}
+
+async function handleMessages(request, params, mode) {
+  try {
+    await connectDB();
+    const userId = await getAuthenticatedUserId();
+    const { id } = await params;
+
+    if (!userId) {
+      return Response.json(
+        { message: "يجب تسجيل الدخول أولاً" },
+        { status: 401 },
+      );
+    }
+
+    const booking = await Booking.findById(id).populate("ride", "driver");
+
+    if (!booking) {
+      return Response.json({ message: "الحجز غير موجود" }, { status: 404 });
+    }
+
+    const isPassenger = booking.passenger.toString() === userId;
+    const isDriver = booking.ride.driver.toString() === userId;
+
+    if (!isPassenger && !isDriver) {
+      return Response.json(
+        { message: "غير مصرح لك بالمحادثة" },
+        { status: 403 },
+      );
+    }
+
+    if (!["accepted", "completed"].includes(booking.status)) {
+      return Response.json(
+        { message: "تتاح المحادثة بعد قبول الحجز" },
+        { status: 400 },
+      );
+    }
+
+    if (mode === "read") {
+      const messages = await Message.find({ booking: id })
+        .populate("sender", "name profileImage")
+        .sort({ createdAt: 1 });
+      return Response.json({ messages });
+    }
+
+    const { body } = await request.json();
+
+    if (typeof body !== "string" || !body.trim() || body.trim().length > 2000) {
+      return Response.json({ message: "نص الرسالة غير صالح" }, { status: 400 });
+    }
+
+    const recipient = isPassenger ? booking.ride.driver : booking.passenger;
+    const message = await Message.create({
+      booking: id,
+      ride: booking.ride._id,
+      sender: userId,
+      recipient,
+      body: body.trim(),
+    });
+
+    return Response.json({ message }, { status: 201 });
+  } catch (error) {
+    console.error(error);
+    return Response.json({ message: "تعذر معالجة المحادثة" }, { status: 500 });
+  }
+}
