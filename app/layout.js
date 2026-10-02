@@ -1,4 +1,8 @@
-import { Geist_Mono, IBM_Plex_Sans_Arabic } from "next/font/google";
+// الخط مستضاف محلياً من حزمة npm حتى لا يعتمد على تنزيله من Google Fonts.
+import "@fontsource/ibm-plex-sans-arabic/400.css";
+import "@fontsource/ibm-plex-sans-arabic/500.css";
+import "@fontsource/ibm-plex-sans-arabic/600.css";
+import "@fontsource/ibm-plex-sans-arabic/700.css";
 import "./globals.css";
 import Navbar from "./components/Navbar";
 import { LocaleProvider } from "./components/LocaleProvider";
@@ -6,18 +10,6 @@ import UserProvider from "./components/UserProvider";
 import BackButton from "./components/BackButton";
 import MobileBottomNav from "./components/MobileBottomNav";
 import SiteFooter from "./components/SiteFooter";
-
-const arabicFont = IBM_Plex_Sans_Arabic({
-  variable: "--font-arabic",
-  subsets: ["arabic", "latin"],
-  weight: ["400", "500", "600", "700"],
-  display: "swap",
-});
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
-});
 
 export const metadata = {
   title: "وصلني | مشاركة الرحلات",
@@ -33,11 +25,7 @@ export const viewport = {
 
 export default function RootLayout({ children }) {
   return (
-    <html
-      lang="ar"
-      dir="rtl"
-      className={`${arabicFont.variable} ${geistMono.variable} h-full antialiased`}
-    >
+    <html lang="ar" dir="rtl" className="h-full antialiased">
       <body className="flex min-h-full flex-col">
         <LocaleProvider>
           <UserProvider>
