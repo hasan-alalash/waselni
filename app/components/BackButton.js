@@ -15,6 +15,7 @@ const fallbackRoutes = [
   ["/verify-email", "/login"],
   ["/change-password", "/profile"],
   ["/notifications", "/dashboard"],
+  ["/messages", "/dashboard"],
   ["/my-rides", "/dashboard"],
   ["/oauth/", "/login"],
 ];

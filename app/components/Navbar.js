@@ -14,6 +14,7 @@ export default function Navbar() {
   const pathname = usePathname() || "/";
   const [menuOpen, setMenuOpen] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
+  const [unreadMessages, setUnreadMessages] = useState(0);
   const { t } = useLocale();
   const { user, loading, setUser } = useUser();
   const signedIn = !loading && Boolean(user);
@@ -37,7 +38,22 @@ export default function Navbar() {
       }
     }
 
+    async function loadUnreadMessages() {
+      try {
+        const response = await fetch("/api/messages?count=1", {
+          cache: "no-store",
+        });
+        const data = await response.json();
+        if (!cancelled && response.ok) {
+          setUnreadMessages(data.unreadCount || 0);
+        }
+      } catch (error) {
+        console.error(error);
+      }
+    }
+
     loadUnreadCount();
+    loadUnreadMessages();
 
     return () => {
       cancelled = true;
@@ -74,11 +90,13 @@ export default function Navbar() {
     { href: "/rides/create", label: t("addRide"), icon: "plus" },
     { href: "/my-rides", label: t("myRides"), icon: "car" },
     { href: "/bookings", label: t("myBookings"), icon: "ticket" },
+    { href: "/messages", label: "الرسائل", icon: "message" },
     { href: "/bookings/requests", label: t("requests"), icon: "inbox" },
     { href: "/driver-verification", label: t("verification"), icon: "shield" },
     { href: "/profile", label: t("profile"), icon: "user" },
   ];
   const badgeCount = signedIn ? unreadCount : 0;
+  const messageCount = signedIn ? unreadMessages : 0;
 
   return (
     <header className="site-header">
@@ -122,6 +140,28 @@ export default function Navbar() {
           <div className="hidden md:block">
             <LanguageSwitcher />
           </div>
+
+          {signedIn && (
+            <Link
+              href="/messages"
+              onClick={closeMenu}
+              className="icon-btn"
+              aria-current={pathname === "/messages" ? "page" : undefined}
+              aria-label={
+                messageCount > 0
+                  ? `الرسائل، ${messageCount} غير مقروءة`
+                  : "الرسائل"
+              }
+              title="الرسائل"
+            >
+              <Icon name="message" size={22} />
+              {messageCount > 0 && (
+                <span className="nav-dot">
+                  {messageCount > 9 ? "9+" : messageCount}
+                </span>
+              )}
+            </Link>
+          )}
 
           {signedIn && (
             <Link

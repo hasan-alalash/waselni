@@ -28,11 +28,16 @@ const messageSchema = new mongoose.Schema(
       trim: true,
       maxlength: 2000,
     },
+    readAt: {
+      type: Date,
+      default: null,
+    },
   },
   { timestamps: true },
 );
 
 messageSchema.index({ booking: 1, createdAt: 1 });
+messageSchema.index({ recipient: 1, readAt: 1 });
 
 export default mongoose.models.Message ||
   mongoose.model("Message", messageSchema);

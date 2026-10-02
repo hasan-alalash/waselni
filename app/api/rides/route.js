@@ -36,9 +36,8 @@ export async function POST(request) {
     const verificationError = await requireVerifiedEmail(userId);
     if (verificationError) return verificationError;
 
-    const validation = validateRideInput(await request.json(), {
-      requireLocations: true,
-    });
+    // الإحداثيات اختيارية: السائق قد يكتب أسماء الأماكن دون تحديدها على الخريطة.
+    const validation = validateRideInput(await request.json());
 
     if (validation.error) {
       return Response.json(

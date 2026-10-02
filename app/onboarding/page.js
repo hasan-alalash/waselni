@@ -1,26 +1,44 @@
 "use client";
 
+import Image from "next/image";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import Icon from "@/app/components/Icon";
 
+// الصور من Unsplash (تفاصيل المصوّرين في README).
 const slides = [
   {
-    eyebrow: "وصلني",
+    image: "/onboarding/road.jpg",
+    alt: "طريق سفر طويل عند الغروب",
+    eyebrow: "أهلاً بك في وصلني",
     title: "رحلتك تبدأ من هنا",
-    body: "اكتشف رحلات قريبة منك وشارك الطريق مع أشخاص موثوقين.",
-    visual: "route",
+    body: "ابحث عن رحلة بين المدن أو انشر رحلتك، وشارك الطريق بدل أن تقطعه وحدك.",
+    points: [
+      ["search", "ابحث باسم المدينة أو المحطة"],
+      ["calendar", "اختر الموعد الذي يناسبك"],
+    ],
   },
   {
-    eyebrow: "وفّر في كل رحلة",
-    title: "سافر بذكاء وبراحة",
-    body: "قارن الوقت والسعر والتقييم واختر الرحلة التي تناسب يومك.",
-    visual: "drive",
+    image: "/onboarding/together.jpg",
+    alt: "سائق وراكب داخل سيارة على طريق تحيطه الأشجار",
+    eyebrow: "شارك الطريق",
+    title: "مقعد فارغ؟ شاركه ووفّر",
+    body: "السائق يخفّف تكلفة الوقود، والراكب يسافر بسعر أقل وبرفقة أفضل.",
+    points: [
+      ["seat", "احجز مقعدك بضغطة واحدة"],
+      ["cash", "السعر واضح قبل الحجز"],
+    ],
   },
   {
-    eyebrow: "مجتمع موثوق",
-    title: "رفقة أفضل، طريق أسهل",
-    body: "ملفات شخصية وتقييمات ومحادثة آمنة قبل انطلاق الرحلة.",
-    visual: "trust",
+    image: "/onboarding/highway.jpg",
+    alt: "سيارات على طريق سريع بين التلال",
+    eyebrow: "سافر مطمئناً",
+    title: "ثقة قبل الانطلاق وأثناء الطريق",
+    body: "سائقون موثّقون، تقييمات حقيقية، محادثة داخل التطبيق، وتتبّع مباشر لموقع السائق.",
+    points: [
+      ["shield", "توثيق رخصة السائق"],
+      ["locate", "تتبّع الرحلة على الخريطة"],
+    ],
   },
 ];
 
@@ -28,6 +46,7 @@ export default function OnboardingPage() {
   const router = useRouter();
   const [step, setStep] = useState(0);
   const current = slides[step];
+  const isLast = step === slides.length - 1;
 
   function finish(destination) {
     window.localStorage.setItem("waselni-onboarding-complete", "1");
@@ -35,99 +54,128 @@ export default function OnboardingPage() {
   }
 
   return (
-    <main className="px-5 py-6 sm:px-8">
-      <div className="mx-auto flex min-h-[calc(100dvh-3rem)] max-w-md flex-col">
-        <div className="flex items-center justify-between">
-          <span className="text-xl font-extrabold text-brand">وصلني</span>
-          <button
-            type="button"
-            onClick={() => finish("/")}
-            className="btn btn-sm btn-ghost"
-          >
-            تخطي
-          </button>
-        </div>
-
-        <div className="flex flex-1 flex-col justify-center py-8 text-center">
-          <OnboardingVisual type={current.visual} />
-          <p className="mt-9 text-sm font-extrabold text-brand">
-            {current.eyebrow}
-          </p>
-          <h1 className="mt-3 text-3xl font-extrabold leading-tight sm:text-4xl">
-            {current.title}
-          </h1>
-          <p className="mx-auto mt-5 max-w-sm text-base leading-8 text-muted">
-            {current.body}
-          </p>
-        </div>
-
-        <div className="pb-3">
-          <div
-            className="mb-6 flex justify-center gap-2"
-            aria-label={`الخطوة ${step + 1} من ${slides.length}`}
-          >
-            {slides.map((slide, index) => (
-              <span
-                key={slide.title}
-                className={`h-2 rounded-full transition-all ${index === step ? "w-8 bg-brand" : "w-2 bg-blue-200"}`}
-              />
-            ))}
-          </div>
-
-          {step < slides.length - 1 ? (
+    <main className="onboarding">
+      <div className="onboarding-photo">
+        {slides.map((slide, index) => (
+          <Image
+            key={slide.image}
+            src={slide.image}
+            alt={index === step ? slide.alt : ""}
+            fill
+            priority={index === 0}
+            sizes="(min-width: 1024px) 50vw, 100vw"
+            className={`object-cover transition-opacity duration-500 ${
+              index === step ? "opacity-100" : "opacity-0"
+            }`}
+          />
+        ))}
+        <div className="onboarding-shade" />
+        <div className="absolute inset-x-0 top-0 flex items-center justify-between p-5">
+          <span className="flex items-center gap-2 text-white">
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/20 backdrop-blur">
+              <Icon name="route" size={20} />
+            </span>
+            <span className="text-xl font-extrabold">وصلني</span>
+          </span>
+          {!isLast && (
             <button
               type="button"
-              onClick={() => setStep((value) => value + 1)}
-              className="btn btn-primary btn-lg btn-block"
+              onClick={() => finish("/")}
+              className="rounded-full bg-white/20 px-4 py-1.5 text-sm font-bold text-white backdrop-blur"
             >
-              التالي
+              تخطي
             </button>
-          ) : (
-            <div className="grid gap-3">
-              <button
-                type="button"
-                onClick={() => finish("/register")}
-                className="btn btn-primary btn-lg btn-block"
-              >
-                إنشاء حساب
-              </button>
-              <button
-                type="button"
-                onClick={() => finish("/login")}
-                className="btn btn-secondary btn-lg btn-block"
-              >
-                تسجيل الدخول
-              </button>
-            </div>
           )}
         </div>
       </div>
-    </main>
-  );
-}
 
-function OnboardingVisual({ type }) {
-  return (
-    <div className="relative mx-auto flex h-56 w-full max-w-xs sm:h-64 items-center justify-center overflow-hidden rounded-[2rem] bg-linear-to-br from-brand-dark to-brand shadow-xl shadow-blue-200">
-      <div className="absolute -left-12 -top-12 h-40 w-40 rounded-full bg-white/10" />
-      <div className="absolute -bottom-16 -right-10 h-48 w-48 rounded-full bg-sky-300/20" />
-      {type === "route" && (
-        <div className="relative h-40 w-52 rotate-[-8deg] rounded-3xl border-4 border-white/60 bg-white/15">
-          <span className="absolute left-8 top-12 h-4 w-4 rounded-full bg-white shadow-[0_0_0_8px_rgba(255,255,255,0.18)]" />
-          <span className="absolute bottom-8 right-10 h-4 w-4 rounded-full bg-emerald-300 shadow-[0_0_0_8px_rgba(110,231,183,0.18)]" />
-          <span className="absolute left-12 top-16 h-1 w-28 rotate-12 bg-white" />
+      <section className="onboarding-sheet">
+        <div className="mx-auto flex h-full w-full max-w-md flex-col">
+          <div aria-live="polite">
+            <p className="eyebrow">{current.eyebrow}</p>
+            <h1 className="mt-1 text-2xl font-extrabold leading-snug sm:text-3xl">
+              {current.title}
+            </h1>
+            <p className="mt-3 leading-7 text-muted">{current.body}</p>
+
+            <ul className="mt-4 grid gap-2">
+              {current.points.map(([icon, text]) => (
+                <li
+                  key={text}
+                  className="flex items-center gap-3 text-sm font-bold"
+                >
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-brand-soft text-brand">
+                    <Icon name={icon} size={18} />
+                  </span>
+                  {text}
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          <div className="mt-auto pt-6">
+            <div className="mb-5 flex justify-center gap-2">
+              {slides.map((slide, index) => (
+                <button
+                  key={slide.image}
+                  type="button"
+                  onClick={() => setStep(index)}
+                  aria-label={`الشاشة ${index + 1} من ${slides.length}`}
+                  aria-current={index === step ? "step" : undefined}
+                  className={`h-2 rounded-full transition-all ${
+                    index === step ? "w-8 bg-brand" : "w-2 bg-blue-200"
+                  }`}
+                />
+              ))}
+            </div>
+
+            {isLast ? (
+              <div className="grid gap-2">
+                <button
+                  type="button"
+                  onClick={() => finish("/register")}
+                  className="btn btn-primary btn-lg btn-block"
+                >
+                  إنشاء حساب
+                </button>
+                <button
+                  type="button"
+                  onClick={() => finish("/login")}
+                  className="btn btn-secondary btn-lg btn-block"
+                >
+                  تسجيل الدخول
+                </button>
+                <button
+                  type="button"
+                  onClick={() => finish("/")}
+                  className="btn btn-ghost btn-block"
+                >
+                  تصفّح الرحلات أولاً
+                </button>
+              </div>
+            ) : (
+              <div className="flex gap-2">
+                {step > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setStep((value) => value - 1)}
+                    className="btn btn-secondary btn-lg"
+                  >
+                    السابق
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setStep((value) => value + 1)}
+                  className="btn btn-primary btn-lg flex-1"
+                >
+                  التالي
+                </button>
+              </div>
+            )}
+          </div>
         </div>
-      )}
-      {type === "drive" && (
-        <div className="relative flex h-32 w-52 items-center justify-center rounded-[2rem] border-4 border-white/70 bg-white/20 text-7xl">
-          🚙
-        </div>
-      )}
-      {type === "trust" && (
-        <div className="relative flex h-36 w-36 items-center justify-center rounded-full border-4 border-white/70 bg-white/20 text-6xl">
-          ✓
-        </div>
-      )}
-    </div>
+      </section>
+    </main>
   );
 }

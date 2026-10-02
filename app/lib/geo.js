@@ -37,6 +37,28 @@ export async function reverseGeocode(lat, lng) {
   }
 }
 
+// يبحث عن إحداثيات مكان مكتوب بالاسم. يعيد { lat, lng } أو null إن لم يُعثر عليه.
+export async function geocode(name) {
+  try {
+    const response = await fetch(
+      `https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&accept-language=ar&q=${encodeURIComponent(name)}`,
+    );
+
+    if (!response.ok) {
+      return null;
+    }
+
+    const [place] = await response.json();
+    const lat = Number(place?.lat);
+    const lng = Number(place?.lon);
+
+    return Number.isFinite(lat) && Number.isFinite(lng) ? { lat, lng } : null;
+  } catch (error) {
+    console.error(error);
+    return null;
+  }
+}
+
 // points: [{ lat, lng }, ...] بترتيب المرور. يعيد null إن تعذر حساب المسار.
 export async function fetchRoute(points, { withGeometry = true } = {}) {
   if (points.length < 2) {

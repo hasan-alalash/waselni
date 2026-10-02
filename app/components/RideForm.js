@@ -10,7 +10,7 @@ import EmailVerificationBanner from "./EmailVerificationBanner";
 import { useUser } from "./UserProvider";
 import { PageHeader } from "./ui";
 import { CURRENCY_LABEL, toLocalInputValue } from "@/app/lib/format";
-import { hasCoordinates } from "@/app/lib/geo";
+import { geocode, hasCoordinates } from "@/app/lib/geo";
 
 const LocationPicker = dynamic(() => import("./LocationPicker"), {
   ssr: false,
@@ -85,6 +85,15 @@ export default function RideForm({ ride }) {
 
   // محطات قديمة حُفظت كأسماء فقط دون إحداثيات.
   const legacyStops = ride && !ride.stopPoints?.length ? ride.stops || [] : [];
+  // الكتابة هي الطريقة الافتراضية؛ الخريطة لمن يريد تحديد النقطة بدقة.
+  const [mode, setMode] = useState(() =>
+    ride && hasCoordinates(ride.fromLocation) && hasCoordinates(ride.toLocation)
+      ? "map"
+      : "text",
+  );
+  const [stopsText, setStopsText] = useState(() =>
+    (ride?.stops || []).join("، "),
+  );
   const car = {
     carType: form.carType ?? user?.vehicle?.type ?? "",
     carModel: form.carModel ?? user?.vehicle?.model ?? "",
@@ -134,14 +143,41 @@ export default function RideForm({ ride }) {
     event.preventDefault();
     setError("");
 
-    if (!points.from || !points.to) {
-      setError("حدد نقطة الانطلاق والوجهة من الخريطة أولاً");
+    if (mode === "map" && (!points.from || !points.to)) {
+      setError("حدد نقطة الانطلاق والوجهة على الخريطة، أو اختر «كتابة».");
       return;
     }
 
     setSaving(true);
 
     try {
+      let locations = {};
+      let stops;
+
+      if (mode === "map") {
+        locations = {
+          fromLocation: { lat: points.from.lat, lng: points.from.lng },
+          toLocation: { lat: points.to.lat, lng: points.to.lng },
+        };
+        stops = points.stops.length > 0 ? points.stops : legacyStops;
+      } else {
+        // نحاول إيجاد الأماكن المكتوبة على الخريطة تلقائياً ليظهر المسار
+        // في صفحة الرحلة؛ إن لم تُعرف تُنشر الرحلة بالأسماء فقط.
+        const [fromLocation, toLocation] = await Promise.all([
+          geocode(form.from),
+          geocode(form.to),
+        ]);
+
+        if (fromLocation && toLocation) {
+          locations = { fromLocation, toLocation };
+        }
+
+        stops = stopsText
+          .split(/[،,\n]/)
+          .map((stop) => stop.trim())
+          .filter(Boolean);
+      }
+
       const response = await fetch(
         isEdit ? `/api/rides/${ride._id}` : "/api/rides",
         {
@@ -163,8 +199,7 @@ export default function RideForm({ ride }) {
             seats: Number(form.seats),
             price: Number(form.price),
             luggageLimit: Number(form.luggageLimit),
-            fromLocation: { lat: points.from.lat, lng: points.from.lng },
-            toLocation: { lat: points.to.lat, lng: points.to.lng },
+            ...locations,
             ...car,
             allowsSmoking: form.allowsSmoking,
             allowsPets: form.allowsPets,
@@ -182,7 +217,7 @@ export default function RideForm({ ride }) {
                   },
                 }),
             notes: form.notes,
-            stops: points.stops.length > 0 ? points.stops : legacyStops,
+            stops,
           }),
         },
       );
@@ -234,19 +269,48 @@ export default function RideForm({ ride }) {
       <form onSubmit={handleSubmit} className="mt-5 space-y-4">
         <section className="card card-pad">
           <h2 className="section-title">المسار</h2>
-          <p className="help mb-3">
-            اختر الانطلاق ثم الوجهة من الخريطة، وأضف محطات التوقف إن وُجدت.
+          <div
+            className="mt-3 grid grid-cols-2 gap-2"
+            role="tablist"
+            aria-label="طريقة تحديد المسار"
+          >
+            {[
+              ["text", "edit", "كتابة"],
+              ["map", "pin", "تحديد على الخريطة"],
+            ].map(([value, icon, label]) => (
+              <button
+                key={value}
+                type="button"
+                role="tab"
+                aria-selected={mode === value}
+                onClick={() => setMode(value)}
+                className={`chip justify-center ${mode === value ? "chip-active" : ""}`}
+              >
+                <Icon name={icon} size={16} />
+                {label}
+              </button>
+            ))}
+          </div>
+          <p className="help mb-3 mt-2">
+            {mode === "text"
+              ? "اكتب اسم المدينة أو الحي. يكفي الاسم لنشر الرحلة."
+              : "اختر الانطلاق ثم الوجهة من الخريطة، وأضف محطات التوقف إن وُجدت."}
           </p>
-          <LocationPicker
-            value={points}
-            onChange={handlePointsChange}
-            allowStops
-          />
 
-          <div className="mt-4 grid gap-3 sm:grid-cols-2">
+          {mode === "map" && (
+            <LocationPicker
+              value={points}
+              onChange={handlePointsChange}
+              allowStops
+            />
+          )}
+
+          <div
+            className={`grid gap-3 sm:grid-cols-2 ${mode === "map" ? "mt-4" : ""}`}
+          >
             <div>
               <label htmlFor="from" className="label">
-                اسم نقطة الانطلاق
+                نقطة الانطلاق
               </label>
               <input
                 id="from"
@@ -260,7 +324,7 @@ export default function RideForm({ ride }) {
             </div>
             <div>
               <label htmlFor="to" className="label">
-                اسم الوجهة
+                الوجهة
               </label>
               <input
                 id="to"
@@ -274,12 +338,31 @@ export default function RideForm({ ride }) {
             </div>
           </div>
 
-          {legacyStops.length > 0 && points.stops.length === 0 && (
-            <p className="help">
-              المحطات الحالية بدون مواقع على الخريطة: {legacyStops.join("، ")}.
-              أضفها من الخريطة لتظهر على المسار.
-            </p>
+          {mode === "text" && (
+            <div className="mt-3">
+              <label htmlFor="stopsText" className="label">
+                محطات التوقف{" "}
+                <span className="font-medium text-muted">(اختياري)</span>
+              </label>
+              <input
+                id="stopsText"
+                value={stopsText}
+                onChange={(event) => setStopsText(event.target.value)}
+                className="field"
+                placeholder="مثال: حماة، حمص"
+              />
+              <p className="help">افصل بين المحطات بفاصلة. حتى 8 محطات.</p>
+            </div>
           )}
+
+          {mode === "map" &&
+            legacyStops.length > 0 &&
+            points.stops.length === 0 && (
+              <p className="help">
+                المحطات الحالية بدون مواقع على الخريطة: {legacyStops.join("، ")}
+                . أضفها من الخريطة لتظهر على المسار.
+              </p>
+            )}
         </section>
 
         <section className="card card-pad">

@@ -56,6 +56,12 @@ async function handleMessages(request, params, mode) {
     }
 
     if (mode === "read") {
+      // فتح المحادثة يعلّم رسائل الطرف الآخر كمقروءة.
+      await Message.updateMany(
+        { booking: id, recipient: userId, readAt: null },
+        { readAt: new Date() },
+      );
+
       const messages = await Message.find({ booking: id })
         .populate("sender", "name profileImage")
         .sort({ createdAt: 1 });

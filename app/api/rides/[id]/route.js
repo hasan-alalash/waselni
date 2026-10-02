@@ -229,6 +229,8 @@ export async function PATCH(request, { params }) {
     // حساب المقاعد المتاحة الجديدة
     const newAvailableSeats = newSeats - bookedSeats;
 
+    const placesChanged = ride.from !== from || ride.to !== to;
+
     // تحديث بيانات الرحلة
     ride.from = from;
     ride.to = to;
@@ -242,6 +244,10 @@ export async function PATCH(request, { params }) {
     if (fromLocation && toLocation) {
       ride.fromLocation = fromLocation;
       ride.toLocation = toLocation;
+    } else if (placesChanged) {
+      // تغيّر اسم المكان دون إحداثيات جديدة: الإحداثيات القديمة لم تعد صحيحة.
+      ride.fromLocation = undefined;
+      ride.toLocation = undefined;
     }
     ride.notes = notes || "";
     ride.stops = stops || [];

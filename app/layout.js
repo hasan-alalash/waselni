@@ -5,6 +5,7 @@ import { LocaleProvider } from "./components/LocaleProvider";
 import UserProvider from "./components/UserProvider";
 import BackButton from "./components/BackButton";
 import MobileBottomNav from "./components/MobileBottomNav";
+import SiteFooter from "./components/SiteFooter";
 
 const arabicFont = IBM_Plex_Sans_Arabic({
   variable: "--font-arabic",
@@ -43,6 +44,7 @@ export default function RootLayout({ children }) {
             <Navbar />
             <BackButton />
             <div className="page-enter flex-1">{children}</div>
+            <SiteFooter />
             <MobileBottomNav />
           </UserProvider>
         </LocaleProvider>
