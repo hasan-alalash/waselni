@@ -41,6 +41,7 @@ export async function GET() {
       admins,
       suspendedUsers,
       verifiedDrivers,
+      emailRequests,
       rides,
       activeRides,
       bookings,
@@ -51,6 +52,10 @@ export async function GET() {
       User.countDocuments({ role: "admin" }),
       User.countDocuments({ status: "suspended" }),
       User.countDocuments({ isVerifiedDriver: true }),
+      User.countDocuments({
+        emailVerified: { $ne: true },
+        emailVerificationRequestedAt: { $ne: null },
+      }),
       Ride.countDocuments(),
       Ride.countDocuments({ status: "active", date: { $gte: new Date() } }),
       Booking.countDocuments(),
@@ -145,6 +150,7 @@ export async function GET() {
         admins,
         suspendedUsers,
         verifiedDrivers,
+        emailRequests,
         rides,
         activeRides,
         bookings,
@@ -213,6 +219,7 @@ async function handleUserAction(admin, id, action) {
       return {
         result: await User.findByIdAndUpdate(id, {
           emailVerified: true,
+          emailVerificationRequestedAt: null,
           emailVerificationTokenHash: "",
           emailVerificationExpires: null,
         }),

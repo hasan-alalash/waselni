@@ -88,6 +88,12 @@ const userSchema = new mongoose.Schema(
       default: false,
     },
 
+    // وقت طلب المستخدم تأكيد بريده من الإدارة؛ null إن لم يطلب.
+    emailVerificationRequestedAt: {
+      type: Date,
+      default: null,
+    },
+
     emailVerificationTokenHash: {
       type: String,
       default: "",

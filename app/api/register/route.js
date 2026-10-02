@@ -1,7 +1,8 @@
-import { after } from "next/server";
+import { after, NextResponse } from "next/server";
+import { setSessionCookie } from "@/app/lib/auth";
+import { EMAIL_VERIFICATION_REQUIRED } from "@/app/lib/features";
 import connectDB from "@/app/lib/db";
 import { issueEmailVerification } from "@/app/lib/emailVerification";
-import { isEmailDeliveryConfigured } from "@/app/lib/externalNotifications";
 import User from "@/app/models/User";
 import bcrypt from "bcryptjs";
 import { validateRegisterInput } from "@/app/lib/validation";
@@ -61,22 +62,25 @@ export async function POST(request) {
       },
     });
 
-    const verification = await issueEmailVerification(user);
-    after(verification.send);
+    const payload = {
+      message: "تم إنشاء الحساب بنجاح",
+      verificationRequired: EMAIL_VERIFICATION_REQUIRED,
+      user: {
+        id: user._id,
+        name: user.name,
+        email: user.email,
+      },
+    };
 
-    return Response.json(
-      {
-        message: "تم إنشاء الحساب بنجاح",
-        user: {
-          id: user._id,
-          name: user.name,
-          email: user.email,
-        },
-      },
-      {
-        status: 201,
-      },
-    );
+    if (EMAIL_VERIFICATION_REQUIRED) {
+      const verification = await issueEmailVerification(user);
+      after(verification.send);
+
+      return Response.json(payload, { status: 201 });
+    }
+
+    // التأكيد موقوف: الحساب الجديد يدخل التطبيق مباشرة.
+    return setSessionCookie(NextResponse.json(payload, { status: 201 }), user);
   } catch (error) {
     console.error(error);
 

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { Suspense, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import PasswordField from "@/app/components/PasswordField";
 
 export default function ResetPasswordPage() {
   return (
@@ -100,14 +101,12 @@ function ResetPasswordForm() {
             <label htmlFor="newPassword" className="label">
               كلمة المرور الجديدة
             </label>
-            <input
+            <PasswordField
               id="newPassword"
-              type="password"
               autoComplete="new-password"
               value={newPassword}
               onChange={(event) => setNewPassword(event.target.value)}
               minLength={8}
-              className="field"
               required
             />
             <p className="help">8 أحرف على الأقل.</p>

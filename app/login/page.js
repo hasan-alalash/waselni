@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { signIn } from "next-auth/react";
 import Toast from "@/app/components/Toast";
 import GoogleMark from "@/app/components/GoogleMark";
+import PasswordField from "@/app/components/PasswordField";
 
 const notices = {
   registered: "تم إنشاء حسابك. سجّل الدخول للمتابعة.",
@@ -100,14 +101,12 @@ function LoginForm() {
                 نسيت كلمة المرور؟
               </Link>
             </div>
-            <input
+            <PasswordField
               id="password"
-              type="password"
               name="password"
               autoComplete="current-password"
               value={form.password}
               onChange={handleChange}
-              className="field"
               required
             />
           </div>

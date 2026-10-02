@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import PasswordField from "@/app/components/PasswordField";
 
 export default function ChangePasswordPage() {
   const router = useRouter();
@@ -49,15 +50,13 @@ export default function ChangePasswordPage() {
             <label htmlFor="currentPassword" className="label">
               كلمة المرور الحالية
             </label>
-            <input
+            <PasswordField
               id="currentPassword"
-              type="password"
               autoComplete="current-password"
               value={form.currentPassword}
               onChange={(event) =>
                 setForm({ ...form, currentPassword: event.target.value })
               }
-              className="field"
               required
             />
           </div>
@@ -66,15 +65,13 @@ export default function ChangePasswordPage() {
             <label htmlFor="newPassword" className="label">
               كلمة المرور الجديدة
             </label>
-            <input
+            <PasswordField
               id="newPassword"
-              type="password"
               autoComplete="new-password"
               value={form.newPassword}
               onChange={(event) =>
                 setForm({ ...form, newPassword: event.target.value })
               }
-              className="field"
               minLength={8}
               required
             />

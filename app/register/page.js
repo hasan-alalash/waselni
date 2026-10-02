@@ -6,6 +6,8 @@ import { useRouter } from "next/navigation";
 import { signIn } from "next-auth/react";
 import Toast from "@/app/components/Toast";
 import GoogleMark from "@/app/components/GoogleMark";
+import PasswordField from "@/app/components/PasswordField";
+import { EMAIL_VERIFICATION_REQUIRED } from "@/app/lib/features";
 
 function getPasswordStrength(password) {
   if (!password) return null;
@@ -66,10 +68,13 @@ export default function RegisterPage() {
       });
       const data = await response.json();
 
-      if (response.ok) {
+      if (response.ok && data.verificationRequired) {
         router.push(
           `/verify-email?email=${encodeURIComponent(form.email.trim())}`,
         );
+      } else if (response.ok) {
+        window.dispatchEvent(new Event("waselni-auth-changed"));
+        router.push("/dashboard");
       } else {
         setError(data.message);
       }
@@ -87,9 +92,11 @@ export default function RegisterPage() {
       <div className="card card-pad w-full max-w-md">
         <p className="eyebrow">انضم إلى وصلني</p>
         <h1 className="page-title">إنشاء حساب</h1>
-        <p className="page-subtitle">
-          سنرسل رمز تأكيد إلى بريدك الإلكتروني بعد التسجيل.
-        </p>
+        {EMAIL_VERIFICATION_REQUIRED && (
+          <p className="page-subtitle">
+            سنرسل رمز تأكيد إلى بريدك الإلكتروني بعد التسجيل.
+          </p>
+        )}
 
         <form onSubmit={handleSubmit} className="mt-5 space-y-4">
           <div>
@@ -177,14 +184,12 @@ export default function RegisterPage() {
             <label htmlFor="password" className="label">
               كلمة المرور
             </label>
-            <input
+            <PasswordField
               id="password"
-              type="password"
               name="password"
               autoComplete="new-password"
               value={form.password}
               onChange={handleChange}
-              className="field"
               minLength={8}
               required
             />
@@ -211,14 +216,12 @@ export default function RegisterPage() {
             <label htmlFor="confirmPassword" className="label">
               تأكيد كلمة المرور
             </label>
-            <input
+            <PasswordField
               id="confirmPassword"
-              type="password"
               name="confirmPassword"
               autoComplete="new-password"
               value={form.confirmPassword}
               onChange={handleChange}
-              className="field"
               minLength={8}
               required
             />

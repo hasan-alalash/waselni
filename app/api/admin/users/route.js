@@ -39,12 +39,16 @@ export async function GET(request) {
     if (status === "active" || status === "suspended") filter.status = status;
     if (status === "unverified") filter.emailVerified = { $ne: true };
     if (status === "drivers") filter.isVerifiedDriver = true;
+    if (status === "email-requests") {
+      filter.emailVerified = { $ne: true };
+      filter.emailVerificationRequestedAt = { $ne: null };
+    }
 
     const [total, users] = await Promise.all([
       User.countDocuments(filter),
       User.find(filter)
         .select(
-          "name email phone city gender role status emailVerified isVerifiedDriver rating totalRides profileImage createdAt",
+          "name email phone city gender role status emailVerified emailVerificationRequestedAt isVerifiedDriver rating totalRides profileImage createdAt",
         )
         .sort({ createdAt: -1 })
         .skip((page - 1) * PAGE_SIZE)

@@ -65,6 +65,7 @@ export default function AdminDashboard() {
   const [confirm, setConfirm] = useState(null);
   const [rejecting, setRejecting] = useState(null);
   const [rejectNote, setRejectNote] = useState("");
+  const [usersFilter, setUsersFilter] = useState("");
 
   // ينفّذ إجراء المدير ويعيد true عند نجاحه ليحدّث التبويب قائمته.
   async function takeAction(resource, id, action, note) {
@@ -109,6 +110,7 @@ export default function AdminDashboard() {
   const counts = {
     verifications: stats.pendingVerifications,
     reports: stats.reports,
+    users: stats.emailRequests,
   };
   const statCards = [
     ["المستخدمون", stats.users, "users"],
@@ -159,7 +161,10 @@ export default function AdminDashboard() {
             type="button"
             role="tab"
             aria-selected={tab === value}
-            onClick={() => setTab(value)}
+            onClick={() => {
+              setUsersFilter("");
+              setTab(value);
+            }}
             className={`chip shrink-0 ${tab === value ? "chip-active" : ""}`}
           >
             {label}
@@ -173,8 +178,26 @@ export default function AdminDashboard() {
       <div className="mt-4 space-y-2">
         {tab === "overview" && (
           <>
-            {(stats.pendingVerifications > 0 || stats.reports > 0) && (
+            {(stats.pendingVerifications > 0 ||
+              stats.reports > 0 ||
+              stats.emailRequests > 0) && (
               <div className="grid gap-2 sm:grid-cols-2">
+                {stats.emailRequests > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setUsersFilter("email-requests");
+                      setTab("users");
+                    }}
+                    className="alert alert-warning flex items-center gap-3 text-start font-bold"
+                  >
+                    <Icon name="mail" size={20} />
+                    <span className="flex-1">
+                      {stats.emailRequests} طلب تأكيد بريد بانتظار موافقتك
+                    </span>
+                    <Icon name="arrowForward" size={18} className="flip-ltr" />
+                  </button>
+                )}
                 {stats.pendingVerifications > 0 && (
                   <button
                     type="button"
@@ -448,7 +471,14 @@ export default function AdminDashboard() {
             })
           ))}
 
-        {tab === "users" && <UsersTab adminId={data.adminId} {...tabProps} />}
+        {tab === "users" && (
+          <UsersTab
+            adminId={data.adminId}
+            {...tabProps}
+            key={usersFilter}
+            initialFilter={usersFilter}
+          />
+        )}
         {tab === "rides" && <RidesTab {...tabProps} />}
         {tab === "bookings" && <BookingsTab {...tabProps} />}
 

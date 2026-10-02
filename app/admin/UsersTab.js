@@ -12,13 +12,24 @@ const filters = [
   ["", "كل الحسابات"],
   ["admin", "المديرون"],
   ["suspended", "المعلّقون"],
+  ["email-requests", "طلبات تأكيد البريد"],
   ["unverified", "بريد غير مؤكد"],
   ["drivers", "سائقون موثّقون"],
 ];
 
-export default function UsersTab({ adminId, working, takeAction, askConfirm }) {
+export default function UsersTab({
+  adminId,
+  working,
+  takeAction,
+  askConfirm,
+  initialFilter = "",
+}) {
   const [query, setQuery] = useState("");
-  const [search, setSearch] = useState({ q: "", filter: "", page: 1 });
+  const [search, setSearch] = useState({
+    q: "",
+    filter: initialFilter,
+    page: 1,
+  });
   const [creating, setCreating] = useState(false);
 
   const params = new URLSearchParams({ page: search.page });
@@ -105,6 +116,12 @@ export default function UsersTab({ adminId, working, takeAction, askConfirm }) {
                   >
                     {user.emailVerified ? "البريد مؤكد" : "البريد غير مؤكد"}
                   </span>
+                  {!user.emailVerified && user.emailVerificationRequestedAt && (
+                    <span className="badge badge-red">
+                      طلب تأكيداً{" "}
+                      {formatDate(user.emailVerificationRequestedAt)}
+                    </span>
+                  )}
                   <span className="badge">
                     انضم {formatDate(user.createdAt)}
                   </span>

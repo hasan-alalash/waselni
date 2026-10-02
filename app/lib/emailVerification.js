@@ -5,6 +5,7 @@ import {
   hashEmailCode,
 } from "@/app/lib/emailCodes";
 import { sendEmail } from "@/app/lib/mailer";
+import { EMAIL_VERIFICATION_REQUIRED } from "@/app/lib/features";
 
 // يحفظ رمزاً جديداً للمستخدم ويعيد دالة الإرسال ليستدعيها المسار بعد الاستجابة.
 export async function issueEmailVerification(user) {
@@ -30,6 +31,10 @@ export async function issueEmailVerification(user) {
 }
 
 export async function requireVerifiedEmail(userId) {
+  if (!EMAIL_VERIFICATION_REQUIRED) {
+    return null;
+  }
+
   const user = await User.findById(userId).select("emailVerified").lean();
 
   if (user?.emailVerified) {
