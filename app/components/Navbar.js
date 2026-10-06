@@ -1,65 +1,24 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
+import BrandLogo from "./BrandLogo";
 import Icon from "./Icon";
 import LanguageSwitcher from "./LanguageSwitcher";
 import { useLocale } from "./LocaleProvider";
 import { useUser } from "./UserProvider";
+import { useUnread } from "./UnreadProvider";
 import { Avatar } from "./ui";
 
 export default function Navbar() {
   const router = useRouter();
   const pathname = usePathname() || "/";
   const [menuOpen, setMenuOpen] = useState(false);
-  const [unreadCount, setUnreadCount] = useState(0);
-  const [unreadMessages, setUnreadMessages] = useState(0);
   const { t } = useLocale();
   const { user, loading, setUser } = useUser();
+  const { notifications: unreadCount, messages: unreadMessages } = useUnread();
   const signedIn = !loading && Boolean(user);
-
-  useEffect(() => {
-    if (!signedIn) {
-      return undefined;
-    }
-
-    let cancelled = false;
-
-    async function loadUnreadCount() {
-      try {
-        const response = await fetch("/api/notifications?count=1", {
-          cache: "no-store",
-        });
-        const data = await response.json();
-        if (!cancelled && response.ok) setUnreadCount(data.unreadCount || 0);
-      } catch (error) {
-        console.error(error);
-      }
-    }
-
-    async function loadUnreadMessages() {
-      try {
-        const response = await fetch("/api/messages?count=1", {
-          cache: "no-store",
-        });
-        const data = await response.json();
-        if (!cancelled && response.ok) {
-          setUnreadMessages(data.unreadCount || 0);
-        }
-      } catch (error) {
-        console.error(error);
-      }
-    }
-
-    loadUnreadCount();
-    loadUnreadMessages();
-
-    return () => {
-      cancelled = true;
-    };
-    // يُحدَّث العدد عند كل انتقال بين الصفحات.
-  }, [signedIn, pathname]);
 
   if (pathname.startsWith("/onboarding")) {
     return null;
@@ -101,11 +60,8 @@ export default function Navbar() {
   return (
     <header className="site-header">
       <nav className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-3 px-4 sm:h-16 sm:px-6">
-        <Link href="/" className="flex items-center gap-2" onClick={closeMenu}>
-          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand text-white">
-            <Icon name="route" size={20} />
-          </span>
-          <span className="text-xl font-extrabold tracking-tight">وصلني</span>
+        <Link href="/" onClick={closeMenu} aria-label="وصلني، الصفحة الرئيسية">
+          <BrandLogo />
         </Link>
 
         <div className="hidden items-center gap-1 md:flex">

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import TripsSwitcher from "@/app/components/TripsSwitcher";
 import ConfirmDialog from "@/app/components/ConfirmDialog";
 import Icon from "@/app/components/Icon";
 import PageSkeleton from "@/app/components/PageSkeleton";
@@ -115,6 +116,7 @@ export default function MyRidesPage() {
           رحلة جديدة
         </Link>
       </PageHeader>
+      <TripsSwitcher />
 
       <div className="mt-5 flex gap-2" role="tablist">
         {tabs.map(([value, label]) => (

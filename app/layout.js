@@ -10,10 +10,18 @@ import UserProvider from "./components/UserProvider";
 import BackButton from "./components/BackButton";
 import MobileBottomNav from "./components/MobileBottomNav";
 import SiteFooter from "./components/SiteFooter";
+import ServiceWorkerRegister from "./components/ServiceWorkerRegister";
+import UnreadProvider from "./components/UnreadProvider";
 
 export const metadata = {
   title: "وصلني | مشاركة الرحلات",
   description: "ابحث عن رحلة أو شارك رحلتك مع أشخاص يسلكون نفس الطريق.",
+  applicationName: "وصلني",
+  appleWebApp: {
+    capable: true,
+    title: "وصلني",
+    statusBarStyle: "default",
+  },
 };
 
 export const viewport = {
@@ -34,11 +42,14 @@ export default function RootLayout({ children }) {
       <body className="flex min-h-full flex-col">
         <LocaleProvider>
           <UserProvider>
-            <Navbar />
-            <BackButton />
-            <div className="page-enter flex-1">{children}</div>
-            <SiteFooter />
-            <MobileBottomNav />
+            <UnreadProvider>
+              <Navbar />
+              <BackButton />
+              <div className="page-enter flex-1">{children}</div>
+              <SiteFooter />
+              <MobileBottomNav />
+              <ServiceWorkerRegister />
+            </UnreadProvider>
           </UserProvider>
         </LocaleProvider>
       </body>

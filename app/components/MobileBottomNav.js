@@ -5,12 +5,19 @@ import { useEffect } from "react";
 import { usePathname } from "next/navigation";
 import Icon from "./Icon";
 import { useUser } from "./UserProvider";
+import { useUnread } from "./UnreadProvider";
 
+// البحث في الصفحة الرئيسية؛ "رحلاتي" يجمع الحجوزات ورحلات السائق وطلبات الحجز.
 const items = [
   { href: "/", label: "الرئيسية", icon: "home" },
-  { href: "/rides", label: "الرحلات", icon: "search" },
-  { href: "/rides/create", label: "رحلة جديدة", icon: "plus", primary: true },
-  { href: "/bookings", label: "حجوزاتي", icon: "ticket" },
+  {
+    href: "/bookings",
+    label: "رحلاتي",
+    icon: "ticket",
+    matches: ["/bookings", "/my-rides"],
+  },
+  { href: "/rides/create", label: "انشر رحلة", icon: "plus", primary: true },
+  { href: "/messages", label: "الرسائل", icon: "message", badge: "messages" },
   { href: "/profile", label: "حسابي", icon: "user" },
 ];
 
@@ -25,17 +32,17 @@ const hiddenPrefixes = [
   "/oauth",
 ];
 
-function isActive(pathname, href) {
-  if (href === "/") return pathname === "/";
-  if (href === "/rides") {
-    return pathname === "/rides" || /^\/rides\/(?!create)/.test(pathname);
-  }
-  return pathname === href || pathname.startsWith(`${href}/`);
+function isActive(pathname, item) {
+  if (item.href === "/") return pathname === "/";
+  return (item.matches || [item.href]).some(
+    (href) => pathname === href || pathname.startsWith(`${href}/`),
+  );
 }
 
 export default function MobileBottomNav() {
   const pathname = usePathname() || "/";
   const { user, loading } = useUser();
+  const unread = useUnread();
   const visible =
     !loading &&
     Boolean(user) &&
@@ -56,17 +63,26 @@ export default function MobileBottomNav() {
       <div className="mobile-bottom-spacer" aria-hidden="true" />
       <nav className="mobile-bottom-nav" aria-label="التنقل الرئيسي">
         {items.map((item) => {
-          const active = isActive(pathname, item.href);
+          const active = isActive(pathname, item);
+          const count = item.badge ? unread[item.badge] : 0;
 
           return (
             <Link
               key={item.href}
               href={item.href}
               aria-current={active ? "page" : undefined}
+              aria-label={
+                count > 0 ? `${item.label}، ${count} غير مقروءة` : undefined
+              }
               className={`mobile-nav-item ${item.primary ? "mobile-nav-primary" : ""} ${active ? "mobile-nav-active" : ""}`}
             >
               <span className="mobile-nav-icon">
                 <Icon name={item.icon} size={item.primary ? 24 : 22} />
+                {count > 0 && (
+                  <span className="nav-dot" aria-hidden="true">
+                    {count > 9 ? "9+" : count}
+                  </span>
+                )}
               </span>
               <span>{item.label}</span>
             </Link>

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import TripsSwitcher from "@/app/components/TripsSwitcher";
 import ConfirmDialog from "@/app/components/ConfirmDialog";
 import Icon from "@/app/components/Icon";
 import PageSkeleton from "@/app/components/PageSkeleton";
@@ -91,12 +92,8 @@ export default function BookingsPage() {
         onClose={() => setCancelId(null)}
       />
 
-      <PageHeader title="حجوزاتي" subtitle="الرحلات التي حجزت فيها كراكب.">
-        <Link href="/bookings/requests" className="btn btn-secondary">
-          <Icon name="inbox" size={18} />
-          طلبات على رحلاتي
-        </Link>
-      </PageHeader>
+      <PageHeader title="حجوزاتي" subtitle="الرحلات التي حجزت فيها كراكب." />
+      <TripsSwitcher />
 
       {bookings.length === 0 ? (
         <div className="mt-5">

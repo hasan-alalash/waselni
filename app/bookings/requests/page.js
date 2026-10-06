@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import TripsSwitcher from "@/app/components/TripsSwitcher";
 import Icon from "@/app/components/Icon";
 import PageSkeleton from "@/app/components/PageSkeleton";
 import Toast from "@/app/components/Toast";
@@ -89,6 +90,7 @@ export default function BookingRequestsPage() {
         title="طلبات الحجز"
         subtitle="طلبات الركاب على الرحلات التي نشرتها."
       />
+      <TripsSwitcher />
 
       <div className="mt-5 flex gap-2" role="tablist">
         {tabs.map(([value, label]) => (
