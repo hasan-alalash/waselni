@@ -86,3 +86,11 @@ export const statusBadgeClass = {
   rejected: "badge-red",
   cancelled: "badge-red",
 };
+
+// عدد الرحلات بصيغة عربية صحيحة: رحلة واحدة، رحلتان، 3 رحلات، 11 رحلة.
+export function formatRideCount(count) {
+  if (count === 1) return "رحلة واحدة";
+  if (count === 2) return "رحلتان";
+  if (count % 100 >= 3 && count % 100 <= 10) return `${count} رحلات`;
+  return `${count} رحلة`;
+}

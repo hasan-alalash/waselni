@@ -9,6 +9,7 @@ import {
   formatDistance,
   formatDuration,
   reverseGeocode,
+  searchPlaces,
 } from "@/app/lib/geo";
 import { BaseTiles, RoutePath } from "./MapParts";
 import { fromIcon, personIcon, stopIcon, toIcon } from "./mapIcons";
@@ -73,6 +74,9 @@ export default function LocationPicker({
   const [myLocation, setMyLocation] = useState(null);
   const [locating, setLocating] = useState(false);
   const [notice, setNotice] = useState("");
+  const [query, setQuery] = useState("");
+  const [results, setResults] = useState(null);
+  const [searching, setSearching] = useState(false);
   const pointsRef = useRef(points);
   const routeRequestRef = useRef(0);
 
@@ -108,7 +112,21 @@ export default function LocationPicker({
     refreshRoute(nextPoints);
   }
 
-  async function handleSelect(location) {
+  async function runSearch() {
+    if (query.trim().length < 2) return;
+    setSearching(true);
+    setResults(await searchPlaces(query.trim()));
+    setSearching(false);
+  }
+
+  // نتيجة البحث تحمل اسمها، فلا حاجة لطلب الاسم من الإحداثيات.
+  function choosePlace(place) {
+    setResults(null);
+    setQuery("");
+    handleSelect({ lat: place.lat, lng: place.lng }, place.name);
+  }
+
+  async function handleSelect(location, knownName) {
     const selectedMode = mode;
 
     if (
@@ -120,9 +138,12 @@ export default function LocationPicker({
     }
 
     setNotice("");
-    setResolving(true);
-    const name = (await reverseGeocode(location.lat, location.lng)) || "";
-    setResolving(false);
+    let name = knownName || "";
+    if (!name) {
+      setResolving(true);
+      name = (await reverseGeocode(location.lat, location.lng)) || "";
+      setResolving(false);
+    }
 
     const point = { ...location, name: name || "موقع محدد على الخريطة" };
     const current = pointsRef.current;
@@ -251,6 +272,63 @@ export default function LocationPicker({
       </div>
 
       {notice && <p className="alert alert-warning">{notice}</p>}
+
+      {/* ليس <form>: المكوّن يُستخدم داخل نموذج الرحلة، والنماذج لا تتداخل. */}
+      <div className="relative">
+        <div className="flex gap-2">
+          <div className="relative flex-1">
+            <Icon name="search" size={18} className="place-input-icon" />
+            <input
+              type="search"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") {
+                  event.preventDefault();
+                  runSearch();
+                }
+              }}
+              placeholder={`ابحث عن ${modeLabels[mode]} بالاسم`}
+              aria-label={`ابحث عن ${modeLabels[mode]} بالاسم`}
+              className="field place-input-field"
+            />
+          </div>
+          <button
+            type="button"
+            onClick={runSearch}
+            disabled={searching || query.trim().length < 2}
+            className="btn btn-secondary"
+          >
+            {searching ? "..." : "بحث"}
+          </button>
+        </div>
+        {results && (
+          <ul className="place-suggestions" role="listbox">
+            {results.length === 0 ? (
+              <li className="text-muted">لا نتائج. جرّب اسماً آخر.</li>
+            ) : (
+              results.map((place) => (
+                <li
+                  key={`${place.lat},${place.lng}`}
+                  role="option"
+                  aria-selected="false"
+                  onClick={() => choosePlace(place)}
+                >
+                  <Icon name="pin" size={16} />
+                  <span className="min-w-0">
+                    <span className="block truncate font-bold">
+                      {place.name}
+                    </span>
+                    <span className="block truncate text-xs text-muted">
+                      {place.detail}
+                    </span>
+                  </span>
+                </li>
+              ))
+            )}
+          </ul>
+        )}
+      </div>
 
       <div className="map-frame h-72 sm:h-96">
         <MapContainer

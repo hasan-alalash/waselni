@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import Icon from "./Icon";
+import { formatRideCount } from "@/app/lib/format";
 
 const DEBOUNCE_MS = 200;
 
@@ -124,7 +125,7 @@ export default function PlaceInput({
                 <span className="flex-1 truncate">{name}</span>
                 {rides > 0 && (
                   <span className="text-xs text-muted">
-                    {rides === 1 ? "رحلة واحدة" : `${rides} رحلات`}
+                    {formatRideCount(rides)}
                   </span>
                 )}
               </li>

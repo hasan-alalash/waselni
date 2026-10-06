@@ -37,6 +37,39 @@ export async function reverseGeocode(lat, lng) {
   }
 }
 
+// نتائج بحث نصي عن مكان (حتى 5) لاختيار واحد منها على الخريطة. يُستدعى عند
+// الضغط على "بحث" فقط لا مع كل حرف، التزاماً بسياسة استخدام Nominatim.
+export async function searchPlaces(query) {
+  try {
+    const response = await fetch(
+      `https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&addressdetails=1&accept-language=ar&q=${encodeURIComponent(query)}`,
+    );
+
+    if (!response.ok) {
+      return [];
+    }
+
+    const places = await response.json();
+    return places
+      .map((place) => {
+        const address = place.address || {};
+        const city =
+          address.city || address.town || address.village || address.state;
+        const label = place.name || place.display_name?.split("،")[0] || "";
+        return {
+          lat: Number(place.lat),
+          lng: Number(place.lon),
+          name: city && city !== label ? `${label}، ${city}` : label,
+          detail: place.display_name || "",
+        };
+      })
+      .filter((place) => Number.isFinite(place.lat) && place.name);
+  } catch (error) {
+    console.error(error);
+    return [];
+  }
+}
+
 // يبحث عن إحداثيات مكان مكتوب بالاسم. يعيد { lat, lng } أو null إن لم يُعثر عليه.
 export async function geocode(name) {
   try {
