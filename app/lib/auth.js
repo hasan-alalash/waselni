@@ -16,7 +16,9 @@ export async function getAuthenticatedUserId() {
   let decoded;
 
   try {
-    decoded = jwt.verify(token.value, process.env.JWT_SECRET);
+    decoded = jwt.verify(token.value, process.env.JWT_SECRET, {
+      algorithms: ["HS256"],
+    });
   } catch {
     return null;
   }

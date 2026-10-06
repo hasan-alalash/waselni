@@ -9,12 +9,13 @@ export function proxy(request) {
   }
 
   try {
-    jwt.verify(token.value, process.env.JWT_SECRET);
+    jwt.verify(token.value, process.env.JWT_SECRET, {
+      algorithms: ["HS256"],
+    });
 
     return NextResponse.next();
-  } catch (error) {
-    console.error(error);
-
+  } catch {
+    // التوكن المنتهي أو المزوّر حالة عادية؛ تسجيلها يغرق السجلات بلا فائدة.
     return NextResponse.redirect(new URL("/login", request.url));
   }
 }
@@ -23,6 +24,8 @@ export const config = {
   matcher: [
     "/dashboard/:path*",
     "/rides/create/:path*",
+    "/rides/:id/edit",
+    "/messages/:path*",
     "/my-rides/:path*",
     "/bookings/:path*",
     "/profile/:path*",

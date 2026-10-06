@@ -1,5 +1,7 @@
 import bcrypt from "bcryptjs";
+import { NextResponse } from "next/server";
 import connectDB from "@/app/lib/db";
+import { getAuthenticatedUserId, setSessionCookie } from "@/app/lib/auth";
 import User from "@/app/models/User";
 import {
   EMAIL_CODE_MAX_ATTEMPTS,
@@ -62,6 +64,9 @@ export async function POST(request) {
       return invalidResponse;
     }
 
+    // يُقرأ قبل رفع tokenVersion، وإلا سقطت الجلسة الحالية أيضاً.
+    const sessionUserId = await getAuthenticatedUserId();
+
     user.password = await bcrypt.hash(newPassword, 10);
     user.passwordResetTokenHash = "";
     user.passwordResetExpires = null;
@@ -71,7 +76,15 @@ export async function POST(request) {
     user.tokenVersion = (user.tokenVersion || 0) + 1;
     await user.save();
 
-    return Response.json({ message: "تمت استعادة كلمة المرور بنجاح" });
+    // من استعاد كلمة مروره من داخل حسابه يبقى مسجلاً على هذا الجهاز فقط،
+    // وتسقط جلساته على الأجهزة الأخرى.
+    const staysSignedIn = sessionUserId === user._id.toString();
+    const response = NextResponse.json({
+      message: "تمت استعادة كلمة المرور بنجاح",
+      staysSignedIn,
+    });
+
+    return staysSignedIn ? setSessionCookie(response, user) : response;
   } catch (error) {
     console.error(error);
     return Response.json(

@@ -8,5 +8,9 @@ export async function getAdminUser() {
     return null;
   }
 
-  return User.findOne({ _id: userId, role: "admin", status: "active" });
+  return User.findOne({
+    _id: userId,
+    role: "admin",
+    status: { $ne: "suspended" },
+  });
 }

@@ -25,7 +25,12 @@ export const viewport = {
 
 export default function RootLayout({ children }) {
   return (
-    <html lang="ar" dir="rtl" className="h-full antialiased">
+    <html
+      lang="ar"
+      dir="rtl"
+      className="h-full antialiased"
+      data-scroll-behavior="smooth"
+    >
       <body className="flex min-h-full flex-col">
         <LocaleProvider>
           <UserProvider>

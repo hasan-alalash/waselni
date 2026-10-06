@@ -24,7 +24,8 @@ if (process.env.AUTH_APPLE_ID && process.env.AUTH_APPLE_SECRET) {
 export const authOptions = {
   providers,
   secret: process.env.NEXTAUTH_SECRET || process.env.JWT_SECRET,
-  debug: process.env.NODE_ENV !== "production",
+  // سجلات التصحيح تطبع بيانات الجلسة، فلا تُفعَّل إلا محلياً.
+  debug: process.env.NODE_ENV === "development",
   logger: {
     error(code, metadata) {
       console.error("[Auth.js]", code, metadata?.error?.message || metadata);
@@ -39,7 +40,14 @@ export const authOptions = {
   callbacks: {
     async signIn({ account, profile }) {
       // الحساب المحلي يُربط بالبريد، لذلك لا يُقبل بريد لم يؤكده المزوّد.
-      if (account?.provider === "google" && profile?.email_verified !== true) {
+      // Apple ترسل email_verified أحياناً كنص "true" بدل قيمة منطقية.
+      const emailVerified =
+        profile?.email_verified === true || profile?.email_verified === "true";
+
+      if (
+        (account?.provider === "google" || account?.provider === "apple") &&
+        !emailVerified
+      ) {
         return false;
       }
 

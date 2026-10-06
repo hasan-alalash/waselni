@@ -17,15 +17,10 @@ export async function GET() {
 
     const userId = await getAuthenticatedUserId();
 
+    // الزائر حالة عادية يسأل عنها UserProvider في كل صفحة؛ إرجاع 401 هنا
+    // كان يطبع خطأً أحمر في كونسول المتصفح لكل زائر.
     if (!userId) {
-      return Response.json(
-        {
-          message: "غير مصرح لك",
-        },
-        {
-          status: 401,
-        },
-      );
+      return Response.json({ user: null }, { status: 200 });
     }
 
     const user = await User.findById(userId).select(PRIVATE_USER_FIELDS);

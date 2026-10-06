@@ -355,6 +355,12 @@ function ProfileForm() {
           icon="lock"
           label="تغيير كلمة المرور"
         />
+        <SettingsLink
+          href="/forgot-password"
+          icon="mail"
+          label="نسيت كلمة المرور"
+          hint="رمز على بريدك"
+        />
         <button
           type="button"
           onClick={handleLogout}

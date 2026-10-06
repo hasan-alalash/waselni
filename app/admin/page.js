@@ -15,7 +15,8 @@ export default async function AdminPage() {
   const admin = await User.findOne({
     _id: userId,
     role: "admin",
-    status: "active",
+    // الحسابات القديمة بلا حقل status تُعامل كنشطة، كما في getAuthenticatedUserId.
+    status: { $ne: "suspended" },
   }).select("_id");
 
   if (!admin) {

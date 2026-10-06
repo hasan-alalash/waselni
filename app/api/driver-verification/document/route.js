@@ -29,7 +29,7 @@ export async function GET(request) {
       const isAdmin = await User.exists({
         _id: viewerId,
         role: "admin",
-        status: "active",
+        status: { $ne: "suspended" },
       });
 
       if (!isAdmin) {

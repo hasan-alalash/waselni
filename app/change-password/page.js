@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import PasswordField from "@/app/components/PasswordField";
@@ -59,6 +60,12 @@ export default function ChangePasswordPage() {
               }
               required
             />
+            <Link
+              href="/forgot-password"
+              className="link mt-1 inline-block text-sm"
+            >
+              نسيت كلمة المرور الحالية؟
+            </Link>
           </div>
 
           <div>
