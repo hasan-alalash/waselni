@@ -6,6 +6,9 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import Icon from "@/app/components/Icon";
 import { useUser } from "@/app/components/UserProvider";
+import SearchFields from "@/app/components/SearchFields";
+import RecentSearches from "@/app/components/RecentSearches";
+import { saveRecentSearch } from "@/app/lib/recentSearches";
 
 const LocationPicker = dynamic(
   () => import("@/app/components/LocationPicker"),
@@ -42,9 +45,7 @@ export default function Home() {
   const router = useRouter();
   const { user, loading: userLoading } = useUser();
   const [mapOpen, setMapOpen] = useState(false);
-  const [from, setFrom] = useState("");
-  const [to, setTo] = useState("");
-  const [date, setDate] = useState("");
+  const [search, setSearch] = useState({ from: "", to: "", date: "" });
 
   useEffect(() => {
     if (window.localStorage.getItem("waselni-onboarding-complete") !== "1") {
@@ -52,15 +53,20 @@ export default function Home() {
     }
   }, [router]);
 
-  function handleSearch(event) {
-    event.preventDefault();
+  function goToResults({ from, to, date }) {
     const params = new URLSearchParams();
 
-    if (from.trim()) params.set("from", from.trim());
-    if (to.trim()) params.set("to", to.trim());
+    if (from?.trim()) params.set("from", from.trim());
+    if (to?.trim()) params.set("to", to.trim());
     if (date) params.set("date", date);
 
+    saveRecentSearch({ from, to });
     router.push(`/rides?${params.toString()}`);
+  }
+
+  function handleSearch(event) {
+    event.preventDefault();
+    goToResults(search);
   }
 
   return (
@@ -78,53 +84,19 @@ export default function Home() {
           </div>
 
           <form onSubmit={handleSearch} className="card card-pad mt-6">
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_12rem_auto]">
-              <div>
-                <label htmlFor="home-from" className="label">
-                  من
-                </label>
-                <input
-                  id="home-from"
-                  type="text"
-                  placeholder="مدينة الانطلاق"
-                  value={from}
-                  onChange={(event) => setFrom(event.target.value)}
-                  className="field"
-                />
-              </div>
-              <div>
-                <label htmlFor="home-to" className="label">
-                  إلى
-                </label>
-                <input
-                  id="home-to"
-                  type="text"
-                  placeholder="مدينة الوصول"
-                  value={to}
-                  onChange={(event) => setTo(event.target.value)}
-                  className="field"
-                />
-              </div>
-              <div>
-                <label htmlFor="home-date" className="label">
-                  التاريخ
-                </label>
-                <input
-                  id="home-date"
-                  type="date"
-                  value={date}
-                  onChange={(event) => setDate(event.target.value)}
-                  className="field"
-                />
-              </div>
-              <button
-                type="submit"
-                className="btn btn-primary btn-lg self-end sm:col-span-2 lg:col-span-1"
-              >
-                <Icon name="search" size={20} />
-                ابحث
-              </button>
-            </div>
+            <SearchFields
+              idPrefix="home"
+              values={search}
+              onChange={setSearch}
+            />
+            <button
+              type="submit"
+              className="btn btn-primary btn-lg btn-block mt-4"
+            >
+              <Icon name="search" size={20} />
+              ابحث عن رحلة
+            </button>
+            <RecentSearches onPick={(item) => goToResults(item)} />
 
             <button
               type="button"
@@ -143,8 +115,11 @@ export default function Home() {
                     // اسم المدينة هو آخر جزء من "حي، مدينة" وهو ما يطابقه البحث.
                     const cityOf = (name) =>
                       name?.split("،").pop().trim() || "";
-                    setFrom(cityOf(points.from?.name));
-                    setTo(cityOf(points.to?.name));
+                    setSearch((current) => ({
+                      ...current,
+                      from: cityOf(points.from?.name),
+                      to: cityOf(points.to?.name),
+                    }));
                   }}
                 />
               </div>

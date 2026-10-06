@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { createPortal } from "react-dom";
 
 export default function ConfirmDialog({
   open,
@@ -12,6 +13,7 @@ export default function ConfirmDialog({
   loading = false,
   onConfirm,
   onClose,
+  children,
 }) {
   useEffect(() => {
     if (!open) {
@@ -30,7 +32,9 @@ export default function ConfirmDialog({
     return null;
   }
 
-  return (
+  // يُرسم في body مباشرة: حركة دخول الصفحة (page-enter) تنشئ سياق تكديس
+  // يحبس z-index، فكانت النافذة تظهر تحت الشريط السفلي وشريط الحجز.
+  return createPortal(
     <div className="overlay" onClick={onClose}>
       <div
         role="dialog"
@@ -41,6 +45,7 @@ export default function ConfirmDialog({
       >
         <h2 className="text-lg font-extrabold">{title}</h2>
         {text && <p className="mt-2 text-sm text-muted">{text}</p>}
+        {children}
         <div className="mt-5 grid grid-cols-2 gap-3">
           <button
             type="button"
@@ -60,6 +65,7 @@ export default function ConfirmDialog({
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

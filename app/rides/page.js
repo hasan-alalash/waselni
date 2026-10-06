@@ -8,6 +8,8 @@ import RideCard from "@/app/components/RideCard";
 import Toast from "@/app/components/Toast";
 import PageSkeleton from "@/app/components/PageSkeleton";
 import { EmptyState, PageHeader } from "@/app/components/ui";
+import SearchFields from "@/app/components/SearchFields";
+import { saveRecentSearch } from "@/app/lib/recentSearches";
 
 const RidesOverviewMap = dynamic(
   () => import("@/app/components/RidesOverviewMap"),
@@ -122,6 +124,7 @@ function RidesContent() {
 
   function handleSearch(event) {
     event.preventDefault();
+    saveRecentSearch(form);
     searchRides(form);
   }
 
@@ -158,49 +161,7 @@ function RidesContent() {
       />
 
       <form onSubmit={handleSearch} className="card card-pad mt-5">
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-          <div>
-            <label htmlFor="from" className="label">
-              من
-            </label>
-            <input
-              id="from"
-              type="text"
-              name="from"
-              placeholder="من"
-              value={form.from}
-              onChange={handleChange}
-              className="field"
-            />
-          </div>
-          <div>
-            <label htmlFor="to" className="label">
-              إلى
-            </label>
-            <input
-              id="to"
-              type="text"
-              name="to"
-              placeholder="إلى"
-              value={form.to}
-              onChange={handleChange}
-              className="field"
-            />
-          </div>
-          <div className="col-span-2 sm:col-span-1">
-            <label htmlFor="date" className="label">
-              التاريخ
-            </label>
-            <input
-              id="date"
-              type="date"
-              name="date"
-              value={form.date}
-              onChange={handleChange}
-              className="field"
-            />
-          </div>
-        </div>
+        <SearchFields idPrefix="rides" values={form} onChange={setForm} />
 
         {filtersOpen && (
           <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">

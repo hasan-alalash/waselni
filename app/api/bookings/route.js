@@ -1,3 +1,4 @@
+import { after } from "next/server";
 import connectDB from "@/app/lib/db";
 import User from "@/app/models/User";
 import Booking from "@/app/models/Booking";
@@ -165,17 +166,20 @@ export async function POST(request) {
             : "لديك طلب حجز جديد بانتظار المراجعة",
     });
 
-    const driver = await User.findById(ride.driver).select(
-      "email phone privacy",
-    );
-    if (driver) {
-      await sendExternalNotification({
-        email: driver.privacy?.showEmail !== false ? driver.email : "",
-        phone: driver.privacy?.showPhone === true ? driver.phone : "",
-        subject: "تحديث جديد على رحلتك",
-        message: "لديك تحديث جديد متعلق بحجز على رحلتك في وصلني.",
-      });
-    }
+    // البريد والرسائل القصيرة تُرسل بعد الرد؛ انتظارها كان يؤخر الحجز ثانيتين.
+    after(async () => {
+      const driver = await User.findById(ride.driver).select(
+        "email phone privacy",
+      );
+      if (driver) {
+        await sendExternalNotification({
+          email: driver.privacy?.showEmail !== false ? driver.email : "",
+          phone: driver.privacy?.showPhone === true ? driver.phone : "",
+          subject: "تحديث جديد على رحلتك",
+          message: "لديك تحديث جديد متعلق بحجز على رحلتك في وصلني.",
+        });
+      }
+    });
 
     return Response.json(
       {

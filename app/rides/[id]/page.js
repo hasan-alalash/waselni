@@ -9,6 +9,7 @@ import Toast from "@/app/components/Toast";
 import PageSkeleton from "@/app/components/PageSkeleton";
 import { useUser } from "@/app/components/UserProvider";
 import { ErrorState, StatusBadge } from "@/app/components/ui";
+import ConfirmDialog from "@/app/components/ConfirmDialog";
 import { formatDay, formatPrice, formatTime } from "@/app/lib/format";
 import { fetchRoute, hasCoordinates } from "@/app/lib/geo";
 import { useApi } from "@/app/lib/useApi";
@@ -48,6 +49,7 @@ export default function RideDetailsPage({ params }) {
   const { user } = useUser();
   const { data, error: loadError, reload } = useApi(`/api/rides/${id}`);
   const [seats, setSeats] = useState(1);
+  const [confirmOpen, setConfirmOpen] = useState(false);
   const [booking, setBooking] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
@@ -102,11 +104,13 @@ export default function RideDetailsPage({ params }) {
       const result = await response.json();
 
       if (response.ok) {
+        setConfirmOpen(false);
         setMessage(result.message);
         reload();
       } else if (response.status === 401) {
         router.push("/login");
       } else {
+        setConfirmOpen(false);
         setError(result.message);
       }
     } catch (requestError) {
@@ -184,7 +188,7 @@ export default function RideDetailsPage({ params }) {
       </div>
       <button
         type="button"
-        onClick={handleBooking}
+        onClick={() => setConfirmOpen(true)}
         disabled={booking || blockedByGender}
         className="btn btn-primary btn-lg btn-block"
       >
@@ -198,8 +202,50 @@ export default function RideDetailsPage({ params }) {
     </>
   );
 
+  const instant = ride.bookingMode === "automatic" && !isFull;
+
   return (
     <main className="page page-medium">
+      <ConfirmDialog
+        open={confirmOpen}
+        title={isFull ? "الانضمام لقائمة الانتظار؟" : "تأكيد الحجز"}
+        confirmLabel={isFull ? "انضم للانتظار" : "تأكيد الحجز"}
+        loading={booking}
+        onConfirm={handleBooking}
+        onClose={() => setConfirmOpen(false)}
+      >
+        <dl className="booking-summary">
+          <div>
+            <dt>المسار</dt>
+            <dd>
+              {ride.from} ← {ride.to}
+            </dd>
+          </div>
+          <div>
+            <dt>الموعد</dt>
+            <dd>
+              {formatDay(ride.date)} · {formatTime(ride.date)}
+            </dd>
+          </div>
+          <div>
+            <dt>المقاعد</dt>
+            <dd>{seats}</dd>
+          </div>
+          <div>
+            <dt>الإجمالي</dt>
+            <dd className="text-brand">
+              {formatPrice(ride.price * seats)} · نقداً للسائق
+            </dd>
+          </div>
+        </dl>
+        <p className={`alert mt-3 ${instant ? "alert-success" : "alert-info"}`}>
+          {isFull
+            ? "الرحلة مكتملة الآن. ستُبلَّغ فور توفر مقعد ويستطيع السائق قبولك."
+            : instant
+              ? "⚡ حجز فوري: يُقبل حجزك مباشرة وتُفتح المحادثة مع السائق."
+              : "يرسل طلبك إلى السائق، وتصلك رسالة عند قبوله أو رفضه."}
+        </p>
+      </ConfirmDialog>
       <Toast
         message={error || message}
         type={error ? "error" : "success"}

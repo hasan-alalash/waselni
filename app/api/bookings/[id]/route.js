@@ -1,3 +1,4 @@
+import { after } from "next/server";
 import connectDB from "@/app/lib/db";
 import Booking from "@/app/models/Booking";
 import Ride from "@/app/models/Ride";
@@ -148,20 +149,24 @@ export async function PATCH(request, { params }) {
         message: status === "accepted" ? "تم قبول حجزك" : "تم رفض طلب حجزك",
       });
 
-      const passenger = await User.findById(booking.passenger).select(
-        "email phone privacy",
-      );
-      if (passenger) {
-        await sendExternalNotification({
-          email: passenger.privacy?.showEmail !== false ? passenger.email : "",
-          phone: passenger.privacy?.showPhone === true ? passenger.phone : "",
-          subject: "تحديث حالة الحجز",
-          message:
-            status === "accepted"
-              ? "تم قبول حجزك في وصلني."
-              : "تم رفض طلب حجزك في وصلني.",
-        });
-      }
+      // البريد والرسائل القصيرة تُرسل بعد الرد حتى لا يتأخر رد السائق.
+      after(async () => {
+        const passenger = await User.findById(booking.passenger).select(
+          "email phone privacy",
+        );
+        if (passenger) {
+          await sendExternalNotification({
+            email:
+              passenger.privacy?.showEmail !== false ? passenger.email : "",
+            phone: passenger.privacy?.showPhone === true ? passenger.phone : "",
+            subject: "تحديث حالة الحجز",
+            message:
+              status === "accepted"
+                ? "تم قبول حجزك في وصلني."
+                : "تم رفض طلب حجزك في وصلني.",
+          });
+        }
+      });
 
       return Response.json(
         {
