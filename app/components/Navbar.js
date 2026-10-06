@@ -6,7 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import BrandLogo from "./BrandLogo";
 import Icon from "./Icon";
 import LanguageSwitcher from "./LanguageSwitcher";
-import { useLocale } from "./LocaleProvider";
+import { LANGUAGE_SWITCHING_ENABLED, useLocale } from "./LocaleProvider";
 import { useUser } from "./UserProvider";
 import { useUnread } from "./UnreadProvider";
 import { Avatar } from "./ui";
@@ -93,9 +93,11 @@ export default function Navbar() {
         </div>
 
         <div className="flex items-center gap-1">
-          <div className="hidden md:block">
-            <LanguageSwitcher />
-          </div>
+          {LANGUAGE_SWITCHING_ENABLED && (
+            <div className="hidden md:block">
+              <LanguageSwitcher />
+            </div>
+          )}
 
           {signedIn && (
             <Link
@@ -241,7 +243,7 @@ export default function Navbar() {
           <div className="divider my-3" />
 
           <div className="flex items-center justify-between gap-3">
-            <LanguageSwitcher />
+            {LANGUAGE_SWITCHING_ENABLED && <LanguageSwitcher />}
             {signedIn ? (
               <button
                 type="button"

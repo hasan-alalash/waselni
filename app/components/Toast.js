@@ -1,42 +1,32 @@
 "use client";
 
-import { useEffect } from "react";
-import Icon from "./Icon";
+import { useEffect, useRef } from "react";
+import { useToast } from "./ToastProvider";
 
+// واجهة الصفحات القديمة: <Toast message type onClose />. تمرّر الرسالة إلى
+// ToastProvider العام فتظهر مكدّسة مع غيرها، وتستدعي onClose عند إغلاقها.
 export default function Toast({ message, type = "error", onClose }) {
+  const toaster = useToast();
+  const onCloseRef = useRef(onClose);
+
   useEffect(() => {
-    if (!message) {
+    onCloseRef.current = onClose;
+  });
+
+  useEffect(() => {
+    if (!message || !toaster) {
       return undefined;
     }
 
-    const timeout = window.setTimeout(onClose, 4500);
+    const id = toaster.show({
+      message,
+      type,
+      onDismiss: () => onCloseRef.current?.(),
+    });
 
-    return () => window.clearTimeout(timeout);
-  }, [message, onClose]);
+    // رسالة جديدة أو مسحها من الصفحة يُغلق التنبيه السابق بصمت.
+    return () => toaster.dismiss(id, { silent: true });
+  }, [message, type, toaster]);
 
-  if (!message) {
-    return null;
-  }
-
-  const success = type === "success";
-
-  return (
-    <div
-      role={success ? "status" : "alert"}
-      className={`toast ${success ? "alert-success" : "alert-error"}`}
-    >
-      <span className="flex items-start gap-2">
-        <Icon name={success ? "check" : "alert"} size={18} className="mt-0.5" />
-        <span>{message}</span>
-      </span>
-      <button
-        type="button"
-        onClick={onClose}
-        aria-label="إغلاق الإشعار"
-        className="-m-1 p-1 opacity-70 hover:opacity-100"
-      >
-        <Icon name="x" size={16} />
-      </button>
-    </div>
-  );
+  return null;
 }

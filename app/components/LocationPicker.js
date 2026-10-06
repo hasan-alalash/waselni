@@ -222,7 +222,7 @@ export default function LocationPicker({
     <div className="space-y-3">
       <div
         className={`grid gap-2 ${allowStops ? "grid-cols-3" : "grid-cols-2"}`}
-        role="tablist"
+        role="group"
         aria-label="ما الذي تحدده على الخريطة"
       >
         <ModeButton
@@ -431,8 +431,7 @@ function ModeButton({ active, onClick, icon, label, value }) {
   return (
     <button
       type="button"
-      role="tab"
-      aria-selected={active}
+      aria-pressed={active}
       onClick={onClick}
       className={`min-w-0 rounded-xl border p-2.5 text-start ${
         active

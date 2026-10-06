@@ -110,12 +110,25 @@ export default function ChatBox({ bookingId }) {
     }
   }
 
+  const lastIncoming = [...messages].reverse().find((message) => {
+    const senderId = message.sender?._id || message.sender;
+    return user && senderId !== user._id;
+  });
+
   return (
     <div className="card flex min-h-0 flex-1 flex-col overflow-hidden">
+      {/* القائمة كلها كانت منطقة aria-live فيعيد قارئ الشاشة قراءتها مع كل تحديث؛
+          الآن تُعلن آخر رسالة واردة فقط. */}
+      <p className="sr-only" aria-live="polite">
+        {lastIncoming
+          ? `رسالة من ${lastIncoming.sender?.name || "الطرف الآخر"}: ${lastIncoming.body}`
+          : ""}
+      </p>
       <div
         ref={listRef}
         className="flex-1 space-y-2 overflow-y-auto p-3 sm:p-4"
-        aria-live="polite"
+        role="log"
+        aria-label="الرسائل"
       >
         {messages.map((message) => {
           // الرسالة المرسلة للتو تعود بمعرّف المرسل فقط، والمجلوبة تعود بكائن المرسل.
@@ -144,7 +157,7 @@ export default function ChatBox({ bookingId }) {
                 </p>
                 {message.createdAt && (
                   <p
-                    className={`mt-0.5 text-[0.6875rem] ${mine ? "text-white/75" : "text-muted"}`}
+                    className={`mt-0.5 text-xs ${mine ? "text-white/90" : "text-muted"}`}
                   >
                     {formatTime(message.createdAt)}
                   </p>

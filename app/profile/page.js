@@ -2,6 +2,7 @@
 
 import { Suspense, useState } from "react";
 import Link from "next/link";
+import ThemeToggle from "@/app/components/ThemeToggle";
 import { useRouter, useSearchParams } from "next/navigation";
 import EmailVerificationBanner from "@/app/components/EmailVerificationBanner";
 import Icon from "@/app/components/Icon";
@@ -327,6 +328,12 @@ function ProfileForm() {
           {saving ? "جاري الحفظ..." : "حفظ التعديلات"}
         </button>
       </form>
+
+      <section className="card card-pad mt-3">
+        <h2 className="section-title">المظهر</h2>
+        <p className="help mb-3 mt-1">«تلقائي» يتبع إعداد هاتفك أو حاسوبك.</p>
+        <ThemeToggle />
+      </section>
 
       <nav
         className="card mt-3 divide-y divide-line"

@@ -68,7 +68,12 @@ function subscribeToLocale(callback) {
   };
 }
 
+// معظم الصفحات نصوصها عربية مكتوبة مباشرة، فاختيار لغة أخرى كان يقلب
+// اتجاه الصفحة فقط ويكسرها. يبقى معطلاً حتى تكتمل الترجمة.
+export const LANGUAGE_SWITCHING_ENABLED = false;
+
 function getStoredLocale() {
+  if (!LANGUAGE_SWITCHING_ENABLED) return DEFAULT_LOCALE;
   try {
     const stored = window.localStorage.getItem(STORAGE_KEY);
     return translations[stored] ? stored : DEFAULT_LOCALE;

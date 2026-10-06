@@ -70,3 +70,13 @@ export function clearRecentSearches() {
     // لا شيء.
   }
 }
+
+// يعيد قائمة محفوظة سابقاً (لزر "تراجع" بعد المسح).
+export function restoreRecentSearches(raw) {
+  try {
+    window.localStorage.setItem(STORAGE_KEY, raw);
+    window.dispatchEvent(new Event(CHANGE_EVENT));
+  } catch {
+    // لا شيء.
+  }
+}

@@ -50,13 +50,7 @@ const ruleOptions = [
 ];
 
 // إنشاء رحلة جديدة يتم بخطوات؛ التعديل يبقى صفحة واحدة لأنه غالباً تغيير صغير.
-const STEPS = [
-  "المسار",
-  "الموعد",
-  "السعر",
-  "السيارة",
-  "المراجعة",
-];
+const STEPS = ["المسار", "الموعد", "السعر", "السيارة", "المراجعة"];
 
 function toPoint(location, name) {
   return hasCoordinates(location)
@@ -468,7 +462,7 @@ export default function RideForm({ ride }) {
             <h2 className="section-title">المسار</h2>
             <div
               className="mt-3 grid grid-cols-2 gap-2"
-              role="tablist"
+              role="group"
               aria-label="طريقة تحديد المسار"
             >
               {[
@@ -478,8 +472,7 @@ export default function RideForm({ ride }) {
                 <button
                   key={value}
                   type="button"
-                  role="tab"
-                  aria-selected={mode === value}
+                  aria-pressed={mode === value}
                   onClick={() => setMode(value)}
                   className={`chip justify-center ${mode === value ? "chip-active" : ""}`}
                 >
@@ -744,8 +737,8 @@ export default function RideForm({ ride }) {
                       سعر مقترح:{" "}
                       <strong>{formatPrice(estimate.suggested)}</strong>
                       <span className="block text-xs text-muted">
-                        حسب {formatRideCount(estimate.samples)} على الموقع لمسافة{" "}
-                        {formatDistance(distanceKm * 1000)} تقريباً
+                        حسب {formatRideCount(estimate.samples)} على الموقع
+                        لمسافة {formatDistance(distanceKm * 1000)} تقريباً
                       </span>
                     </span>
                     {Number(form.price) !== estimate.suggested && (

@@ -67,7 +67,7 @@ export default function DashboardPage() {
         </span>
         <span className="min-w-0 flex-1">
           <span className="block text-lg font-extrabold">انشر رحلة جديدة</span>
-          <span className="block text-sm text-white/80">
+          <span className="block text-sm text-white/90">
             شارك المقاعد الفارغة وخفّف تكلفة الطريق
           </span>
         </span>

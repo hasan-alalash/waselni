@@ -12,6 +12,7 @@ import MobileBottomNav from "./components/MobileBottomNav";
 import SiteFooter from "./components/SiteFooter";
 import ServiceWorkerRegister from "./components/ServiceWorkerRegister";
 import UnreadProvider from "./components/UnreadProvider";
+import ToastProvider from "./components/ToastProvider";
 
 export const metadata = {
   title: "وصلني | مشاركة الرحلات",
@@ -28,8 +29,14 @@ export const viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: "#ffffff",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#ffffff" },
+    { media: "(prefers-color-scheme: dark)", color: "#151d2e" },
+  ],
 };
+
+// يُطبَّق الوضع المختار قبل رسم الصفحة، فلا تومض بيضاء ثم تصبح داكنة.
+const themeScript = `try{var t=localStorage.getItem("waselni-theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}`;
 
 export default function RootLayout({ children }) {
   return (
@@ -38,19 +45,26 @@ export default function RootLayout({ children }) {
       dir="rtl"
       className="h-full antialiased"
       data-scroll-behavior="smooth"
+      // السكربت أدناه يضيف data-theme قبل التحميل، فلا يطابق ما رسمه الخادم.
+      suppressHydrationWarning
     >
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: themeScript }} />
+      </head>
       <body className="flex min-h-full flex-col">
         <LocaleProvider>
-          <UserProvider>
-            <UnreadProvider>
-              <Navbar />
-              <BackButton />
-              <div className="page-enter flex-1">{children}</div>
-              <SiteFooter />
-              <MobileBottomNav />
-              <ServiceWorkerRegister />
-            </UnreadProvider>
-          </UserProvider>
+          <ToastProvider>
+            <UserProvider>
+              <UnreadProvider>
+                <Navbar />
+                <BackButton />
+                <div className="page-enter flex-1">{children}</div>
+                <SiteFooter />
+                <MobileBottomNav />
+                <ServiceWorkerRegister />
+              </UnreadProvider>
+            </UserProvider>
+          </ToastProvider>
         </LocaleProvider>
       </body>
     </html>
