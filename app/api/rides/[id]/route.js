@@ -9,12 +9,16 @@ import { notifyRidePassengers } from "@/app/lib/rideNotifications";
 import Review from "@/app/models/Review";
 
 const OPEN_BOOKING_STATUSES = ["pending", "accepted", "waitlisted"];
+const OBJECT_ID_PATTERN = /^[a-f\d]{24}$/i;
+const notFound = () =>
+  Response.json({ message: "الرحلة غير موجودة" }, { status: 404 });
 
 export async function GET(request, { params }) {
   try {
     await connectDB();
 
     const { id } = await params;
+    if (!OBJECT_ID_PATTERN.test(id)) return notFound();
 
     const ride = await Ride.findById(id).populate(
       "driver",
@@ -74,6 +78,7 @@ export async function PATCH(request, { params }) {
     }
 
     const { id } = await params;
+    if (!OBJECT_ID_PATTERN.test(id)) return notFound();
 
     // البحث عن الرحلة
     const ride = await Ride.findById(id);
@@ -90,10 +95,10 @@ export async function PATCH(request, { params }) {
       );
     }
 
-    // لا يمكن تعديل رحلة ملغاة
-    if (ride.status === "cancelled") {
+    // الرحلة الملغاة أو المكتملة سجل ثابت؛ تعديلها بعد التقييم يضلل الآخرين.
+    if (ride.status !== "active") {
       return Response.json(
-        { message: "لا يمكن تعديل رحلة ملغاة" },
+        { message: "لا يمكن تعديل رحلة ملغاة أو مكتملة" },
         { status: 400 },
       );
     }
@@ -132,19 +137,22 @@ export async function PATCH(request, { params }) {
         );
       }
 
+      // إكمال رحلة لم يحن موعدها يفتح باب التقييمات وعدّاد الرحلات للتلاعب.
+      if (ride.date > new Date()) {
+        return Response.json(
+          { message: "لا يمكن إكمال الرحلة قبل موعد انطلاقها" },
+          { status: 400 },
+        );
+      }
+
       // تغيير حالة الرحلة
       ride.status = "completed";
 
       await ride.save();
       await Ride.updateOne({ _id: ride._id }, { $unset: { liveLocation: 1 } });
-      await User.findByIdAndUpdate(ride.driver, {
-        $inc: {
-          totalRides: 1,
-        },
-      });
 
       // تغيير حالة الحجوزات المقبولة إلى مكتملة
-      await Booking.updateMany(
+      const completedBookings = await Booking.updateMany(
         {
           ride: ride._id,
           status: "accepted",
@@ -155,6 +163,15 @@ export async function PATCH(request, { params }) {
           },
         },
       );
+
+      // رحلة بلا ركاب لا تُحسب في رصيد السائق.
+      if (completedBookings.modifiedCount > 0) {
+        await User.findByIdAndUpdate(ride.driver, {
+          $inc: {
+            totalRides: 1,
+          },
+        });
+      }
 
       // رفض طلبات الحجز التي بقيت معلقة
       await Booking.updateMany(
@@ -285,6 +302,23 @@ export async function PATCH(request, { params }) {
             { status: 403 },
           );
         }
+
+        const openBookings = await Booking.find({
+          ride: ride._id,
+          status: { $in: OPEN_BOOKING_STATUSES },
+        })
+          .select("passenger")
+          .populate("passenger", "gender")
+          .lean();
+
+        if (openBookings.some((b) => b.passenger?.gender !== "female")) {
+          return Response.json(
+            {
+              message: "لا يمكن جعل الرحلة نسائية وفيها حجوزات لركاب غير إناث",
+            },
+            { status: 400 },
+          );
+        }
       }
 
       ride.womenOnly = Boolean(body.womenOnly);
@@ -338,6 +372,7 @@ export async function DELETE(request, { params }) {
     }
 
     const { id } = await params;
+    if (!OBJECT_ID_PATTERN.test(id)) return notFound();
 
     const ride = await Ride.findById(id);
 

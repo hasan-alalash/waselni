@@ -3,14 +3,19 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import connectDB from "@/app/lib/db";
 import User from "@/app/models/User";
+import { profileImagePattern } from "@/app/lib/validation";
 import { getAuthenticatedUserId } from "@/app/lib/auth";
 import {
   enforceRateLimit,
   hasValidImageSignature,
+  rejectOversizedBody,
   validateSameOrigin,
 } from "@/app/lib/security";
 
 export const runtime = "nodejs";
+
+// 5MB للصورة + هامش لحقول النموذج وحدوده.
+const MAX_UPLOAD_BODY_BYTES = 5.5 * 1024 * 1024;
 
 const allowedTypes = {
   "image/jpeg": ".jpg",
@@ -36,6 +41,9 @@ export async function POST(request) {
         { status: 401 },
       );
     }
+
+    const sizeError = rejectOversizedBody(request, MAX_UPLOAD_BODY_BYTES);
+    if (sizeError) return sizeError;
 
     const formData = await request.formData();
     const file = formData.get("file");
@@ -70,7 +78,18 @@ export async function POST(request) {
     await fs.writeFile(filePath, fileBuffer, { flag: "wx" });
 
     const profileImage = `/uploads/${fileName}`;
-    await User.findByIdAndUpdate(userId, { profileImage });
+    const previous = await User.findByIdAndUpdate(userId, { profileImage })
+      .select("profileImage")
+      .lean();
+
+    // الصورة السابقة تُحذف وإلا تراكمت الملفات مع كل رفع حتى يمتلئ القرص.
+    // النمط الصارم يضمن حذف صورة هذا المستخدم فقط من مجلد الرفع.
+    const previousName = previous?.profileImage?.match(
+      profileImagePattern(userId),
+    )?.[1];
+    if (previousName) {
+      await fs.rm(path.join(uploadDirectory, previousName), { force: true });
+    }
 
     return Response.json({ message: "تم رفع الصورة بنجاح", profileImage });
   } catch (error) {

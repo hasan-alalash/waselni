@@ -1,0 +1,51 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Lint, unit tests, audit, build
+    runs-on: ubuntu-latest
+    env:
+      # قيم وهمية للبناء والاختبار فقط؛ ليست أسرار الإنتاج.
+      JWT_SECRET: ci-only-jwt-secret-0123456789abcdefghijklmnop
+      NEXTAUTH_SECRET: ci-only-nextauth-secret-0123456789abcdefghij
+      MONGO_URI: mongodb://localhost:27017/waselni-ci
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+      # يفشل فقط على ثغرات مكتبات الإنتاج؛ أدوات التطوير لا تصل إلى الموقع.
+      - run: npm audit --omit=dev --audit-level=high
+      - run: npm run build
+
+  integration:
+    name: Integration tests (MongoDB)
+    runs-on: ubuntu-latest
+    services:
+      mongo:
+        image: mongo:7
+        ports:
+          - 27017:27017
+    env:
+      TEST_DATABASE_URI: mongodb://localhost:27017/waselni-test
+      JWT_SECRET: ci-only-jwt-secret-0123456789abcdefghijklmnop
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run test:integration

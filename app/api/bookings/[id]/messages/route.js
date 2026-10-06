@@ -4,6 +4,7 @@ import Message from "@/app/models/Message";
 import Notification from "@/app/models/Notification";
 import { getAuthenticatedUserId } from "@/app/lib/auth";
 import { enforceRateLimit, validateSameOrigin } from "@/app/lib/security";
+import { blockedResponse, isBlockedBetween } from "@/app/lib/blocks";
 
 export async function GET(request, { params }) {
   return handleMessages(request, params, "read");
@@ -32,9 +33,13 @@ async function handleMessages(request, params, mode) {
       );
     }
 
+    if (!/^[a-f\d]{24}$/i.test(id)) {
+      return Response.json({ message: "الحجز غير موجود" }, { status: 404 });
+    }
+
     const booking = await Booking.findById(id).populate("ride", "driver");
 
-    if (!booking) {
+    if (!booking || !booking.ride) {
       return Response.json({ message: "الحجز غير موجود" }, { status: 404 });
     }
 
@@ -53,6 +58,14 @@ async function handleMessages(request, params, mode) {
         { message: "تتاح المحادثة بعد قبول الحجز" },
         { status: 400 },
       );
+    }
+
+    // سجل المحادثة يبقى مقروءاً، لكن الحظر يمنع إرسال رسائل جديدة.
+    if (
+      mode === "write" &&
+      (await isBlockedBetween(booking.passenger, booking.ride.driver))
+    ) {
+      return blockedResponse();
     }
 
     if (mode === "read") {

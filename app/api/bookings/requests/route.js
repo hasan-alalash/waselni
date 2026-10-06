@@ -33,7 +33,12 @@ export async function GET() {
     const driverBookings = bookings.filter((booking) => booking.ride !== null);
 
     for (const booking of driverBookings) {
-      if (["pending", "rejected", "cancelled"].includes(booking.status)) {
+      // بيانات التواصل تظهر للسائق فقط بعد قبول الراكب.
+      if (
+        ["pending", "waitlisted", "rejected", "cancelled"].includes(
+          booking.status,
+        )
+      ) {
         if (booking.passenger) {
           booking.passenger.email = undefined;
           booking.passenger.phone = undefined;
@@ -45,6 +50,11 @@ export async function GET() {
         if (booking.passenger.privacy?.showPhone !== true) {
           booking.passenger.phone = undefined;
         }
+      }
+
+      // إعدادات خصوصية الراكب تُستخدم هنا فقط ولا تُرسل للسائق.
+      if (booking.passenger) {
+        booking.passenger.privacy = undefined;
       }
     }
 

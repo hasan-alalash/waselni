@@ -9,10 +9,14 @@ import {
 import {
   enforceRateLimit,
   hasValidImageSignature,
+  rejectOversizedBody,
   validateSameOrigin,
 } from "@/app/lib/security";
 
 export const runtime = "nodejs";
+
+// 5MB للصورة + هامش لحقول النموذج وحدوده.
+const MAX_UPLOAD_BODY_BYTES = 5.5 * 1024 * 1024;
 
 const allowedTypes = {
   "image/jpeg": ".jpg",
@@ -56,6 +60,9 @@ export async function POST(request) {
         { status: 409 },
       );
     }
+
+    const sizeError = rejectOversizedBody(request, MAX_UPLOAD_BODY_BYTES);
+    if (sizeError) return sizeError;
 
     const formData = await request.formData();
     const licenseNumber = readText(formData, "licenseNumber", 40);

@@ -5,6 +5,11 @@ import { NextResponse } from "next/server";
 import { setSessionCookie } from "@/app/lib/auth";
 import { validateLoginInput } from "@/app/lib/validation";
 import { enforceRateLimit, validateSameOrigin } from "@/app/lib/security";
+
+// تُقارن كلمة المرور بها عند عدم وجود الحساب حتى يتساوى زمن الرد، فلا يكشف
+// التوقيت أي البريدات مسجلة.
+const DUMMY_PASSWORD_HASH = bcrypt.hashSync("waselni-dummy-password", 10);
+
 export async function POST(request) {
   try {
     const originError = validateSameOrigin(request);
@@ -32,9 +37,16 @@ export async function POST(request) {
 
     const { email, password } = validation.value;
 
-    const user = await User.findOne({ email });
+    const accountLimitError = enforceRateLimit(request, "login-account", email);
+    if (accountLimitError) return accountLimitError;
 
-    if (!user) {
+    const user = await User.findOne({ email });
+    const isPasswordCorrect = await bcrypt.compare(
+      password,
+      user?.password || DUMMY_PASSWORD_HASH,
+    );
+
+    if (!user || !isPasswordCorrect) {
       return Response.json(
         {
           message: "البريد الإلكتروني أو كلمة المرور غير صحيحة",
@@ -45,23 +57,11 @@ export async function POST(request) {
       );
     }
 
+    // تُفحص بعد كلمة المرور، وإلا كشفت أي كلمة مرور خاطئة أن الحساب موجود.
     if (user.status === "suspended") {
       return Response.json(
         { message: "تم تعليق هذا الحساب. تواصل مع الإدارة." },
         { status: 403 },
-      );
-    }
-
-    const isPasswordCorrect = await bcrypt.compare(password, user.password);
-
-    if (!isPasswordCorrect) {
-      return Response.json(
-        {
-          message: "البريد الإلكتروني أو كلمة المرور غير صحيحة",
-        },
-        {
-          status: 401,
-        },
       );
     }
 

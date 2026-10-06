@@ -15,7 +15,7 @@ export async function POST(request) {
     const originError = validateSameOrigin(request);
     if (originError) return originError;
 
-    const rateLimitError = enforceRateLimit(request, "login");
+    const rateLimitError = enforceRateLimit(request, "password");
     if (rateLimitError) return rateLimitError;
 
     await connectDB();
@@ -43,38 +43,51 @@ export async function POST(request) {
       { message: "الرمز غير صحيح أو منتهي. اطلب رمزاً جديداً." },
       { status: 400 },
     );
-    const user = await User.findOne({ email });
+    const accountLimitError = enforceRateLimit(request, "code-account", email);
+    if (accountLimitError) return accountLimitError;
+
+    // تُحجز المحاولة ذرياً قبل مقارنة الرمز؛ القراءة ثم الزيادة في خطوتين كانت
+    // تسمح لطلبات متزامنة كثيرة بتجاوز حد المحاولات الخمس.
+    const user = await User.findOneAndUpdate(
+      {
+        email,
+        passwordResetExpires: { $gt: new Date() },
+        passwordResetAttempts: { $not: { $gte: EMAIL_CODE_MAX_ATTEMPTS } },
+      },
+      { $inc: { passwordResetAttempts: 1 } },
+      { new: true },
+    );
 
     if (
       !user ||
-      !user.passwordResetExpires ||
-      user.passwordResetExpires <= new Date() ||
-      user.passwordResetAttempts >= EMAIL_CODE_MAX_ATTEMPTS
-    ) {
-      return invalidResponse;
-    }
-
-    if (
       !isEmailCodeMatch(user.passwordResetTokenHash, user._id, "reset", code)
     ) {
-      await User.updateOne(
-        { _id: user._id },
-        { $inc: { passwordResetAttempts: 1 } },
-      );
       return invalidResponse;
     }
 
     // يُقرأ قبل رفع tokenVersion، وإلا سقطت الجلسة الحالية أيضاً.
     const sessionUserId = await getAuthenticatedUserId();
 
-    user.password = await bcrypt.hash(newPassword, 10);
-    user.passwordResetTokenHash = "";
-    user.passwordResetExpires = null;
-    user.passwordResetAttempts = 0;
-    // وصول الرمز إلى البريد يثبت ملكيته.
-    user.emailVerified = true;
-    user.tokenVersion = (user.tokenVersion || 0) + 1;
-    await user.save();
+    // الشرط على الهاش يجعل الرمز صالحاً لاستخدام واحد حتى مع طلبين متزامنين.
+    const updatedUser = await User.findOneAndUpdate(
+      { _id: user._id, passwordResetTokenHash: user.passwordResetTokenHash },
+      {
+        $set: {
+          password: await bcrypt.hash(newPassword, 10),
+          passwordResetTokenHash: "",
+          passwordResetExpires: null,
+          passwordResetAttempts: 0,
+          // وصول الرمز إلى البريد يثبت ملكيته.
+          emailVerified: true,
+        },
+        $inc: { tokenVersion: 1 },
+      },
+      { new: true },
+    );
+
+    if (!updatedUser) {
+      return invalidResponse;
+    }
 
     // من استعاد كلمة مروره من داخل حسابه يبقى مسجلاً على هذا الجهاز فقط،
     // وتسقط جلساته على الأجهزة الأخرى.
@@ -84,7 +97,7 @@ export async function POST(request) {
       staysSignedIn,
     });
 
-    return staysSignedIn ? setSessionCookie(response, user) : response;
+    return staysSignedIn ? setSessionCookie(response, updatedUser) : response;
   } catch (error) {
     console.error(error);
     return Response.json(

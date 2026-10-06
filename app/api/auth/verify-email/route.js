@@ -12,7 +12,7 @@ export async function POST(request) {
     const originError = validateSameOrigin(request);
     if (originError) return originError;
 
-    const rateLimitError = enforceRateLimit(request, "login");
+    const rateLimitError = enforceRateLimit(request, "password");
     if (rateLimitError) return rateLimitError;
 
     await connectDB();
@@ -31,25 +31,24 @@ export async function POST(request) {
       { message: "الرمز غير صحيح أو منتهي. اطلب رمزاً جديداً." },
       { status: 400 },
     );
-    const user = await User.findOne({ email });
+    const accountLimitError = enforceRateLimit(request, "code-account", email);
+    if (accountLimitError) return accountLimitError;
 
-    if (!user) {
-      return invalidResponse;
-    }
-
-    if (user.emailVerified) {
-      return Response.json({ message: "بريدك الإلكتروني مؤكد مسبقاً" });
-    }
-
-    if (
-      !user.emailVerificationExpires ||
-      user.emailVerificationExpires <= new Date() ||
-      user.emailVerificationAttempts >= EMAIL_CODE_MAX_ATTEMPTS
-    ) {
-      return invalidResponse;
-    }
+    // حجز المحاولة ذرياً قبل المقارنة يمنع تجاوز حد المحاولات بطلبات متزامنة.
+    // البريد المؤكد مسبقاً يأخذ نفس الرد العام حتى لا يُكشف وجود الحساب.
+    const user = await User.findOneAndUpdate(
+      {
+        email,
+        emailVerified: { $ne: true },
+        emailVerificationExpires: { $gt: new Date() },
+        emailVerificationAttempts: { $not: { $gte: EMAIL_CODE_MAX_ATTEMPTS } },
+      },
+      { $inc: { emailVerificationAttempts: 1 } },
+      { new: true },
+    );
 
     if (
+      !user ||
       !isEmailCodeMatch(
         user.emailVerificationTokenHash,
         user._id,
@@ -57,18 +56,20 @@ export async function POST(request) {
         code,
       )
     ) {
-      await User.updateOne(
-        { _id: user._id },
-        { $inc: { emailVerificationAttempts: 1 } },
-      );
       return invalidResponse;
     }
 
-    user.emailVerified = true;
-    user.emailVerificationTokenHash = "";
-    user.emailVerificationExpires = null;
-    user.emailVerificationAttempts = 0;
-    await user.save();
+    await User.updateOne(
+      { _id: user._id },
+      {
+        $set: {
+          emailVerified: true,
+          emailVerificationTokenHash: "",
+          emailVerificationExpires: null,
+          emailVerificationAttempts: 0,
+        },
+      },
+    );
 
     return Response.json({ message: "تم تأكيد بريدك الإلكتروني بنجاح" });
   } catch (error) {

@@ -8,6 +8,7 @@ import { validateBookingInput } from "@/app/lib/validation";
 import Notification from "@/app/models/Notification";
 import { sendExternalNotification } from "@/app/lib/externalNotifications";
 import { enforceRateLimit, validateSameOrigin } from "@/app/lib/security";
+import { blockedResponse, isBlockedBetween } from "@/app/lib/blocks";
 
 export async function POST(request) {
   try {
@@ -47,7 +48,8 @@ export async function POST(request) {
       return Response.json({ message: "الرحلة غير موجودة" }, { status: 404 });
     }
 
-    if (ride.status !== "active") {
+    // الرحلة تبقى "active" حتى يكملها السائق، فيجب منع حجز رحلة انطلقت.
+    if (ride.status !== "active" || ride.date <= new Date()) {
       return Response.json(
         { message: "هذه الرحلة غير متاحة للحجز" },
         { status: 400 },
@@ -59,6 +61,10 @@ export async function POST(request) {
         { message: "لا يمكنك حجز رحلتك الخاصة" },
         { status: 400 },
       );
+    }
+
+    if (await isBlockedBetween(userId, ride.driver)) {
+      return blockedResponse();
     }
 
     if (ride.womenOnly) {
@@ -129,6 +135,14 @@ export async function POST(request) {
         statusHistory: [{ status: bookingStatus, changedBy: userId }],
       });
     } catch (error) {
+      // المقاعد خُصمت قبل إنشاء الحجز؛ فشل الإنشاء يجب أن يعيدها وإلا ضاعت.
+      if (bookingStatus === "accepted") {
+        await Ride.updateOne(
+          { _id: ride._id },
+          { $inc: { availableSeats: seats } },
+        );
+      }
+
       if (error?.code === 11000) {
         return Response.json(
           { message: "لديك حجز قائم لهذه الرحلة" },

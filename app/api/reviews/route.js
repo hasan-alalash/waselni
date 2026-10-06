@@ -146,17 +146,18 @@ export async function POST(request) {
       reviewer: userId,
       reviewedUser: reviewedUserId,
       rating: numericRating,
-      comment: comment || "",
+      comment: typeof comment === "string" ? comment.trim().slice(0, 1000) : "",
     });
 
-    // 11. حساب متوسط تقييم المستخدم
-    const reviews = await Review.find({
-      reviewedUser: reviewedUserId,
-    });
-
-    const totalRating = reviews.reduce((sum, item) => sum + item.rating, 0);
-
-    const averageRating = totalRating / reviews.length;
+    // 11. حساب متوسط تقييم المستخدم داخل قاعدة البيانات بدل تحميل كل التقييمات.
+    const [{ averageRating }] = await Review.aggregate([
+      {
+        $match: {
+          reviewedUser: new mongoose.Types.ObjectId(String(reviewedUserId)),
+        },
+      },
+      { $group: { _id: null, averageRating: { $avg: "$rating" } } },
+    ]);
 
     // 12. تحديث تقييم المستخدم
     await User.findByIdAndUpdate(reviewedUserId, {

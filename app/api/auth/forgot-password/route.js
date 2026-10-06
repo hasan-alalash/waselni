@@ -29,6 +29,11 @@ export async function POST(request) {
       );
     }
 
+    // حد لكل بريد يمنع إغراق صاحبه برسائل الاستعادة من عناوين IP مختلفة.
+    // يُطبق سواء وُجد الحساب أم لا، فلا يكشف رده شيئاً.
+    const accountLimitError = enforceRateLimit(request, "email-account", email);
+    if (accountLimitError) return accountLimitError;
+
     const user = await User.findOne({ email });
 
     if (user && !isWithinResendCooldown(user.passwordResetExpires)) {

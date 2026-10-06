@@ -132,7 +132,7 @@ export function validateRideInput(input = {}, options = {}) {
       womenOnly: input.womenOnly === true,
       bookingMode: input.bookingMode === "automatic" ? "automatic" : "manual",
       waitlistEnabled: input.waitlistEnabled !== false,
-      notes: normalizeText(input.notes),
+      notes: normalizeText(input.notes, 1000),
       ...normalizeStops(input.stops),
     },
   };
@@ -188,8 +188,16 @@ export function normalizeEmail(value) {
   return typeof value === "string" ? value.trim().toLowerCase() : "";
 }
 
-function normalizeText(value) {
-  return typeof value === "string" ? value.trim() : "";
+// مسار صورة رفعها المستخدم نفسه عبر /api/profile/image بالضبط، لا بادئة فقط.
+export function profileImagePattern(userId) {
+  return new RegExp(
+    `^/uploads/(profile-${userId}-[0-9a-f-]{36}\\.(?:jpg|png|webp|gif))$`,
+  );
+}
+
+// الحد الأقصى يمنع تخزين نصوص بحجم ميغابايتات تُعرض لاحقاً لكل الزوار.
+function normalizeText(value, maxLength = 200) {
+  return typeof value === "string" ? value.trim().slice(0, maxLength) : "";
 }
 
 function normalizeLocation(value) {

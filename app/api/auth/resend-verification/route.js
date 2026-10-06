@@ -39,11 +39,23 @@ export async function POST(request) {
       message: "إذا كان البريد مسجلاً فسيصلك رمز التأكيد خلال لحظات",
     };
 
+    if (!userId) {
+      const accountLimitError = enforceRateLimit(
+        request,
+        "email-account",
+        email,
+      );
+      if (accountLimitError) return accountLimitError;
+    }
+
     if (!user || user.emailVerified) {
       return Response.json(responseBody);
     }
 
     if (isWithinResendCooldown(user.emailVerificationExpires)) {
+      // للزائر يُرد بالرد العام؛ رسالة "انتظر" كانت تكشف أن البريد مسجل.
+      if (!userId) return Response.json(responseBody);
+
       return Response.json(
         { message: "انتظر دقيقة قبل طلب رمز جديد" },
         { status: 429 },

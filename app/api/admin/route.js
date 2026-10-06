@@ -300,7 +300,11 @@ export async function PATCH(request) {
       resource === "verification" &&
       ["approve", "reject"].includes(action)
     ) {
-      outcome = await handleVerification(id, action, note);
+      // المدير لا يوثّق نفسه؛ توثيقه يحتاج مديراً آخر.
+      outcome =
+        id === admin._id.toString()
+          ? fail("لا يمكنك مراجعة طلب توثيق حسابك")
+          : await handleVerification(id, action, note);
     } else if (resource === "ride" && action === "cancel") {
       const ride = await Ride.findOne({ _id: id, status: "active" });
       if (ride) await cancelRide(ride);

@@ -4,6 +4,14 @@ const buckets = new Map();
 
 const limits = {
   login: { windowMs: 15 * 60 * 1000, max: 10 },
+  register: { windowMs: 60 * 60 * 1000, max: 10 },
+  password: { windowMs: 15 * 60 * 1000, max: 10 },
+  report: { windowMs: 60 * 60 * 1000, max: 10 },
+  // حدود لكل حساب، بجانب حدود كل جهاز: تغيير عنوان IP لا يمنح محاولات جديدة
+  // على نفس الحساب.
+  "login-account": { windowMs: 15 * 60 * 1000, max: 10 },
+  "code-account": { windowMs: 60 * 60 * 1000, max: 10 },
+  "email-account": { windowMs: 60 * 60 * 1000, max: 5 },
   booking: { windowMs: 60 * 1000, max: 20 },
   upload: { windowMs: 10 * 60 * 1000, max: 10 },
   admin: { windowMs: 60 * 1000, max: 60 },
@@ -56,20 +64,33 @@ export function assertProductionSecurityConfiguration() {
   }
 }
 
-function getClientKey(request, scope) {
+// أول قيمة في X-Forwarded-For يكتبها العميل نفسه، فتغييرها مع كل طلب كان
+// يتجاوز كل الحدود. آخر قيمة يضيفها البروكسي الذي أمام الخادم فلا تُزوَّر.
+// إن كانت المنصة تضع عنوان العميل في رأس موثوق (مثل cf-connecting-ip خلف
+// Cloudflare) فاضبط اسمه في CLIENT_IP_HEADER.
+export function getClientAddress(request) {
+  const trustedHeader = process.env.CLIENT_IP_HEADER;
+
+  if (trustedHeader) {
+    const value = request.headers.get(trustedHeader)?.trim();
+    if (value) return value;
+  }
+
   const forwarded = request.headers.get("x-forwarded-for");
-  const address = forwarded?.split(",")[0]?.trim() || "unknown";
-  return `${scope}:${address}`;
+  return forwarded?.split(",").at(-1)?.trim() || "unknown";
 }
 
-export function enforceRateLimit(request, scope) {
+// identity (بريد أو معرّف مستخدم) يجعل الحد خاصاً بالحساب بدل الجهاز.
+export function enforceRateLimit(request, scope, identity) {
   const limit = limits[scope];
 
   if (!limit) {
     throw new Error(`Unknown rate-limit scope: ${scope}`);
   }
 
-  const key = getClientKey(request, scope);
+  const key = identity
+    ? `${scope}:id:${String(identity).toLowerCase()}`
+    : `${scope}:ip:${getClientAddress(request)}`;
   const now = Date.now();
   sweepExpiredBuckets(now);
   const current = buckets.get(key);
@@ -111,6 +132,25 @@ export function validateSameOrigin(request) {
 
   if (!source && process.env.NODE_ENV === "production") {
     return Response.json({ message: "رأس حماية الطلب مفقود" }, { status: 403 });
+  }
+
+  return null;
+}
+
+// request.formData() يقرأ الطلب كاملاً في الذاكرة قبل أي فحص للحجم، فيُرفض
+// الطلب الكبير من رأس Content-Length قبل قراءته.
+export function rejectOversizedBody(request, maxBytes) {
+  const length = Number(request.headers.get("content-length"));
+
+  if (!Number.isFinite(length) || length <= 0) {
+    return Response.json({ message: "حجم الطلب مطلوب" }, { status: 411 });
+  }
+
+  if (length > maxBytes) {
+    return Response.json(
+      { message: "حجم الملف أكبر من المسموح" },
+      { status: 413 },
+    );
   }
 
   return null;

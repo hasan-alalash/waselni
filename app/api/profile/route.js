@@ -2,7 +2,7 @@ import connectDB from "@/app/lib/db";
 import User from "@/app/models/User";
 import { getAuthenticatedUserId } from "@/app/lib/auth";
 import { validateSameOrigin } from "@/app/lib/security";
-import { normalizeGender } from "@/app/lib/validation";
+import { normalizeGender, profileImagePattern } from "@/app/lib/validation";
 
 // حقول داخلية لا تُرسل إلى المتصفح.
 const PRIVATE_USER_FIELDS =
@@ -80,10 +80,17 @@ export async function PATCH(request) {
 
     const body = await request.json();
 
-    const { name, phone, city, bio, profileImage, privacy } = body;
+    const { profileImage, privacy } = body;
     const gender = normalizeGender(body.gender);
+    // قيمة غير نصية كانت تُسقط الطلب بخطأ خادم؛ والحدود تمنع نصوصاً ضخمة.
+    const text = (value, max) =>
+      typeof value === "string" ? value.trim().slice(0, max) : "";
+    const name = text(body.name, 80);
+    const phone = text(body.phone, 30);
+    const city = text(body.city, 80);
+    const bio = typeof body.bio === "string" ? body.bio.trim() : "";
 
-    if (!name || !name.trim()) {
+    if (!name) {
       return Response.json(
         {
           message: "الاسم مطلوب",
@@ -118,17 +125,19 @@ export async function PATCH(request) {
       );
     }
 
-    user.name = name.trim();
-    user.phone = phone?.trim() || "";
-    user.city = city?.trim() || "";
-    user.bio = bio?.trim() || "";
+    user.name = name;
+    user.phone = phone;
+    user.city = city;
+    user.bio = bio;
     // الصورة تُقبل فقط إن كانت الحالية أو ملفاً رفعه هذا المستخدم نفسه.
     const nextImage =
       typeof profileImage === "string" ? profileImage.trim() : "";
     if (
       nextImage === "" ||
       nextImage === user.profileImage ||
-      nextImage.startsWith(`/uploads/profile-${userId}-`)
+      // نمط كامل لا بادئة فقط: "/uploads/profile-<id>-/../../api/x" كانت
+      // تُقبل وتجعل متصفح كل زائر يطلب مساراً يختاره المستخدم.
+      profileImagePattern(userId).test(nextImage)
     ) {
       user.profileImage = nextImage;
     }

@@ -26,6 +26,10 @@ export async function PATCH(request, { params }) {
 
     const { id } = await params;
 
+    if (!/^[a-f\d]{24}$/i.test(id)) {
+      return Response.json({ message: "الحجز غير موجود" }, { status: 404 });
+    }
+
     const body = await request.json();
     const { status } = body;
 
@@ -65,7 +69,10 @@ export async function PATCH(request, { params }) {
       }
 
       // لا يمكن تعديل حجز لرحلة غير نشطة
-      if (ride.status !== "active") {
+      if (
+        ride.status !== "active" ||
+        (status === "accepted" && ride.date <= new Date())
+      ) {
         return Response.json(
           { message: "لا يمكن تعديل حجز لرحلة غير نشطة" },
           { status: 400 },
@@ -181,34 +188,37 @@ export async function PATCH(request, { params }) {
         );
       }
 
-      // لا يمكن إلغاء حجز منتهي أو مرفوض أو ملغى
-      if (!["pending", "accepted", "waitlisted"].includes(booking.status)) {
+      // الإلغاء يُحجز ذرياً: طلبات إلغاء متزامنة كانت تعيد المقاعد عدة مرات،
+      // وحفظ نسخة قديمة كان يلغي قبولاً تم في نفس اللحظة دون إعادة مقاعده.
+      const previousBooking = await Booking.findOneAndUpdate(
+        {
+          _id: id,
+          passenger: userId,
+          status: { $in: ["pending", "accepted", "waitlisted"] },
+        },
+        {
+          $set: { status: "cancelled" },
+          $push: { statusHistory: { status: "cancelled", changedBy: userId } },
+        },
+        { new: false },
+      );
+
+      if (!previousBooking) {
         return Response.json(
           { message: "لا يمكن إلغاء هذا الحجز" },
           { status: 400 },
         );
       }
 
-      // ==========================================
-      // إذا كان الحجز مقبولاً
-      // نعيد المقاعد إلى الرحلة
-      // ==========================================
-
-      if (booking.status === "accepted") {
+      // المقاعد تعود فقط إن كان الحجز مقبولاً لحظة الإلغاء فعلاً.
+      if (previousBooking.status === "accepted") {
         await Ride.findOneAndUpdate(
           { _id: ride._id, status: "active" },
-          { $inc: { availableSeats: booking.seats } },
+          { $inc: { availableSeats: previousBooking.seats } },
         );
       }
 
-      // تغيير حالة الحجز
       booking.status = "cancelled";
-      booking.statusHistory.push({
-        status: "cancelled",
-        changedBy: userId,
-      });
-
-      await booking.save();
 
       await Notification.create({
         recipient: ride.driver,

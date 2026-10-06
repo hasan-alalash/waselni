@@ -3,12 +3,15 @@ import connectDB from "@/app/lib/db";
 import Report from "@/app/models/Report";
 import User from "@/app/models/User";
 import { getAuthenticatedUserId } from "@/app/lib/auth";
-import { validateSameOrigin } from "@/app/lib/security";
+import { enforceRateLimit, validateSameOrigin } from "@/app/lib/security";
 
 export async function POST(request) {
   try {
     const originError = validateSameOrigin(request);
     if (originError) return originError;
+
+    const rateLimitError = enforceRateLimit(request, "report");
+    if (rateLimitError) return rateLimitError;
 
     await connectDB();
     const reporter = await getAuthenticatedUserId();
@@ -35,6 +38,20 @@ export async function POST(request) {
 
     if (!(await User.exists({ _id: reportedUserId }))) {
       return Response.json({ message: "المستخدم غير موجود" }, { status: 404 });
+    }
+
+    // بلاغ مفتوح واحد لكل شخص ضد نفس المستخدم يكفي الإدارة، والتكرار إغراق.
+    if (
+      await Report.exists({
+        reporter,
+        reportedUser: reportedUserId,
+        status: "open",
+      })
+    ) {
+      return Response.json(
+        { message: "لديك بلاغ قيد المراجعة ضد هذا المستخدم" },
+        { status: 409 },
+      );
     }
 
     await Report.create({
