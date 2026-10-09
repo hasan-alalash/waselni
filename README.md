@@ -179,6 +179,9 @@ npm start
 | `SENTRY_ORG` / `SENTRY_PROJECT` / `SENTRY_AUTH_TOKEN` | لا | رفع خرائط المصدر أثناء البناء |
 | `NEXT_PUBLIC_POSTHOG_KEY` / `NEXT_PUBLIC_POSTHOG_REGION` | لا | إحصائيات الاستخدام في PostHog (`eu` أو `us`) |
 | `NEXT_PUBLIC_SUPPORT_EMAIL` / `SUPPORT_EMAIL` | لا | بريد الدعم الظاهر، وبريد تصله نسخ رسائل الدعم |
+| `GOOGLE_MOBILE_CLIENT_IDS` | للتطبيق | معرّفات عملاء Google لتطبيق الجوال (مفصولة بفواصل) |
+| `ANDROID_PACKAGE_NAME` / `ANDROID_CERT_SHA256` | للتطبيق | اسم حزمة التطبيق وبصمة مفتاح توقيعه لـ App Links |
+| `MOBILE_MIN_VERSION` / `MOBILE_LATEST_VERSION` | للتطبيق | أقل نسخة مدعومة وأحدث نسخة من التطبيق |
 | `TEST_DATABASE_URI` | لا | قاعدة منفصلة لاختبار التزامن |
 
 لا تضع `.env.local` أو أي سر في Git. تغيير `JWT_SECRET` يسجّل خروج كل الجلسات.
@@ -300,6 +303,11 @@ db.users.updateOne(
 | `POST /api/support` | رسالة إلى الدعم |
 | `GET /api/announcements`، `/api/admin/announcements` | الإعلانات العامة وإدارتها |
 | `GET /api/uploads/[name]` | صور الملفات الشخصية من التخزين |
+| `POST /api/mobile/login`، `register`، `refresh`، `logout` | جلسات تطبيق الجوال بالتوكن |
+| `POST /api/mobile/oauth/google` | الدخول بـ Google من التطبيق (idToken) |
+| `GET /api/mobile/config` | أقل نسخة مدعومة من التطبيق وإعداداته |
+| `GET/DELETE /api/mobile/sessions` | الأجهزة المسجّلة وتسجيل الخروج منها |
+| `GET /.well-known/assetlinks.json` | ربط روابط الموقع بتطبيق الأندرويد |
 | `GET/POST /api/bookings`، `PATCH /api/bookings/[id]` | الحجوزات |
 | `GET /api/bookings/requests` | طلبات الحجز الواردة |
 | `GET/POST /api/bookings/[id]/messages` | رسائل محادثة |
@@ -330,6 +338,7 @@ db.users.updateOne(
 | `SosAlert` | طلب طوارئ أثناء رحلة |
 | `SupportTicket` | رسالة دعم وحالتها |
 | `Announcement` | إعلان عام من الإدارة |
+| `MobileSession` | جلسة تطبيق الجوال لكل جهاز (تجزئة توكن التجديد فقط) |
 
 ## الأمان
 

@@ -431,6 +431,35 @@ export function isDeleteConfirmation(value) {
   );
 }
 
+// بيانات الجهاز التي يرسلها تطبيق الجوال مع الدخول؛ تظهر في «الأجهزة المسجّلة».
+export function normalizeClientInfo(input = {}) {
+  const platform = ["android", "ios"].includes(input.platform)
+    ? input.platform
+    : "other";
+  const appVersion = /^\d{1,3}(\.\d{1,3}){0,2}$/.test(input.appVersion || "")
+    ? input.appVersion
+    : "";
+
+  return {
+    deviceName: normalizeText(input.deviceName, 80),
+    platform,
+    appVersion,
+  };
+}
+
+// يقارن رقمي نسختين مثل "1.4.2" و"1.10.0": سالب إن كانت الأولى أقدم.
+export function compareVersions(a, b) {
+  const left = String(a || "0").split(".").map(Number);
+  const right = String(b || "0").split(".").map(Number);
+
+  for (let index = 0; index < 3; index += 1) {
+    const difference = (left[index] || 0) - (right[index] || 0);
+    if (difference !== 0) return Math.sign(difference);
+  }
+
+  return 0;
+}
+
 export function normalizeGender(value) {
   return value === "male" || value === "female" ? value : "";
 }

@@ -1,13 +1,32 @@
 import jwt from "jsonwebtoken";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import connectDB from "@/app/lib/db";
 import User from "@/app/models/User";
+import { verifyAccessToken } from "@/app/lib/mobileAuth";
 
 const SESSION_MAX_AGE_SECONDS = 60 * 60 * 24 * 7;
 
-export async function getAuthenticatedUserId() {
-  const cookieStore = await cookies();
-  const token = cookieStore.get("token");
+/**
+ * هوية الطالب: { userId, sessionId, via } أو null.
+ * تطبيق الجوال يرسل Authorization: Bearer، والموقع يرسل ملف الارتباط token.
+ * وجود الرأس يجعله الوسيلة الوحيدة، فلا يُستعمل ملف الارتباط احتياطاً.
+ */
+export async function getAuthenticatedSession() {
+  const authorization = (await headers()).get("authorization");
+
+  if (authorization) {
+    const [scheme, token] = authorization.split(" ");
+
+    if (scheme !== "Bearer" || !token) {
+      return null;
+    }
+
+    await connectDB();
+    const session = await verifyAccessToken(token);
+    return session ? { ...session, via: "bearer" } : null;
+  }
+
+  const token = (await cookies()).get("token");
 
   if (!token) {
     return null;
@@ -25,7 +44,8 @@ export async function getAuthenticatedUserId() {
 
   const userId = decoded?.id?.toString() || "";
 
-  if (!/^[a-f\d]{24}$/i.test(userId)) {
+  // توكن وصول الجوال لا يُقبل كملف ارتباط؛ لا يمر بفحص إلغاء جلسته هنا.
+  if (decoded?.typ || !/^[a-f\d]{24}$/i.test(userId)) {
     return null;
   }
 
@@ -41,7 +61,11 @@ export async function getAuthenticatedUserId() {
     return null;
   }
 
-  return userId;
+  return { userId, sessionId: null, via: "cookie" };
+}
+
+export async function getAuthenticatedUserId() {
+  return (await getAuthenticatedSession())?.userId || null;
 }
 
 const NEXTAUTH_COOKIES = [

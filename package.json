@@ -17,6 +17,7 @@
     "@sentry/nextjs": "^11.6.0",
     "aws4fetch": "^1.0.20",
     "bcryptjs": "^3.0.3",
+    "jose": "^6.2.12",
     "jsonwebtoken": "^9.0.3",
     "leaflet": "^1.9.4",
     "mongoose": "^9.10.2",

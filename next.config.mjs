@@ -56,6 +56,11 @@ const nextConfig = {
           source: "/ingest/:path*",
           destination: `https://${posthogRegion}.i.posthog.com/:path*`,
         },
+        // ربط روابط الموقع بتطبيق الأندرويد (Android App Links).
+        {
+          source: "/.well-known/assetlinks.json",
+          destination: "/api/mobile/assetlinks",
+        },
       ],
       // الصورة الموجودة في public/uploads تُخدَّم مباشرة؛ غيرها يُقرأ من R2.
       fallback: [

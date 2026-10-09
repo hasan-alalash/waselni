@@ -7,6 +7,7 @@ import Ride from "@/app/models/Ride";
 import User from "@/app/models/User";
 import Block from "@/app/models/Block";
 import Favorite from "@/app/models/Favorite";
+import MobileSession from "@/app/models/MobileSession";
 import RideAlert from "@/app/models/RideAlert";
 import RideQuestion from "@/app/models/RideQuestion";
 import SosAlert from "@/app/models/SosAlert";
@@ -167,6 +168,7 @@ export async function deleteUserAccount(userId) {
   );
   await Promise.all([
     RideAlert.deleteMany({ user: user._id }),
+    MobileSession.deleteMany({ user: user._id }),
     Favorite.deleteMany({ $or: [{ user: user._id }, { driver: user._id }] }),
     RideQuestion.deleteMany({ asker: user._id }),
     TrackingLink.deleteMany({ user: user._id }),

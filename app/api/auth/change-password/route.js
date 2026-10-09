@@ -2,7 +2,12 @@ import bcrypt from "bcryptjs";
 import connectDB from "@/app/lib/db";
 import User from "@/app/models/User";
 import { NextResponse } from "next/server";
-import { getAuthenticatedUserId, setSessionCookie } from "@/app/lib/auth";
+import { getAuthenticatedSession, setSessionCookie } from "@/app/lib/auth";
+import {
+  createMobileSession,
+  revokeMobileSessions,
+} from "@/app/lib/mobileAuth";
+import MobileSession from "@/app/models/MobileSession";
 import { enforceRateLimit, validateSameOrigin } from "@/app/lib/security";
 
 export async function POST(request) {
@@ -14,7 +19,8 @@ export async function POST(request) {
     if (rateLimitError) return rateLimitError;
 
     await connectDB();
-    const userId = await getAuthenticatedUserId();
+    const auth = await getAuthenticatedSession();
+    const userId = auth?.userId;
 
     if (!userId) {
       return Response.json(
@@ -52,6 +58,22 @@ export async function POST(request) {
     // يسجّل خروج كل الأجهزة الأخرى ويجدد جلسة الجهاز الحالي فقط.
     user.tokenVersion = (user.tokenVersion || 0) + 1;
     await user.save();
+
+    // جلسات الجوال تسقط أيضاً. إن غُيّرت من التطبيق يأخذ هذا الجهاز توكنات جديدة.
+    const current =
+      auth.via === "bearer"
+        ? await MobileSession.findById(auth.sessionId)
+            .select("deviceName platform appVersion")
+            .lean()
+        : null;
+    await revokeMobileSessions({ user: user._id }, "password");
+
+    if (current) {
+      return Response.json({
+        message: "تم تغيير كلمة المرور بنجاح",
+        ...(await createMobileSession(user, current)),
+      });
+    }
 
     return setSessionCookie(
       NextResponse.json({ message: "تم تغيير كلمة المرور بنجاح" }),

@@ -1,14 +1,8 @@
-import connectDB from "@/app/lib/db";
-import User from "@/app/models/User";
-import bcrypt from "bcryptjs";
 import { NextResponse } from "next/server";
+import connectDB from "@/app/lib/db";
 import { setSessionCookie } from "@/app/lib/auth";
-import { validateLoginInput } from "@/app/lib/validation";
+import { checkPassword, parseLogin, publicUser } from "@/app/lib/accounts";
 import { enforceRateLimit, validateSameOrigin } from "@/app/lib/security";
-
-// تُقارن كلمة المرور بها عند عدم وجود الحساب حتى يتساوى زمن الرد، فلا يكشف
-// التوقيت أي البريدات مسجلة.
-const DUMMY_PASSWORD_HASH = bcrypt.hashSync("waselni-dummy-password", 10);
 
 export async function POST(request) {
   try {
@@ -20,76 +14,28 @@ export async function POST(request) {
 
     await connectDB();
 
-    const body = await request.json();
+    const parsed = parseLogin(await request.json());
+    if (parsed.error) return parsed.error;
 
-    const validation = validateLoginInput(body);
-
-    if (validation.error) {
-      return Response.json(
-        {
-          message: validation.error,
-        },
-        {
-          status: 400,
-        },
-      );
-    }
-
-    const { email, password } = validation.value;
-
-    const accountLimitError = await enforceRateLimit(request, "login-account", email);
+    const accountLimitError = await enforceRateLimit(
+      request,
+      "login-account",
+      parsed.value.email,
+    );
     if (accountLimitError) return accountLimitError;
 
-    const user = await User.findOne({ email });
-    const isPasswordCorrect = await bcrypt.compare(
-      password,
-      user?.password || DUMMY_PASSWORD_HASH,
-    );
+    const { user, error } = await checkPassword(parsed.value);
+    if (error) return error;
 
-    if (!user || !isPasswordCorrect) {
-      return Response.json(
-        {
-          message: "البريد الإلكتروني أو كلمة المرور غير صحيحة",
-        },
-        {
-          status: 401,
-        },
-      );
-    }
-
-    // تُفحص بعد كلمة المرور، وإلا كشفت أي كلمة مرور خاطئة أن الحساب موجود.
-    if (user.status === "suspended") {
-      return Response.json(
-        { message: "تم تعليق هذا الحساب. تواصل مع الإدارة." },
-        { status: 403 },
-      );
-    }
-
-    const response = NextResponse.json(
-      {
+    return setSessionCookie(
+      NextResponse.json({
         message: "تم تسجيل الدخول بنجاح",
-        user: {
-          id: user._id,
-          name: user.name,
-          email: user.email,
-        },
-      },
-      {
-        status: 200,
-      },
+        user: publicUser(user),
+      }),
+      user,
     );
-
-    return setSessionCookie(response, user);
   } catch (error) {
     console.error(error);
-
-    return Response.json(
-      {
-        message: "حدث خطأ في الخادم",
-      },
-      {
-        status: 500,
-      },
-    );
+    return Response.json({ message: "حدث خطأ في الخادم" }, { status: 500 });
   }
 }

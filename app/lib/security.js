@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import jwt from "jsonwebtoken";
 
 const buckets = new Map();
 
@@ -31,6 +32,11 @@ const limits = {
   "phone-code-account": { windowMs: 60 * 60 * 1000, max: 5 },
   support: { windowMs: 60 * 60 * 1000, max: 5 },
   "account-delete": { windowMs: 60 * 60 * 1000, max: 5 },
+  // الجوال: شبكات الاتصالات تضع آلاف المشتركين خلف عنوان IP واحد (CGNAT)،
+  // فحد الـ IP أعلى، والحد لكل حساب ("login-account") يبقى كما هو.
+  "mobile-login": { windowMs: 15 * 60 * 1000, max: 100 },
+  "mobile-register": { windowMs: 60 * 60 * 1000, max: 50 },
+  "mobile-refresh": { windowMs: 15 * 60 * 1000, max: 600 },
 };
 
 const SWEEP_INTERVAL_MS = 60 * 1000;
@@ -162,7 +168,42 @@ async function redisHit(config, key, limit) {
   };
 }
 
+function readCookie(request, name) {
+  const header = request.headers.get("cookie") || "";
+
+  for (const part of header.split(";")) {
+    const [key, ...value] = part.trim().split("=");
+    if (key === name) return value.join("=");
+  }
+
+  return "";
+}
+
+// معرّف المستخدم من توكن موقّع (Bearer أو ملف الارتباط) دون قراءة قاعدة
+// البيانات. التوقيع يمنع اختلاق هويات وهمية للتهرب من الحدود.
+export function getSignedUserId(request) {
+  const authorization = request.headers.get("authorization") || "";
+  const token = authorization.startsWith("Bearer ")
+    ? authorization.slice(7)
+    : readCookie(request, "token");
+
+  if (!token || !process.env.JWT_SECRET) {
+    return null;
+  }
+
+  try {
+    const { id } = jwt.verify(token, process.env.JWT_SECRET, {
+      algorithms: ["HS256"],
+    });
+    return /^[a-f\d]{24}$/i.test(String(id)) ? String(id) : null;
+  } catch {
+    return null;
+  }
+}
+
 // identity (بريد أو معرّف مستخدم) يجعل الحد خاصاً بالحساب بدل الجهاز.
+// دونه يُحسب الحد لحساب المستخدم المسجّل إن وُجد، ثم لعنوان IP: مستخدمو
+// الجوال خلف IP مشترك لا يستهلك أحدهم حد الآخرين.
 // عند تعطل Redis يُكمل الطلب بالعدّاد المحلي بدل رفض كل المستخدمين.
 export async function enforceRateLimit(request, scope, identity) {
   const limit = limits[scope];
@@ -171,9 +212,12 @@ export async function enforceRateLimit(request, scope, identity) {
     throw new Error(`Unknown rate-limit scope: ${scope}`);
   }
 
+  const signedUserId = identity ? null : getSignedUserId(request);
   const key = identity
     ? `${scope}:id:${String(identity).toLowerCase()}`
-    : `${scope}:ip:${getClientAddress(request)}`;
+    : signedUserId
+      ? `${scope}:user:${signedUserId}`
+      : `${scope}:ip:${getClientAddress(request)}`;
   const config = redisConfig();
   let hit;
 
@@ -194,6 +238,13 @@ export async function enforceRateLimit(request, scope, identity) {
 }
 
 export function validateSameOrigin(request) {
+  // طلبات تطبيق الجوال تحمل توكناً في رأس لا يضيفه المتصفح تلقائياً، فلا
+  // يمكن لموقع آخر تزويرها (CSRF يستغل ملفات الارتباط فقط). صلاحية التوكن
+  // نفسه تُفحص في getAuthenticatedSession.
+  if (request.headers.get("authorization")?.startsWith("Bearer ")) {
+    return null;
+  }
+
   const origin = request.headers.get("origin");
   const referer = request.headers.get("referer");
   const expectedOrigin =
