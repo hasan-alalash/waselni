@@ -13,6 +13,7 @@ import SiteFooter from "./components/SiteFooter";
 import ServiceWorkerRegister from "./components/ServiceWorkerRegister";
 import UnreadProvider from "./components/UnreadProvider";
 import ToastProvider from "./components/ToastProvider";
+import AnnouncementBanner from "./components/AnnouncementBanner";
 
 export const metadata = {
   title: "وصلني | مشاركة الرحلات",
@@ -57,6 +58,7 @@ export default function RootLayout({ children }) {
             <UserProvider>
               <UnreadProvider>
                 <Navbar />
+                <AnnouncementBanner />
                 <BackButton />
                 <div className="page-enter flex-1">{children}</div>
                 <SiteFooter />

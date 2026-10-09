@@ -4,6 +4,10 @@ import { useState } from "react";
 import Link from "next/link";
 import TripsSwitcher from "@/app/components/TripsSwitcher";
 import ConfirmDialog from "@/app/components/ConfirmDialog";
+import CancelReasonPicker, {
+  emptyCancelReason,
+  isCancelReasonReady,
+} from "@/app/components/CancelReasonPicker";
 import Icon from "@/app/components/Icon";
 import PageSkeleton from "@/app/components/PageSkeleton";
 import Toast from "@/app/components/Toast";
@@ -42,17 +46,33 @@ export default function MyRidesPage() {
   const rides = data?.rides;
   const [tab, setTab] = useState("active");
   const [pending, setPending] = useState(null);
+  const [cancelReason, setCancelReason] = useState(emptyCancelReason);
   const [working, setWorking] = useState(false);
   const [toast, setToast] = useState({ message: "", type: "success" });
 
+  function ask(rideId, status) {
+    setCancelReason(emptyCancelReason);
+    setPending({ rideId, status });
+  }
+
   async function confirmAction() {
+    const cancelling = pending.status === "cancelled";
+
+    if (cancelling && !isCancelReasonReady(cancelReason)) {
+      setToast({ message: "اختر سبب الإلغاء", type: "error" });
+      return;
+    }
+
     setWorking(true);
 
     try {
       const response = await fetch(`/api/rides/${pending.rideId}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status: pending.status }),
+        body: JSON.stringify({
+          status: pending.status,
+          ...(cancelling ? { cancelReason } : {}),
+        }),
       });
       const data = await response.json();
 
@@ -108,7 +128,15 @@ export default function MyRidesPage() {
         loading={working}
         onConfirm={confirmAction}
         onClose={() => setPending(null)}
-      />
+      >
+        {pending?.status === "cancelled" && (
+          <CancelReasonPicker
+            kind="driver"
+            value={cancelReason}
+            onChange={setCancelReason}
+          />
+        )}
+      </ConfirmDialog>
 
       <PageHeader title="رحلاتي" subtitle="الرحلات التي نشرتها كسائق.">
         <Link href="/rides/create" className="btn btn-primary">
@@ -203,9 +231,7 @@ export default function MyRidesPage() {
                     </Link>
                     <button
                       type="button"
-                      onClick={() =>
-                        setPending({ rideId: ride._id, status: "completed" })
-                      }
+                      onClick={() => ask(ride._id, "completed")}
                       className="btn btn-sm btn-success"
                     >
                       <Icon name="check" size={16} />
@@ -213,9 +239,7 @@ export default function MyRidesPage() {
                     </button>
                     <button
                       type="button"
-                      onClick={() =>
-                        setPending({ rideId: ride._id, status: "cancelled" })
-                      }
+                      onClick={() => ask(ride._id, "cancelled")}
                       className="btn btn-sm btn-danger-outline"
                     >
                       إلغاء

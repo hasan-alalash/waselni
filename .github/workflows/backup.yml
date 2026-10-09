@@ -1,0 +1,52 @@
+# نسخة احتياطية يومية لقاعدة البيانات إلى حاوية R2 منفصلة.
+# Atlas M0 المجانية بلا نسخ احتياطي تلقائي؛ هذه النسخة تعمل على أي باقة.
+# تحتاج أسرار المستودع: MONGO_BACKUP_URI, R2_ACCOUNT_ID, R2_BACKUP_ACCESS_KEY_ID,
+# R2_BACKUP_SECRET_ACCESS_KEY, R2_BACKUP_BUCKET. بدونها يتخطى المهمة بهدوء.
+# احذف النسخ الأقدم من 30 يوماً بقاعدة Lifecycle على الحاوية نفسها.
+name: Daily database backup
+
+on:
+  schedule:
+    - cron: "0 1 * * *" # 4 صباحاً بتوقيت دمشق
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backup:
+    runs-on: ubuntu-22.04
+    env:
+      MONGO_BACKUP_URI: ${{ secrets.MONGO_BACKUP_URI }}
+      R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+      R2_BACKUP_BUCKET: ${{ secrets.R2_BACKUP_BUCKET }}
+      AWS_ACCESS_KEY_ID: ${{ secrets.R2_BACKUP_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_BACKUP_SECRET_ACCESS_KEY }}
+      AWS_DEFAULT_REGION: auto
+    steps:
+      - name: Check configuration
+        id: config
+        run: |
+          if [ -z "$MONGO_BACKUP_URI" ] || [ -z "$R2_ACCOUNT_ID" ] || [ -z "$R2_BACKUP_BUCKET" ] || [ -z "$AWS_ACCESS_KEY_ID" ]; then
+            echo "::notice::Backup secrets are not set; skipping."
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Install MongoDB database tools
+        if: steps.config.outputs.enabled == 'true'
+        run: |
+          wget -q https://fastdl.mongodb.org/tools/db/mongodb-database-tools-ubuntu2204-x86_64-100.10.0.deb
+          sudo apt-get install -y ./mongodb-database-tools-ubuntu2204-x86_64-100.10.0.deb
+
+      - name: Dump database
+        if: steps.config.outputs.enabled == 'true'
+        run: mongodump --uri "$MONGO_BACKUP_URI" --archive=backup.archive.gz --gzip
+
+      - name: Upload to R2
+        if: steps.config.outputs.enabled == 'true'
+        run: |
+          aws s3 cp backup.archive.gz \
+            "s3://$R2_BACKUP_BUCKET/mongo/waselni-$(date -u +%Y-%m-%d).archive.gz" \
+            --endpoint-url "https://$R2_ACCOUNT_ID.r2.cloudflarestorage.com"

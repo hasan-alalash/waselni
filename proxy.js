@@ -33,5 +33,7 @@ export const config = {
     "/notifications/:path*",
     "/admin/:path*",
     "/driver-verification/:path*",
+    "/favorites/:path*",
+    "/alerts/:path*",
   ],
 };

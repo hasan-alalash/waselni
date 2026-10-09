@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useContext, useEffect, useState } from "react";
+import { identifyUser } from "@/app/lib/analytics";
 
 const UserContext = createContext(null);
 
@@ -49,6 +50,13 @@ export default function UserProvider({ children }) {
       window.removeEventListener("waselni-auth-changed", handleAuthChanged);
     };
   }, []);
+
+  const userId = user?._id;
+  const userRole = user?.role;
+
+  useEffect(() => {
+    if (!loading) identifyUser(userId ? { _id: userId, role: userRole } : null);
+  }, [loading, userId, userRole]);
 
   return (
     <UserContext.Provider value={{ user, loading, setUser, refreshUser }}>

@@ -22,6 +22,7 @@ import {
   geocode,
   hasCoordinates,
 } from "@/app/lib/geo";
+import { track } from "@/app/lib/analytics";
 
 const LocationPicker = dynamic(() => import("./LocationPicker"), {
   ssr: false,
@@ -367,6 +368,14 @@ export default function RideForm({ ride }) {
       if (!response.ok) {
         setError(data.message);
         return;
+      }
+
+      if (!isEdit) {
+        track("ride_published", {
+          rides: data.rides?.length || 1,
+          stops: stops.length,
+          instant: form.bookingMode === "automatic",
+        });
       }
 
       router.push("/my-rides");

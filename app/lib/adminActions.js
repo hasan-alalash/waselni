@@ -6,7 +6,15 @@ import Review from "@/app/models/Review";
 import Ride from "@/app/models/Ride";
 import User from "@/app/models/User";
 import Block from "@/app/models/Block";
+import Favorite from "@/app/models/Favorite";
+import RideAlert from "@/app/models/RideAlert";
+import RideQuestion from "@/app/models/RideQuestion";
+import SosAlert from "@/app/models/SosAlert";
+import SupportTicket from "@/app/models/SupportTicket";
+import TrackingLink from "@/app/models/TrackingLink";
 import { deleteDriverDocument } from "@/app/lib/driverDocuments";
+import { deleteObject } from "@/app/lib/storage";
+import { profileImagePattern } from "@/app/lib/validation";
 import { notifyRidePassengers } from "@/app/lib/rideNotifications";
 
 const OPEN_BOOKING_STATUSES = ["pending", "accepted", "waitlisted"];
@@ -56,6 +64,12 @@ async function deleteRideWithBookings(ride) {
   const bookingIds = await Booking.find({ ride: ride._id }).distinct("_id");
   await Message.deleteMany({ booking: { $in: bookingIds } });
   await Booking.deleteMany({ ride: ride._id });
+  await Promise.all([
+    RideQuestion.deleteMany({ ride: ride._id }),
+    TrackingLink.deleteMany({ ride: ride._id }),
+    Favorite.deleteMany({ kind: "ride", ride: ride._id }),
+    SosAlert.deleteMany({ ride: ride._id }),
+  ]);
   await Ride.deleteOne({ _id: ride._id });
 }
 
@@ -151,7 +165,25 @@ export async function deleteUserAccount(userId) {
     { blockedUsers: user._id },
     { $pull: { blockedUsers: user._id } },
   );
+  await Promise.all([
+    RideAlert.deleteMany({ user: user._id }),
+    Favorite.deleteMany({ $or: [{ user: user._id }, { driver: user._id }] }),
+    RideQuestion.deleteMany({ asker: user._id }),
+    TrackingLink.deleteMany({ user: user._id }),
+    SosAlert.deleteMany({ user: user._id }),
+    SupportTicket.deleteMany({ user: user._id }),
+  ]);
   await deleteDriverDocument(user.driverVerification?.licenseImage);
+
+  const imageName = user.profileImage?.match(
+    profileImagePattern(user._id.toString()),
+  )?.[1];
+  if (imageName) {
+    await deleteObject(`uploads/${imageName}`).catch((error) =>
+      console.error("[storage] تعذر حذف صورة الحساب:", error.message),
+    );
+  }
+
   await User.deleteOne({ _id: user._id });
 
   return user;

@@ -16,7 +16,7 @@ export async function POST(request) {
     const originError = validateSameOrigin(request);
     if (originError) return originError;
 
-    const rateLimitError = enforceRateLimit(request, "email");
+    const rateLimitError = await enforceRateLimit(request, "email");
     if (rateLimitError) return rateLimitError;
 
     await connectDB();
@@ -31,7 +31,7 @@ export async function POST(request) {
 
     // حد لكل بريد يمنع إغراق صاحبه برسائل الاستعادة من عناوين IP مختلفة.
     // يُطبق سواء وُجد الحساب أم لا، فلا يكشف رده شيئاً.
-    const accountLimitError = enforceRateLimit(request, "email-account", email);
+    const accountLimitError = await enforceRateLimit(request, "email-account", email);
     if (accountLimitError) return accountLimitError;
 
     const user = await User.findOne({ email });

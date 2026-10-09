@@ -12,7 +12,7 @@ export async function POST(request) {
     const originError = validateSameOrigin(request);
     if (originError) return originError;
 
-    const rateLimitError = enforceRateLimit(request, "email");
+    const rateLimitError = await enforceRateLimit(request, "email");
     if (rateLimitError) return rateLimitError;
 
     await connectDB();
@@ -40,7 +40,7 @@ export async function POST(request) {
     };
 
     if (!userId) {
-      const accountLimitError = enforceRateLimit(
+      const accountLimitError = await enforceRateLimit(
         request,
         "email-account",
         email,

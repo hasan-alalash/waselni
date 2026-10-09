@@ -6,6 +6,7 @@ import Booking from "@/app/models/Booking";
 import User from "@/app/models/User";
 import { getAuthenticatedUserId } from "@/app/lib/auth";
 import { validateSameOrigin } from "@/app/lib/security";
+import { validateReviewDetails } from "@/app/lib/validation";
 
 export async function POST(request) {
   try {
@@ -28,6 +29,11 @@ export async function POST(request) {
     const body = await request.json();
 
     const { rideId, reviewedUserId, rating, comment } = body;
+    const details = validateReviewDetails(body.details);
+
+    if (details.error) {
+      return Response.json({ message: details.error }, { status: 400 });
+    }
 
     // 3. التحقق من البيانات المطلوبة
     if (!rideId || !reviewedUserId || rating === undefined) {
@@ -147,6 +153,8 @@ export async function POST(request) {
       reviewedUser: reviewedUserId,
       rating: numericRating,
       comment: typeof comment === "string" ? comment.trim().slice(0, 1000) : "",
+      // الوقت والقيادة والنظافة تخص السائق؛ تقييم السائق للراكب بلا تفاصيل.
+      ...(isDriver ? {} : { details: details.value }),
     });
 
     // 11. حساب متوسط تقييم المستخدم داخل قاعدة البيانات بدل تحميل كل التقييمات.

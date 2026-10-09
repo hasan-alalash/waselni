@@ -26,6 +26,33 @@ const userSchema = new mongoose.Schema(
       default: "",
     },
 
+    // يعود false عند تغيير الرقم من الملف الشخصي.
+    phoneVerified: {
+      type: Boolean,
+      default: false,
+    },
+
+    phoneVerificationTokenHash: {
+      type: String,
+      default: "",
+    },
+
+    phoneVerificationExpires: {
+      type: Date,
+      default: null,
+    },
+
+    phoneVerificationAttempts: {
+      type: Number,
+      default: 0,
+    },
+
+    // يصله رابط التتبع وموقعك عند الضغط على زر الطوارئ.
+    emergencyContact: {
+      name: { type: String, default: "", trim: true },
+      phone: { type: String, default: "", trim: true },
+    },
+
     // فارغ للحسابات القديمة وحسابات OAuth حتى يحدده المستخدم من ملفه الشخصي.
     gender: {
       type: String,
@@ -105,6 +132,22 @@ const userSchema = new mongoose.Schema(
     },
 
     emailVerificationAttempts: {
+      type: Number,
+      default: 0,
+    },
+
+    // رمز تأكيد حذف الحساب لمن سجّل بـ Google/Apple ولا يعرف كلمة مروره.
+    accountDeletionTokenHash: {
+      type: String,
+      default: "",
+    },
+
+    accountDeletionExpires: {
+      type: Date,
+      default: null,
+    },
+
+    accountDeletionAttempts: {
       type: Number,
       default: 0,
     },

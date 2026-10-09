@@ -1,8 +1,142 @@
 const OSRM_BASE = "https://router.project-osrm.org/route/v1/driving/";
 
+// الخوادم العامة (Nominatim وOSRM) تحظر التطبيقات عند ازدياد الاستخدام. عند
+// ضبط NEXT_PUBLIC_MAP_PROVIDER=stadia تُستخدم Stadia Maps للبحث والمسارات معاً.
+// المفتاح اختياري: Stadia تقبل الطلبات من النطاق المسجّل في حسابك دون مفتاح.
+const USE_STADIA = process.env.NEXT_PUBLIC_MAP_PROVIDER === "stadia";
+const STADIA_BASE = "https://api.stadiamaps.com";
+const STADIA_KEY = process.env.NEXT_PUBLIC_STADIA_API_KEY || "";
+
+function stadiaUrl(path, params = {}) {
+  const query = new URLSearchParams({
+    ...params,
+    ...(STADIA_KEY ? { api_key: STADIA_KEY } : {}),
+  });
+  return `${STADIA_BASE}${path}?${query}`;
+}
+
+// اسم مختصر من نتيجة Pelias: «الحي، المدينة» أو المدينة وحدها.
+function stadiaPlaceName(properties = {}) {
+  const city = properties.locality || properties.county || properties.region;
+  const area = properties.neighbourhood || properties.borough;
+  const name = properties.name || "";
+
+  if (["locality", "county", "region"].includes(properties.layer)) {
+    return name || city || "";
+  }
+
+  if (area && city && area !== city) return `${area}، ${city}`;
+  return city && name && city !== name ? `${name}، ${city}` : name || city || "";
+}
+
+async function stadiaGeocode(text, size) {
+  const response = await fetch(
+    stadiaUrl("/geocoding/v1/search", { text, size: String(size), lang: "ar" }),
+  );
+
+  if (!response.ok) {
+    return [];
+  }
+
+  const data = await response.json();
+  return (data.features || [])
+    .map((feature) => {
+      const [lng, lat] = feature.geometry?.coordinates || [];
+      return {
+        lat: Number(lat),
+        lng: Number(lng),
+        name: stadiaPlaceName(feature.properties),
+        detail: feature.properties?.label || "",
+      };
+    })
+    .filter((place) => Number.isFinite(place.lat) && place.name);
+}
+
+// خط Valhalla مرمّز بدقة 6 خانات عشرية (polyline6).
+export function decodePolyline6(encoded) {
+  const points = [];
+  let index = 0;
+  let lat = 0;
+  let lng = 0;
+
+  while (index < encoded.length) {
+    for (const axis of [0, 1]) {
+      let result = 0;
+      let shift = 0;
+      let byte;
+
+      do {
+        byte = encoded.charCodeAt(index++) - 63;
+        result |= (byte & 0x1f) << shift;
+        shift += 5;
+      } while (byte >= 0x20);
+
+      const delta = result & 1 ? ~(result >> 1) : result >> 1;
+      if (axis === 0) lat += delta;
+      else lng += delta;
+    }
+
+    points.push([lat / 1e6, lng / 1e6]);
+  }
+
+  return points;
+}
+
+async function stadiaRoute(points, withGeometry) {
+  const response = await fetch(stadiaUrl("/route/v1"), {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      locations: points.map((point) => ({
+        lat: point.lat,
+        lon: point.lng,
+        type: "break",
+      })),
+      costing: "auto",
+      units: "kilometers",
+    }),
+  });
+
+  if (!response.ok) {
+    return null;
+  }
+
+  const { trip } = await response.json();
+
+  if (!trip?.summary) {
+    return null;
+  }
+
+  // Valhalla تعيد المسافة بالكيلومتر؛ بقية التطبيق يعمل بالمتر مثل OSRM.
+  return {
+    distance: trip.summary.length * 1000,
+    duration: trip.summary.time,
+    legs: (trip.legs || []).map((leg) => ({
+      distance: leg.summary.length * 1000,
+      duration: leg.summary.time,
+    })),
+    positions: withGeometry
+      ? (trip.legs || []).flatMap((leg) => decodePolyline6(leg.shape || ""))
+      : [],
+  };
+}
+
 // اسم قصير للمكان (حي، مدينة) بدل العنوان الكامل، ليصلح للبحث وللعرض في البطاقات.
 export async function reverseGeocode(lat, lng) {
   try {
+    if (USE_STADIA) {
+      const response = await fetch(
+        stadiaUrl("/geocoding/v1/reverse", {
+          "point.lat": String(lat),
+          "point.lon": String(lng),
+          size: "1",
+          lang: "ar",
+        }),
+      );
+      const data = response.ok ? await response.json() : null;
+      return stadiaPlaceName(data?.features?.[0]?.properties);
+    }
+
     const response = await fetch(
       `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lng}&zoom=14&accept-language=ar`,
     );
@@ -41,6 +175,10 @@ export async function reverseGeocode(lat, lng) {
 // الضغط على "بحث" فقط لا مع كل حرف، التزاماً بسياسة استخدام Nominatim.
 export async function searchPlaces(query) {
   try {
+    if (USE_STADIA) {
+      return await stadiaGeocode(query, 5);
+    }
+
     const response = await fetch(
       `https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&addressdetails=1&accept-language=ar&q=${encodeURIComponent(query)}`,
     );
@@ -73,6 +211,11 @@ export async function searchPlaces(query) {
 // يبحث عن إحداثيات مكان مكتوب بالاسم. يعيد { lat, lng } أو null إن لم يُعثر عليه.
 export async function geocode(name) {
   try {
+    if (USE_STADIA) {
+      const [place] = await stadiaGeocode(name, 1);
+      return place ? { lat: place.lat, lng: place.lng } : null;
+    }
+
     const response = await fetch(
       `https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&accept-language=ar&q=${encodeURIComponent(name)}`,
     );
@@ -99,6 +242,10 @@ export async function fetchRoute(points, { withGeometry = true } = {}) {
   }
 
   try {
+    if (USE_STADIA) {
+      return await stadiaRoute(points, withGeometry);
+    }
+
     const coordinates = points
       .map((point) => `${point.lng},${point.lat}`)
       .join(";");

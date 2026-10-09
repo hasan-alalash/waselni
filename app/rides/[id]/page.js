@@ -10,14 +10,18 @@ import PageSkeleton from "@/app/components/PageSkeleton";
 import { useUser } from "@/app/components/UserProvider";
 import { ErrorState, StatusBadge } from "@/app/components/ui";
 import ConfirmDialog from "@/app/components/ConfirmDialog";
+import FavoriteButton from "@/app/components/FavoriteButton";
 import { formatDay, formatPrice, formatTime } from "@/app/lib/format";
 import { fetchRoute, hasCoordinates } from "@/app/lib/geo";
 import { useApi } from "@/app/lib/useApi";
+import { track } from "@/app/lib/analytics";
 import {
   useDriverLocation,
   useLocationSharing,
 } from "@/app/lib/useLiveLocation";
+import RideQuestions from "./RideQuestions";
 import {
+  CancelledNotice,
   DriverCard,
   ReviewsCard,
   RouteTimeline,
@@ -36,6 +40,9 @@ const RideMap = dynamic(() => import("@/app/components/RideMap"), {
     </div>
   ),
 });
+
+// زر الطوارئ يظهر قبل الانطلاق بساعة وحتى يُكمل السائق الرحلة.
+const SOS_LEAD_MS = 60 * 60 * 1000;
 
 const bookingStatusText = {
   pending: "طلبك بانتظار موافقة السائق.",
@@ -104,6 +111,11 @@ export default function RideDetailsPage({ params }) {
       const result = await response.json();
 
       if (response.ok) {
+        track("booking_created", {
+          seats,
+          status: result.booking?.status,
+          instant: ride.bookingMode === "automatic",
+        });
         setConfirmOpen(false);
         setMessage(result.message);
         reload();
@@ -161,6 +173,10 @@ export default function RideDetailsPage({ params }) {
   const blockedByGender =
     ride.womenOnly && user && !isOwner && user.gender !== "female";
   const canBook = !isOwner && isBookable && !viewerBooking;
+  const participant = isOwner || viewerBooking?.status === "accepted";
+  const inProgress =
+    ride.status === "active" &&
+    new Date() >= new Date(new Date(ride.date).getTime() - SOS_LEAD_MS);
 
   const driverPosition = isOwner
     ? sharing.position
@@ -262,14 +278,24 @@ export default function RideDetailsPage({ params }) {
             {formatDay(ride.date)} · {formatTime(ride.date)}
           </p>
         </div>
-        <button
-          type="button"
-          onClick={handleShare}
-          className="icon-btn border border-line bg-white"
-          aria-label="مشاركة الرحلة"
-        >
-          <Icon name="share" size={19} />
-        </button>
+        <div className="flex shrink-0 gap-2">
+          {!isOwner && (
+            <FavoriteButton
+              key={`${ride._id}-${data.viewerFavorites?.ride}`}
+              kind="ride"
+              id={ride._id}
+              initial={Boolean(data.viewerFavorites?.ride)}
+            />
+          )}
+          <button
+            type="button"
+            onClick={handleShare}
+            className="icon-btn border border-line bg-white"
+            aria-label="مشاركة الرحلة"
+          >
+            <Icon name="share" size={19} />
+          </button>
+        </div>
       </header>
 
       <div className="grid gap-4 lg:grid-cols-[1fr_20rem] lg:items-start">
@@ -306,6 +332,8 @@ export default function RideDetailsPage({ params }) {
               </div>
             )}
 
+            <CancelledNotice ride={ride} />
+
             {isOwner && ride.status === "active" && (
               <SharingCard sharing={sharing} />
             )}
@@ -313,18 +341,38 @@ export default function RideDetailsPage({ params }) {
               <TrackingCard live={live} ride={ride} departed={departed} />
             )}
 
-            <DriverCard driver={ride.driver} reviewsCount={data.reviewsCount} />
+            <DriverCard
+              key={`${ride.driver._id}-${data.viewerFavorites?.driver}`}
+              driver={ride.driver}
+              reviewsCount={data.reviewsCount}
+              reliability={data.reliability}
+              following={Boolean(data.viewerFavorites?.driver)}
+              canFollow={!isOwner}
+            />
           </div>
 
           <div className="order-3 space-y-4">
+            <RideQuestions
+              rideId={ride._id}
+              canAsk={!isOwner && isBookable}
+              signedIn={Boolean(user)}
+            />
             <RouteTimeline ride={ride} route={route} />
             <ReviewsCard
               driverId={ride.driver._id}
               reviews={data.reviews || []}
               reviewsCount={data.reviewsCount || 0}
+              breakdown={data.ratingBreakdown}
             />
             <SummaryCard ride={ride} />
-            <SafetyCard driver={ride.driver} onShare={handleShare} />
+            <SafetyCard
+              driver={ride.driver}
+              onShare={handleShare}
+              ride={ride}
+              participant={participant}
+              inProgress={inProgress}
+              hasEmergencyContact={Boolean(user?.emergencyContact?.phone)}
+            />
           </div>
         </div>
 
@@ -459,6 +507,11 @@ export default function RideDetailsPage({ params }) {
                   يُرسل طلبك للسائق ولا يُؤكَّد قبل موافقته.
                 </p>
               )}
+
+              <a href="#questions" className="link mt-3 inline-flex items-center gap-1 text-sm">
+                <Icon name="help" size={16} />
+                عندك سؤال؟ اسأل السائق قبل الحجز
+              </a>
 
               {/* على الشاشات الصغيرة يظهر زر الحجز في الشريط الثابت أسفل الصفحة. */}
               <div className="mt-4 hidden lg:block">{bookingAction}</div>

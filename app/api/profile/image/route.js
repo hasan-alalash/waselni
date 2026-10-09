@@ -1,10 +1,9 @@
 import crypto from "node:crypto";
-import fs from "node:fs/promises";
-import path from "node:path";
 import connectDB from "@/app/lib/db";
 import User from "@/app/models/User";
 import { profileImagePattern } from "@/app/lib/validation";
 import { getAuthenticatedUserId } from "@/app/lib/auth";
+import { deleteObject, putObject } from "@/app/lib/storage";
 import {
   enforceRateLimit,
   hasValidImageSignature,
@@ -29,7 +28,7 @@ export async function POST(request) {
     const originError = validateSameOrigin(request);
     if (originError) return originError;
 
-    const rateLimitError = enforceRateLimit(request, "upload");
+    const rateLimitError = await enforceRateLimit(request, "upload");
     if (rateLimitError) return rateLimitError;
 
     await connectDB();
@@ -71,11 +70,7 @@ export async function POST(request) {
     }
 
     const fileName = `profile-${userId}-${crypto.randomUUID()}${allowedTypes[file.type]}`;
-    const uploadDirectory = path.join(process.cwd(), "public", "uploads");
-    const filePath = path.join(uploadDirectory, fileName);
-
-    await fs.mkdir(uploadDirectory, { recursive: true });
-    await fs.writeFile(filePath, fileBuffer, { flag: "wx" });
+    await putObject(`uploads/${fileName}`, fileBuffer);
 
     const profileImage = `/uploads/${fileName}`;
     const previous = await User.findByIdAndUpdate(userId, { profileImage })
@@ -88,7 +83,9 @@ export async function POST(request) {
       profileImagePattern(userId),
     )?.[1];
     if (previousName) {
-      await fs.rm(path.join(uploadDirectory, previousName), { force: true });
+      await deleteObject(`uploads/${previousName}`).catch((error) =>
+        console.error("[storage] تعذر حذف الصورة السابقة:", error.message),
+      );
     }
 
     return Response.json({ message: "تم رفع الصورة بنجاح", profileImage });

@@ -189,6 +189,23 @@ const rideSchema = new mongoose.Schema(
       enum: ["active", "completed", "cancelled"],
       default: "active",
     },
+
+    // سبب إلغاء السائق يُعرض للركاب الحاجزين.
+    cancelReason: {
+      type: new mongoose.Schema(
+        {
+          code: { type: String, required: true },
+          note: { type: String, default: "", trim: true, maxlength: 300 },
+        },
+        { _id: false },
+      ),
+      default: undefined,
+    },
+
+    cancelledAt: {
+      type: Date,
+      default: null,
+    },
   },
   {
     timestamps: true,

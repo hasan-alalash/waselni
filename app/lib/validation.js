@@ -1,3 +1,8 @@
+import {
+  DRIVER_CANCEL_REASONS,
+  PASSENGER_CANCEL_REASONS,
+} from "./cancelReasons.js";
+
 export function validateRegisterInput(input = {}) {
   const name = typeof input.name === "string" ? input.name.trim() : "";
   const email = normalizeEmail(input.email);
@@ -174,6 +179,256 @@ export function validateBookingInput(input = {}) {
   }
 
   return { value: { rideId, seats } };
+}
+
+// سبب الإلغاء إلزامي، والملاحظة اختيارية إلا مع «سبب آخر».
+export function validateCancelReason(input, kind = "passenger") {
+  const labels =
+    kind === "driver" ? DRIVER_CANCEL_REASONS : PASSENGER_CANCEL_REASONS;
+  const code = typeof input?.code === "string" ? input.code : "";
+  const note = normalizeText(input?.note, 300);
+
+  if (!Object.hasOwn(labels, code)) {
+    return { error: "اختر سبب الإلغاء" };
+  }
+
+  if (code === "other" && !note) {
+    return { error: "اكتب سبب الإلغاء" };
+  }
+
+  return { value: { code, note } };
+}
+
+// تنبيه «أبلغني عند توفر رحلة» يطابق البحث نفسه: جزء من اسم المكان.
+export function validateRideAlertInput(input = {}) {
+  const from = normalizeText(input.from, 80);
+  const to = normalizeText(input.to, 80);
+  const date = typeof input.date === "string" ? input.date.trim() : "";
+
+  if (!from || !to) {
+    return { error: "حدّد مكان الانطلاق والوجهة" };
+  }
+
+  if (normalizePlaceKey(from) === normalizePlaceKey(to)) {
+    return { error: "نقطة الانطلاق والوجهة يجب أن تكونا مختلفتين" };
+  }
+
+  if (date && !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+    return { error: "التاريخ غير صالح" };
+  }
+
+  return {
+    value: {
+      from,
+      to,
+      fromKey: normalizePlaceKey(from),
+      toKey: normalizePlaceKey(to),
+      date,
+      womenOnly: input.womenOnly === true,
+    },
+  };
+}
+
+export function normalizePlaceKey(value) {
+  return String(value ?? "")
+    .trim()
+    .toLocaleLowerCase()
+    .replace(/\s+/g, " ");
+}
+
+// فترات اليوم بساعات المنطقة الزمنية للتطبيق؛ «الليل» يلتف بعد منتصف الليل.
+export const TIME_OF_DAY_RANGES = {
+  morning: [5, 12],
+  afternoon: [12, 17],
+  evening: [17, 22],
+  night: [22, 5],
+};
+
+// يعيد شرط $expr يطابق الرحلات التي تنطلق في إحدى الفترات المطلوبة، أو null.
+export function timeOfDayCondition(value, timezone) {
+  const periods = [
+    ...new Set(
+      String(value ?? "")
+        .split(",")
+        .map((period) => period.trim())
+        .filter((period) => Object.hasOwn(TIME_OF_DAY_RANGES, period)),
+    ),
+  ];
+
+  if (periods.length === 0) {
+    return null;
+  }
+
+  const hour = { $hour: { date: "$date", timezone } };
+  const conditions = periods.map((period) => {
+    const [start, end] = TIME_OF_DAY_RANGES[period];
+    const range = [{ $gte: [hour, start] }, { $lt: [hour, end] }];
+    return start < end ? { $and: range } : { $or: range };
+  });
+
+  return conditions.length === 1 ? conditions[0] : { $or: conditions };
+}
+
+export const REVIEW_ASPECTS = {
+  punctuality: "الالتزام بالوقت",
+  driving: "أسلوب القيادة",
+  cleanliness: "نظافة السيارة",
+};
+
+// تفاصيل التقييم اختيارية؛ ما يُرسل منها يجب أن يكون رقماً صحيحاً من 1 إلى 5.
+export function validateReviewDetails(input) {
+  const details = {};
+
+  if (input === undefined || input === null) {
+    return { value: details };
+  }
+
+  if (typeof input !== "object") {
+    return { error: "تفاصيل التقييم غير صالحة" };
+  }
+
+  for (const aspect of Object.keys(REVIEW_ASPECTS)) {
+    const raw = input[aspect];
+
+    if (raw === undefined || raw === null || raw === "") {
+      continue;
+    }
+
+    const value = Number(raw);
+
+    if (!Number.isInteger(value) || value < 1 || value > 5) {
+      return { error: "تفاصيل التقييم يجب أن تكون بين 1 و5" };
+    }
+
+    details[aspect] = value;
+  }
+
+  return { value: details };
+}
+
+export function validateQuestionText(value) {
+  const text = normalizeText(value, 500);
+
+  if (text.length < 3) {
+    return { error: "اكتب سؤالك (3 أحرف على الأقل)" };
+  }
+
+  return { value: text };
+}
+
+// نقطة الالتقاء المرسلة في المحادثة: إحداثيات صالحة ووصف قصير اختياري.
+export function normalizeMeetingPoint(value) {
+  const location = normalizeLocation(value);
+
+  if (!location) {
+    return null;
+  }
+
+  return { ...location, label: normalizeText(value?.label, 120) };
+}
+
+// رقم دولي لإرسال الرسائل النصية: 09xxxxxxxx السوري يصبح +9639xxxxxxxx.
+export function normalizePhoneNumber(value) {
+  let phone = typeof value === "string" ? value.replace(/[\s()-]/g, "") : "";
+
+  if (phone.startsWith("00")) {
+    phone = `+${phone.slice(2)}`;
+  } else if (/^09\d{8}$/.test(phone)) {
+    phone = `+963${phone.slice(1)}`;
+  }
+
+  return /^\+[1-9]\d{7,14}$/.test(phone) ? phone : "";
+}
+
+export function validateEmergencyContact(input) {
+  const name = normalizeText(input?.name, 80);
+  const rawPhone = normalizeText(input?.phone, 30);
+
+  if (!name && !rawPhone) {
+    return { value: { name: "", phone: "" } };
+  }
+
+  const phone = normalizePhoneNumber(rawPhone);
+
+  if (!name || !phone) {
+    return { error: "اكتب اسم جهة الطوارئ ورقماً صحيحاً مثل 09xxxxxxxx" };
+  }
+
+  return { value: { name, phone } };
+}
+
+export const SUPPORT_CATEGORIES = {
+  account: "الحساب وتسجيل الدخول",
+  booking: "الحجوزات والرحلات",
+  safety: "السلامة أو بلاغ عاجل",
+  payment: "الدفع والأسعار",
+  deletion: "حذف الحساب أو البيانات",
+  other: "أخرى",
+};
+
+export function validateSupportInput(input = {}) {
+  const name = normalizeText(input.name, 80);
+  const email = normalizeEmail(input.email).slice(0, 254);
+  const message = normalizeText(input.message, 2000);
+  const category = Object.hasOwn(SUPPORT_CATEGORIES, input.category)
+    ? input.category
+    : "other";
+
+  if (!name || !email || !message) {
+    return { error: "الاسم والبريد ونص الرسالة مطلوبة" };
+  }
+
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    return { error: "البريد الإلكتروني غير صالح" };
+  }
+
+  if (message.length < 10) {
+    return { error: "اشرح طلبك في 10 أحرف على الأقل" };
+  }
+
+  return { value: { name, email, category, message } };
+}
+
+export function validateAnnouncementInput(input = {}) {
+  const title = normalizeText(input.title, 120);
+  const body = normalizeText(input.body, 600);
+  const level = input.level === "warning" ? "warning" : "info";
+  const endsAt = input.endsAt ? new Date(input.endsAt) : null;
+
+  if (!title) {
+    return { error: "عنوان الإعلان مطلوب" };
+  }
+
+  if (endsAt && (Number.isNaN(endsAt.getTime()) || endsAt <= new Date())) {
+    return { error: "تاريخ انتهاء الإعلان يجب أن يكون في المستقبل" };
+  }
+
+  return {
+    value: { title, body, level, endsAt, notify: input.notify === true },
+  };
+}
+
+export const REPORT_CATEGORIES = {
+  safety: "خطر على السلامة",
+  harassment: "تحرش أو إساءة",
+  "no-show": "لم يحضر أو ألغى في آخر لحظة",
+  fraud: "احتيال أو طلب مال إضافي",
+  profile: "ملف شخصي مزيف أو مخالف",
+  other: "أخرى",
+};
+
+export function normalizeReportCategory(value) {
+  return Object.hasOwn(REPORT_CATEGORIES, value) ? value : "other";
+}
+
+// عبارة يكتبها المستخدم حرفياً قبل حذف حسابه، حتى لا يُحذف بضغطة خاطئة.
+export const DELETE_ACCOUNT_PHRASE = "حذف حسابي";
+
+export function isDeleteConfirmation(value) {
+  return (
+    typeof value === "string" &&
+    value.trim().replace(/\s+/g, " ") === DELETE_ACCOUNT_PHRASE
+  );
 }
 
 export function normalizeGender(value) {

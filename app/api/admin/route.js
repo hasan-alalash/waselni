@@ -6,6 +6,8 @@ import Notification from "@/app/models/Notification";
 import Report from "@/app/models/Report";
 import Review from "@/app/models/Review";
 import Ride from "@/app/models/Ride";
+import SosAlert from "@/app/models/SosAlert";
+import SupportTicket from "@/app/models/SupportTicket";
 import User from "@/app/models/User";
 import { getAdminUser } from "@/app/lib/admin";
 import {
@@ -111,6 +113,33 @@ export async function GET() {
         .limit(50),
     ]);
 
+    // كم بلاغاً سابقاً على كل مبلَّغ عنه: التكرار يرفع أولوية المراجعة.
+    const reportHistory = await Report.aggregate([
+      {
+        $match: {
+          reportedUser: {
+            $in: openReports
+              .map((report) => report.reportedUser?._id)
+              .filter(Boolean),
+          },
+        },
+      },
+      { $group: { _id: "$reportedUser", count: { $sum: 1 } } },
+    ]);
+    const reportCounts = Object.fromEntries(
+      reportHistory.map((row) => [row._id.toString(), row.count]),
+    );
+
+    const openSupport = await SupportTicket.find({ status: "open" })
+      .sort({ createdAt: 1 })
+      .limit(50);
+
+    const openSos = await SosAlert.find({ status: "open" })
+      .populate("user", "name phone emergencyContact")
+      .populate("ride", "from to date status")
+      .sort({ createdAt: -1 })
+      .limit(50);
+
     const days = lastDays(CHART_DAYS);
     const since = new Date(Date.now() - CHART_DAYS * 86400000);
     const [dailyUsers, dailyRides, dailyBookings, bookingStatus, topRoutes] =
@@ -157,8 +186,13 @@ export async function GET() {
         reviews,
         reports: openReports.length,
         pendingVerifications: pendingVerifications.length,
+        sos: openSos.length,
+        support: openSupport.length,
         revenue: revenue[0]?.total || 0,
       },
+      openSos,
+      openSupport,
+      reportCounts,
       pendingVerifications,
       openReports,
       recentReviews,
@@ -276,7 +310,7 @@ export async function PATCH(request) {
     const originError = validateSameOrigin(request);
     if (originError) return originError;
 
-    const rateLimitError = enforceRateLimit(request, "admin");
+    const rateLimitError = await enforceRateLimit(request, "admin");
     if (rateLimitError) return rateLimitError;
 
     await connectDB();
@@ -329,7 +363,37 @@ export async function PATCH(request) {
       outcome = {
         result: await Report.findOneAndUpdate(
           { _id: id, status: "open" },
-          { status: action },
+          {
+            status: action,
+            adminNote: typeof note === "string" ? note.trim().slice(0, 1000) : "",
+            resolvedBy: admin._id,
+            resolvedAt: new Date(),
+          },
+        ),
+      };
+    } else if (resource === "support" && action === "close") {
+      outcome = {
+        result: await SupportTicket.findOneAndUpdate(
+          { _id: id, status: "open" },
+          {
+            status: "closed",
+            adminNote: typeof note === "string" ? note.trim().slice(0, 1000) : "",
+            closedBy: admin._id,
+            closedAt: new Date(),
+          },
+        ),
+      };
+    } else if (resource === "sos" && action === "resolve") {
+      outcome = {
+        result: await SosAlert.findOneAndUpdate(
+          { _id: id, status: "open" },
+          {
+            $set: {
+              status: "resolved",
+              resolvedBy: admin._id,
+              resolvedAt: new Date(),
+            },
+          },
         ),
       };
     } else if (resource === "review" && action === "delete") {

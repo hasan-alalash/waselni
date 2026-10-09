@@ -1,11 +1,18 @@
+import { after } from "next/server";
 import connectDB from "@/app/lib/db";
 import crypto from "node:crypto";
 import Ride from "@/app/models/Ride";
 import { getAuthenticatedUserId } from "@/app/lib/auth";
 import { requireVerifiedEmail } from "@/app/lib/emailVerification";
 import User from "@/app/models/User";
-import { escapeRegex, validateRideInput } from "@/app/lib/validation";
+import {
+  escapeRegex,
+  timeOfDayCondition,
+  validateRideInput,
+} from "@/app/lib/validation";
 import { enforceRateLimit, validateSameOrigin } from "@/app/lib/security";
+import { notifyNewRides } from "@/app/lib/rideAlerts";
+import { STATS_TIMEZONE } from "@/app/lib/stats";
 
 const DEFAULT_PAGE_SIZE = 20;
 const MAX_PAGE_SIZE = 50;
@@ -15,7 +22,7 @@ export async function POST(request) {
     const originError = validateSameOrigin(request);
     if (originError) return originError;
 
-    const rateLimitError = enforceRateLimit(request, "ride");
+    const rateLimitError = await enforceRateLimit(request, "ride");
     if (rateLimitError) return rateLimitError;
 
     await connectDB();
@@ -124,6 +131,15 @@ export async function POST(request) {
 
     const rides = await Ride.insertMany(ridePayloads);
 
+    // تنبيهات المسارات ومتابعو السائق يُبلَّغون بعد الرد حتى لا يتأخر النشر.
+    after(async () => {
+      try {
+        await notifyNewRides(rides);
+      } catch (error) {
+        console.error("[ride-alerts]", error);
+      }
+    });
+
     return Response.json(
       {
         message:
@@ -164,6 +180,9 @@ export async function GET(request) {
     const minPrice = searchParams.get("minPrice");
     const maxPrice = searchParams.get("maxPrice");
     const womenOnly = searchParams.get("womenOnly");
+    const timeOfDay = searchParams.get("timeOfDay");
+    const verifiedOnly = searchParams.get("verified") === "true";
+    const instantOnly = searchParams.get("instant") === "true";
     const sort = searchParams.get("sort") || "date";
     const page = toPositiveInteger(searchParams.get("page")) || 1;
     const limit = Math.min(
@@ -240,6 +259,26 @@ export async function GET(request) {
 
     if (womenOnly === "true") {
       filter.womenOnly = true;
+    }
+
+    if (instantOnly) {
+      filter.bookingMode = "automatic";
+    }
+
+    const timeCondition = timeOfDayCondition(timeOfDay, STATS_TIMEZONE);
+
+    if (timeCondition) {
+      filter.$expr = timeCondition;
+    }
+
+    if (verifiedOnly) {
+      // عدد السائقين الموثّقين صغير مقارنة بالرحلات، فتصفيتهم أولاً أرخص من lookup.
+      filter.driver = {
+        $in: await User.find({
+          isVerifiedDriver: true,
+          status: { $ne: "suspended" },
+        }).distinct("_id"),
+      };
     }
 
     const skip = (page - 1) * limit;

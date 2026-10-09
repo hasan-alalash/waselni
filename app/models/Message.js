@@ -28,6 +28,19 @@ const messageSchema = new mongoose.Schema(
       trim: true,
       maxlength: 2000,
     },
+    // رسالة «نقطة الالتقاء»: النص يبقى وصفاً يظهر في قائمة المحادثات.
+    location: {
+      type: new mongoose.Schema(
+        {
+          lat: { type: Number, required: true },
+          lng: { type: Number, required: true },
+          label: { type: String, default: "", trim: true, maxlength: 120 },
+        },
+        { _id: false },
+      ),
+      default: undefined,
+    },
+
     readAt: {
       type: Date,
       default: null,

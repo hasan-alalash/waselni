@@ -1,4 +1,9 @@
+import { withSentryConfig } from "@sentry/nextjs/config";
+
 const isDev = process.env.NODE_ENV !== "production";
+
+// PostHog يمر عبر /ingest على نطاقنا (منطقة EU افتراضياً).
+const posthogRegion = process.env.NEXT_PUBLIC_POSTHOG_REGION === "us" ? "us" : "eu";
 
 // سياسة بدون nonce حتى تبقى الصفحات الثابتة قابلة للبناء المسبق؛ لذلك يُسمح
 // بالـ inline scripts التي يولدها Next، وتُقيَّد بقية المصادر.
@@ -9,7 +14,8 @@ const contentSecurityPolicy = [
   // بلاطات OpenStreetMap وصور حسابات Google/Apple تأتي من نطاقات متعددة.
   "img-src 'self' data: blob: https:",
   "font-src 'self' data:",
-  `connect-src 'self' https://nominatim.openstreetmap.org https://router.project-osrm.org${isDev ? " ws: wss:" : ""}`,
+  // Sentry وPostHog يمران عبر نطاقنا (tunnel وrewrites) فيكفيهما 'self'.
+  `connect-src 'self' https://nominatim.openstreetmap.org https://router.project-osrm.org https://api.stadiamaps.com${isDev ? " ws: wss:" : ""}`,
   "form-action 'self' https://accounts.google.com https://appleid.apple.com",
   "frame-ancestors 'none'",
   "base-uri 'self'",
@@ -37,6 +43,26 @@ if (!isDev) {
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   poweredByHeader: false,
+  // مطلوب لمسارات PostHog التي تنتهي بشرطة مائلة.
+  skipTrailingSlashRedirect: true,
+  rewrites() {
+    return {
+      beforeFiles: [
+        {
+          source: "/ingest/static/:path*",
+          destination: `https://${posthogRegion}-assets.i.posthog.com/static/:path*`,
+        },
+        {
+          source: "/ingest/:path*",
+          destination: `https://${posthogRegion}.i.posthog.com/:path*`,
+        },
+      ],
+      // الصورة الموجودة في public/uploads تُخدَّم مباشرة؛ غيرها يُقرأ من R2.
+      fallback: [
+        { source: "/uploads/:name", destination: "/api/uploads/:name" },
+      ],
+    };
+  },
   headers() {
     return [
       {
@@ -55,4 +81,15 @@ const nextConfig = {
   },
 };
 
-export default nextConfig;
+// رفع خرائط المصدر يحتاج SENTRY_AUTH_TOKEN وSENTRY_ORG وSENTRY_PROJECT؛ دونها
+// يُبنى التطبيق عادياً وتبقى تقارير الأخطاء تعمل بأسطر مضغوطة.
+export default withSentryConfig(nextConfig, {
+  org: process.env.SENTRY_ORG,
+  project: process.env.SENTRY_PROJECT,
+  authToken: process.env.SENTRY_AUTH_TOKEN,
+  silent: !process.env.CI,
+  widenClientFileUpload: true,
+  sourcemaps: { disable: !process.env.SENTRY_AUTH_TOKEN },
+  tunnelRoute: "/monitoring",
+  telemetry: false,
+});

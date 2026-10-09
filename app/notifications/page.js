@@ -15,6 +15,14 @@ const typeMeta = {
   "ride-updated": { icon: "edit", href: (ride) => `/rides/${ride?._id}` },
   "ride-cancelled": { icon: "alert", href: () => "/bookings" },
   "ride-tracking": { icon: "locate", href: (ride) => `/rides/${ride?._id}` },
+  "ride-alert": { icon: "bellPlus", href: (ride) => `/rides/${ride?._id}` },
+  "favorite-driver": { icon: "heart", href: (ride) => `/rides/${ride?._id}` },
+  "ride-question": {
+    icon: "help",
+    href: (ride) => `/rides/${ride?._id}#questions`,
+  },
+  sos: { icon: "sos", href: () => "/admin" },
+  announcement: { icon: "info", href: () => "/notifications" },
   "driver-verification": {
     icon: "shield",
     href: () => "/driver-verification",

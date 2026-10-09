@@ -33,6 +33,18 @@ const bookingSchema = new mongoose.Schema(
       default: "pending",
     },
 
+    // سبب إلغاء الراكب: مفتاح من cancelReasons.js وملاحظة اختيارية.
+    cancelReason: {
+      type: new mongoose.Schema(
+        {
+          code: { type: String, required: true },
+          note: { type: String, default: "", trim: true, maxlength: 300 },
+        },
+        { _id: false },
+      ),
+      default: undefined,
+    },
+
     statusHistory: [
       {
         status: {

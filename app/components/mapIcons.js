@@ -47,13 +47,25 @@ export function driverIcon({ heading = null, stale = false } = {}) {
 }
 
 // بلاطات OpenStreetMap افتراضياً (تُهدَّأ ألوانها في CSS لتُبرز المسار).
-// يمكن استبدال المزوّد عند النشر من متغيرات البيئة.
+// مع NEXT_PUBLIC_MAP_PROVIDER=stadia تُستخدم بلاطات Stadia، وNEXT_PUBLIC_MAP_TILE_URL
+// يغلب الاثنين لأي مزوّد آخر.
+const STADIA_KEY = process.env.NEXT_PUBLIC_STADIA_API_KEY;
+const STADIA_TILES = `https://tiles.stadiamaps.com/tiles/osm_bright/{z}/{x}/{y}{r}.png${STADIA_KEY ? `?api_key=${STADIA_KEY}` : ""}`;
+const OSM_ATTRIBUTION =
+  '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';
+const useStadia = process.env.NEXT_PUBLIC_MAP_PROVIDER === "stadia";
+
 export const TILE_URL =
   process.env.NEXT_PUBLIC_MAP_TILE_URL ||
-  "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png";
+  (useStadia
+    ? STADIA_TILES
+    : "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png");
 export const TILE_ATTRIBUTION =
   process.env.NEXT_PUBLIC_MAP_TILE_ATTRIBUTION ||
-  '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';
+  (useStadia
+    ? '&copy; <a href="https://stadiamaps.com/">Stadia Maps</a> &copy; <a href="https://openmaptiles.org/">OpenMapTiles</a> ' +
+      OSM_ATTRIBUTION
+    : OSM_ATTRIBUTION);
 
 export const ROUTE_CASING_STYLE = {
   color: "#ffffff",

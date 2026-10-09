@@ -17,6 +17,7 @@ import {
 } from "@/app/components/ui";
 import { formatDateTime, formatPrice } from "@/app/lib/format";
 import { useApi } from "@/app/lib/useApi";
+import { cancelReasonLabel } from "@/app/lib/cancelReasons";
 import ReviewForm from "../ReviewForm";
 
 const tabs = [
@@ -165,6 +166,18 @@ export default function BookingRequestsPage() {
                     </Meta>
                   </div>
                 </div>
+
+                {booking.status === "cancelled" && booking.cancelReason && (
+                  <p className="mt-2 text-sm text-muted">
+                    سبب الإلغاء:{" "}
+                    {booking.cancelReason.code === "other"
+                      ? booking.cancelReason.note
+                      : cancelReasonLabel(booking.cancelReason)}
+                    {booking.cancelReason.code !== "other" &&
+                      booking.cancelReason.note &&
+                      ` · ${booking.cancelReason.note}`}
+                  </p>
+                )}
 
                 {canChat && (passenger.phone || passenger.email) && (
                   <p className="mt-2 text-sm text-muted" dir="ltr">

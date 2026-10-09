@@ -5,6 +5,7 @@ import Notification from "@/app/models/Notification";
 import { getAuthenticatedUserId } from "@/app/lib/auth";
 import { enforceRateLimit, validateSameOrigin } from "@/app/lib/security";
 import { blockedResponse, isBlockedBetween } from "@/app/lib/blocks";
+import { normalizeMeetingPoint } from "@/app/lib/validation";
 
 export async function GET(request, { params }) {
   return handleMessages(request, params, "read");
@@ -14,7 +15,7 @@ export async function POST(request, { params }) {
   const originError = validateSameOrigin(request);
   if (originError) return originError;
 
-  const rateLimitError = enforceRateLimit(request, "booking");
+  const rateLimitError = await enforceRateLimit(request, "message");
   if (rateLimitError) return rateLimitError;
 
   return handleMessages(request, params, "write");
@@ -81,7 +82,23 @@ async function handleMessages(request, params, mode) {
       return Response.json({ messages });
     }
 
-    const { body } = await request.json();
+    const input = await request.json();
+    const location =
+      input.location === undefined
+        ? undefined
+        : normalizeMeetingPoint(input.location);
+
+    if (location === null) {
+      return Response.json(
+        { message: "موقع نقطة الالتقاء غير صالح" },
+        { status: 400 },
+      );
+    }
+
+    // رسالة الموقع تحمل وصفاً نصياً حتى تظهر مفهومة في قائمة المحادثات.
+    const body = location
+      ? `📍 نقطة الالتقاء${location.label ? `: ${location.label}` : ""}`
+      : input.body;
 
     if (typeof body !== "string" || !body.trim() || body.trim().length > 2000) {
       return Response.json({ message: "نص الرسالة غير صالح" }, { status: 400 });
@@ -94,6 +111,7 @@ async function handleMessages(request, params, mode) {
       sender: userId,
       recipient,
       body: body.trim(),
+      location,
     });
 
     // إشعار واحد غير مقروء لكل رحلة يكفي؛ لا يُكرَّر مع كل رسالة.

@@ -19,6 +19,18 @@ const limits = {
   email: { windowMs: 15 * 60 * 1000, max: 5 },
   // السائق يرسل موقعه كل بضع ثوانٍ أثناء الرحلة.
   location: { windowMs: 60 * 1000, max: 40 },
+  message: { windowMs: 60 * 1000, max: 30 },
+  alert: { windowMs: 60 * 60 * 1000, max: 30 },
+  favorite: { windowMs: 60 * 1000, max: 60 },
+  question: { windowMs: 60 * 60 * 1000, max: 20 },
+  share: { windowMs: 60 * 60 * 1000, max: 20 },
+  // زر الطوارئ لا يُقيَّد بشدة: ضغطه مرتين في ذعر يجب ألا يُرفض.
+  sos: { windowMs: 10 * 60 * 1000, max: 10 },
+  // رابط التتبع العام يُستطلع كل بضع ثوانٍ من متصفح العائلة دون حساب.
+  track: { windowMs: 60 * 1000, max: 60 },
+  "phone-code-account": { windowMs: 60 * 60 * 1000, max: 5 },
+  support: { windowMs: 60 * 60 * 1000, max: 5 },
+  "account-delete": { windowMs: 60 * 60 * 1000, max: 5 },
 };
 
 const SWEEP_INTERVAL_MS = 60 * 1000;
@@ -80,8 +92,79 @@ export function getClientAddress(request) {
   return forwarded?.split(",").at(-1)?.trim() || "unknown";
 }
 
+function tooManyRequests(retryAfterMs) {
+  return Response.json(
+    { message: "محاولات كثيرة. حاول مرة أخرى لاحقاً." },
+    {
+      status: 429,
+      headers: {
+        "Retry-After": String(Math.max(1, Math.ceil(retryAfterMs / 1000))),
+      },
+    },
+  );
+}
+
+// العدّاد داخل ذاكرة هذه النسخة من الخادم: يكفي لخادم واحد وللتطوير.
+function memoryHit(key, limit) {
+  const now = Date.now();
+  sweepExpiredBuckets(now);
+  const current = buckets.get(key);
+
+  if (!current || now >= current.resetAt) {
+    buckets.set(key, { count: 1, resetAt: now + limit.windowMs });
+    return { count: 1, retryAfterMs: limit.windowMs };
+  }
+
+  current.count += 1;
+  return { count: current.count, retryAfterMs: current.resetAt - now };
+}
+
+const REDIS_TIMEOUT_MS = 1500;
+let redisFailureLoggedAt = 0;
+
+function redisConfig() {
+  const url = process.env.UPSTASH_REDIS_REST_URL;
+  const token = process.env.UPSTASH_REDIS_REST_TOKEN;
+  return url && token ? { url: url.replace(/\/$/, ""), token } : null;
+}
+
+// عدّاد مشترك بين كل نسخ الخادم عبر Upstash Redis (REST): نافذة ثابتة تبدأ
+// مع أول طلب. PEXPIRE NX لا يمدّد النافذة مع كل طلب لاحق.
+async function redisHit(config, key, limit) {
+  const response = await fetch(`${config.url}/pipeline`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${config.token}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify([
+      ["INCR", `rl:${key}`],
+      ["PEXPIRE", `rl:${key}`, String(limit.windowMs), "NX"],
+      ["PTTL", `rl:${key}`],
+    ]),
+    signal: AbortSignal.timeout(REDIS_TIMEOUT_MS),
+    cache: "no-store",
+  });
+
+  if (!response.ok) {
+    throw new Error(`Upstash HTTP ${response.status}`);
+  }
+
+  const [incr, , ttl] = await response.json();
+
+  if (incr?.error || !Number.isFinite(incr?.result)) {
+    throw new Error(`Upstash: ${incr?.error || "رد غير متوقع"}`);
+  }
+
+  return {
+    count: incr.result,
+    retryAfterMs: ttl?.result > 0 ? ttl.result : limit.windowMs,
+  };
+}
+
 // identity (بريد أو معرّف مستخدم) يجعل الحد خاصاً بالحساب بدل الجهاز.
-export function enforceRateLimit(request, scope, identity) {
+// عند تعطل Redis يُكمل الطلب بالعدّاد المحلي بدل رفض كل المستخدمين.
+export async function enforceRateLimit(request, scope, identity) {
   const limit = limits[scope];
 
   if (!limit) {
@@ -91,29 +174,23 @@ export function enforceRateLimit(request, scope, identity) {
   const key = identity
     ? `${scope}:id:${String(identity).toLowerCase()}`
     : `${scope}:ip:${getClientAddress(request)}`;
-  const now = Date.now();
-  sweepExpiredBuckets(now);
-  const current = buckets.get(key);
+  const config = redisConfig();
+  let hit;
 
-  if (!current || now >= current.resetAt) {
-    buckets.set(key, { count: 1, resetAt: now + limit.windowMs });
-    return null;
+  if (config) {
+    try {
+      hit = await redisHit(config, key, limit);
+    } catch (error) {
+      if (Date.now() - redisFailureLoggedAt > 60 * 1000) {
+        redisFailureLoggedAt = Date.now();
+        console.error("[rate-limit] تعذر الوصول إلى Redis:", error.message);
+      }
+    }
   }
 
-  if (current.count >= limit.max) {
-    return Response.json(
-      { message: "محاولات كثيرة. حاول مرة أخرى لاحقاً." },
-      {
-        status: 429,
-        headers: {
-          "Retry-After": String(Math.ceil((current.resetAt - now) / 1000)),
-        },
-      },
-    );
-  }
+  hit ||= memoryHit(key, limit);
 
-  current.count += 1;
-  return null;
+  return hit.count > limit.max ? tooManyRequests(hit.retryAfterMs) : null;
 }
 
 export function validateSameOrigin(request) {

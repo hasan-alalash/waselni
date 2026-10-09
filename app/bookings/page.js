@@ -4,6 +4,10 @@ import { useState } from "react";
 import Link from "next/link";
 import TripsSwitcher from "@/app/components/TripsSwitcher";
 import ConfirmDialog from "@/app/components/ConfirmDialog";
+import CancelReasonPicker, {
+  emptyCancelReason,
+  isCancelReasonReady,
+} from "@/app/components/CancelReasonPicker";
 import Icon from "@/app/components/Icon";
 import PageSkeleton from "@/app/components/PageSkeleton";
 import Toast from "@/app/components/Toast";
@@ -23,6 +27,7 @@ import {
   formatPrice,
 } from "@/app/lib/format";
 import { useApi } from "@/app/lib/useApi";
+import { cancelReasonLabel } from "@/app/lib/cancelReasons";
 import ReviewForm from "./ReviewForm";
 
 export default function BookingsPage() {
@@ -30,17 +35,28 @@ export default function BookingsPage() {
   // حجز لرحلة حُذفت لاحقاً لا يمكن عرضه.
   const bookings = data?.bookings.filter((booking) => booking.ride);
   const [cancelId, setCancelId] = useState(null);
+  const [cancelReason, setCancelReason] = useState(emptyCancelReason);
   const [working, setWorking] = useState(false);
   const [toast, setToast] = useState({ message: "", type: "success" });
 
+  function openCancel(id) {
+    setCancelReason(emptyCancelReason);
+    setCancelId(id);
+  }
+
   async function cancelBooking() {
+    if (!isCancelReasonReady(cancelReason)) {
+      setToast({ message: "اختر سبب الإلغاء", type: "error" });
+      return;
+    }
+
     setWorking(true);
 
     try {
       const response = await fetch(`/api/bookings/${cancelId}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status: "cancelled" }),
+        body: JSON.stringify({ status: "cancelled", cancelReason }),
       });
       const data = await response.json();
 
@@ -90,7 +106,13 @@ export default function BookingsPage() {
         loading={working}
         onConfirm={cancelBooking}
         onClose={() => setCancelId(null)}
-      />
+      >
+        <CancelReasonPicker
+          kind="passenger"
+          value={cancelReason}
+          onChange={setCancelReason}
+        />
+      </ConfirmDialog>
 
       <PageHeader title="حجوزاتي" subtitle="الرحلات التي حجزت فيها كراكب." />
       <TripsSwitcher />
@@ -202,7 +224,7 @@ export default function BookingsPage() {
                     ) && (
                       <button
                         type="button"
-                        onClick={() => setCancelId(booking._id)}
+                        onClick={() => openCancel(booking._id)}
                         className="btn btn-sm btn-danger-outline"
                       >
                         إلغاء الحجز
@@ -211,12 +233,35 @@ export default function BookingsPage() {
                   </div>
                 )}
 
+                {ride.status === "cancelled" && (
+                  <p className="alert alert-error mt-3">
+                    ألغى السائق هذه الرحلة
+                    {ride.cancelReason
+                      ? `. السبب: ${
+                          ride.cancelReason.code === "other"
+                            ? ride.cancelReason.note
+                            : cancelReasonLabel(ride.cancelReason, "driver")
+                        }`
+                      : "."}
+                  </p>
+                )}
+
+                {booking.status === "cancelled" && booking.cancelReason && (
+                  <p className="mt-3 text-sm text-muted">
+                    سبب إلغائك:{" "}
+                    {booking.cancelReason.code === "other"
+                      ? booking.cancelReason.note
+                      : cancelReasonLabel(booking.cancelReason)}
+                  </p>
+                )}
+
                 {canReview && (
                   <ReviewForm
                     rideId={ride._id}
                     reviewedUserId={driver._id}
                     title="قيّم السائق"
                     placeholder="كيف كانت تجربتك مع السائق؟"
+                    withDetails
                   />
                 )}
 

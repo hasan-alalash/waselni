@@ -251,6 +251,18 @@ export default function RegisterPage() {
           إنشاء حساب عبر Google
         </button>
 
+        <p className="mt-4 text-center text-xs text-muted">
+          بإنشائك حساباً توافق على{" "}
+          <Link href="/terms" className="link">
+            شروط الاستخدام
+          </Link>{" "}
+          و
+          <Link href="/privacy" className="link">
+            سياسة الخصوصية
+          </Link>
+          ، وتؤكد أن عمرك 18 عاماً أو أكثر.
+        </p>
+
         <p className="mt-5 text-center text-sm text-muted">
           لديك حساب؟{" "}
           <Link href="/login" className="link">

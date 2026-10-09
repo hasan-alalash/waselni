@@ -3,9 +3,12 @@ import Ride from "@/app/models/Ride";
 import { getAuthenticatedUserId } from "@/app/lib/auth";
 import Booking from "@/app/models/Booking";
 import User from "@/app/models/User";
-import { validateRideInput } from "@/app/lib/validation";
+import { validateCancelReason, validateRideInput } from "@/app/lib/validation";
 import { validateSameOrigin } from "@/app/lib/security";
 import { notifyRidePassengers } from "@/app/lib/rideNotifications";
+import { getDriverReliability, getReviewBreakdown } from "@/app/lib/driverStats";
+import { DRIVER_CANCEL_REASONS } from "@/app/lib/cancelReasons";
+import Favorite from "@/app/models/Favorite";
 import Review from "@/app/models/Review";
 
 const OPEN_BOOKING_STATUSES = ["pending", "accepted", "waitlisted"];
@@ -22,20 +25,28 @@ export async function GET(request, { params }) {
 
     const ride = await Ride.findById(id).populate(
       "driver",
-      "name rating profileImage city isVerifiedDriver totalRides",
+      "name rating profileImage city isVerifiedDriver totalRides phoneVerified createdAt",
     );
 
     if (!ride) {
       return Response.json({ message: "الرحلة غير موجودة" }, { status: 404 });
     }
 
-    const [reviews, reviewsCount, userId] = await Promise.all([
+    const [
+      reviews,
+      reviewsCount,
+      reliability,
+      ratingBreakdown,
+      userId,
+    ] = await Promise.all([
       Review.find({ reviewedUser: ride.driver._id })
-        .select("rating comment createdAt")
+        .select("rating comment details createdAt")
         .populate("reviewer", "name profileImage")
         .sort({ createdAt: -1 })
         .limit(3),
       Review.countDocuments({ reviewedUser: ride.driver._id }),
+      getDriverReliability(ride.driver._id),
+      getReviewBreakdown(ride.driver._id),
       getAuthenticatedUserId(),
     ]);
 
@@ -49,8 +60,31 @@ export async function GET(request, { params }) {
           }).select("status seats")
         : null;
 
+    const favorites = userId
+      ? await Favorite.find({
+          user: userId,
+          $or: [
+            { kind: "ride", ride: ride._id },
+            { kind: "driver", driver: ride.driver._id },
+          ],
+        })
+          .select("kind")
+          .lean()
+      : [];
+
     return Response.json(
-      { ride, reviews, reviewsCount, viewerBooking },
+      {
+        ride,
+        reviews,
+        reviewsCount,
+        reliability,
+        ratingBreakdown,
+        viewerBooking,
+        viewerFavorites: {
+          ride: favorites.some((favorite) => favorite.kind === "ride"),
+          driver: favorites.some((favorite) => favorite.kind === "driver"),
+        },
+      },
       { status: 200 },
     );
   } catch (error) {
@@ -106,23 +140,48 @@ export async function PATCH(request, { params }) {
     const body = await request.json();
 
     if (body.status === "cancelled") {
-      if (ride.status !== "active") {
+      const reason = validateCancelReason(body.cancelReason, "driver");
+
+      if (reason.error) {
+        return Response.json({ message: reason.error }, { status: 400 });
+      }
+
+      // ذرياً: إلغاءان متزامنان كانا يرسلان إشعارين لكل راكب.
+      const cancelledRide = await Ride.findOneAndUpdate(
+        { _id: ride._id, status: "active" },
+        {
+          $set: {
+            status: "cancelled",
+            cancelReason: reason.value,
+            cancelledAt: new Date(),
+          },
+          $unset: { liveLocation: 1 },
+        },
+        { new: true },
+      );
+
+      if (!cancelledRide) {
         return Response.json(
           { message: "لا يمكن إلغاء هذه الرحلة" },
           { status: 400 },
         );
       }
 
-      ride.status = "cancelled";
-      await ride.save();
-      await Ride.updateOne({ _id: ride._id }, { $unset: { liveLocation: 1 } });
+      const reasonText =
+        reason.value.code === "other"
+          ? reason.value.note
+          : DRIVER_CANCEL_REASONS[reason.value.code];
+
       await notifyRidePassengers(
         ride._id,
         "ride-cancelled",
-        `تم إلغاء الرحلة من ${ride.from} إلى ${ride.to}`,
+        `تم إلغاء الرحلة من ${ride.from} إلى ${ride.to}. السبب: ${reasonText}`,
       );
 
-      return Response.json({ message: "تم إلغاء الرحلة وإشعار الركاب", ride });
+      return Response.json({
+        message: "تم إلغاء الرحلة وإشعار الركاب",
+        ride: cancelledRide,
+      });
     }
 
     // ==========================================

@@ -52,6 +52,10 @@ function ProfileForm() {
     bio: user.bio || "",
     gender: user.gender || "",
   });
+  const [emergencyContact, setEmergencyContact] = useState({
+    name: user.emergencyContact?.name || "",
+    phone: user.emergencyContact?.phone || "",
+  });
   const [privacy, setPrivacy] = useState({
     showEmail: user.privacy?.showEmail !== false,
     showPhone: user.privacy?.showPhone === true,
@@ -79,6 +83,7 @@ function ProfileForm() {
           ...form,
           profileImage: user.profileImage,
           privacy,
+          emergencyContact,
         }),
       });
       const data = await response.json();
@@ -189,6 +194,12 @@ function ProfileForm() {
                   البريد مؤكد
                 </span>
               )}
+              {user.phoneVerified && (
+                <span className="badge badge-green">
+                  <Icon name="phone" size={12} />
+                  الهاتف موثّق
+                </span>
+              )}
             </div>
           </div>
         </div>
@@ -296,6 +307,44 @@ function ProfileForm() {
           <p className="help">{form.bio.length}/500</p>
         </div>
 
+        <fieldset id="emergency" className="scroll-mt-24">
+          <legend className="label">جهة اتصال للطوارئ</legend>
+          <p className="help mb-2 mt-0">
+            يصلها برسالة نصية موقعك ورابط تتبّع رحلتك إن ضغطت زر الطوارئ.
+          </p>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <input
+              value={emergencyContact.name}
+              onChange={(event) =>
+                setEmergencyContact({
+                  ...emergencyContact,
+                  name: event.target.value,
+                })
+              }
+              placeholder="الاسم، مثلاً: أمي"
+              aria-label="اسم جهة الطوارئ"
+              maxLength={80}
+              className="field"
+            />
+            <input
+              type="tel"
+              inputMode="tel"
+              dir="ltr"
+              value={emergencyContact.phone}
+              onChange={(event) =>
+                setEmergencyContact({
+                  ...emergencyContact,
+                  phone: event.target.value,
+                })
+              }
+              placeholder="09xxxxxxxx"
+              aria-label="رقم جهة الطوارئ"
+              maxLength={30}
+              className="field text-start"
+            />
+          </div>
+        </fieldset>
+
         <fieldset>
           <legend className="label">الخصوصية</legend>
           <label className="check">
@@ -329,6 +378,14 @@ function ProfileForm() {
         </button>
       </form>
 
+      <PhoneVerificationCard
+        key={`${user.phone}-${user.phoneVerified}`}
+        phone={user.phone}
+        verified={user.phoneVerified}
+        unsaved={form.phone.trim() !== (user.phone || "")}
+        onVerified={refreshUser}
+      />
+
       <section className="card card-pad mt-3">
         <h2 className="section-title">المظهر</h2>
         <p className="help mb-3 mt-1">«تلقائي» يتبع إعداد هاتفك أو حاسوبك.</p>
@@ -357,6 +414,13 @@ function ProfileForm() {
           icon="user"
           label="ملفي كما يراه الآخرون"
         />
+        <SettingsLink href="/favorites" icon="heart" label="المفضلة" />
+        <SettingsLink
+          href="/alerts"
+          icon="bellPlus"
+          label="تنبيهات الرحلات"
+          hint="أبلغني عند توفر رحلة"
+        />
         <SettingsLink
           href="/change-password"
           icon="lock"
@@ -368,6 +432,9 @@ function ProfileForm() {
           label="نسيت كلمة المرور"
           hint="رمز على بريدك"
         />
+        <SettingsLink href="/help" icon="help" label="المساعدة والدعم" />
+        <SettingsLink href="/privacy" icon="lock" label="سياسة الخصوصية" />
+        <SettingsLink href="/terms" icon="info" label="شروط الاستخدام" />
         <button
           type="button"
           onClick={handleLogout}
@@ -377,7 +444,127 @@ function ProfileForm() {
           تسجيل الخروج
         </button>
       </nav>
+
+      <Link
+        href="/profile/delete"
+        className="mt-3 flex min-h-12 items-center justify-center gap-2 text-sm font-bold text-red-600"
+      >
+        <Icon name="trash" size={17} />
+        حذف حسابي
+      </Link>
     </main>
+  );
+}
+
+// شارة «هاتف موثّق» برمز يصل برسالة نصية إلى الرقم المحفوظ.
+function PhoneVerificationCard({ phone, verified, unsaved, onVerified }) {
+  const [sent, setSent] = useState(false);
+  const [code, setCode] = useState("");
+  const [working, setWorking] = useState(false);
+  const [status, setStatus] = useState({ message: "", type: "info" });
+
+  async function request(method, body) {
+    setWorking(true);
+
+    try {
+      const response = await fetch("/api/profile/phone-verification", {
+        method,
+        headers: { "Content-Type": "application/json" },
+        body: body ? JSON.stringify(body) : undefined,
+      });
+      const data = await response.json();
+      setStatus({
+        message: data.message,
+        type: response.ok ? "success" : "error",
+      });
+      return response.ok;
+    } catch (error) {
+      console.error(error);
+      setStatus({ message: "تعذر الاتصال بالخادم", type: "error" });
+      return false;
+    } finally {
+      setWorking(false);
+    }
+  }
+
+  async function sendCode() {
+    if (await request("POST")) setSent(true);
+  }
+
+  async function confirmCode(event) {
+    event.preventDefault();
+    if (await request("PUT", { code })) onVerified();
+  }
+
+  return (
+    <section className="card card-pad mt-3">
+      <h2 className="section-title flex items-center gap-2">
+        <Icon name="phone" size={19} className="text-brand" />
+        توثيق رقم الهاتف
+      </h2>
+
+      {verified ? (
+        <p className="alert alert-success mt-3 flex items-center gap-2">
+          <Icon name="check" size={17} />
+          رقمك موثّق، وتظهر شارة «هاتف موثّق» على ملفك.
+        </p>
+      ) : !phone ? (
+        <p className="mt-2 text-sm text-muted">
+          أضف رقم هاتفك في المعلومات الشخصية واحفظه، ثم وثّقه برمز يصلك برسالة.
+        </p>
+      ) : (
+        <>
+          <p className="mt-2 text-sm text-muted">
+            الهاتف الموثّق يزيد ثقة الركاب والسائقين بك. سنرسل رمزاً إلى{" "}
+            <b dir="ltr">{phone}</b>.
+          </p>
+          {unsaved && (
+            <p className="alert alert-warning mt-3">
+              احفظ الرقم الجديد أولاً ثم وثّقه.
+            </p>
+          )}
+          {sent ? (
+            <form onSubmit={confirmCode} className="mt-3 flex gap-2">
+              <input
+                value={code}
+                onChange={(event) =>
+                  setCode(event.target.value.replace(/\D/g, "").slice(0, 6))
+                }
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                placeholder="الرمز من 6 أرقام"
+                aria-label="رمز التوثيق"
+                dir="ltr"
+                className="field code-input min-w-0 flex-1"
+              />
+              <button
+                disabled={working || code.length !== 6}
+                className="btn btn-primary"
+              >
+                تأكيد
+              </button>
+            </form>
+          ) : null}
+          <button
+            type="button"
+            onClick={sendCode}
+            disabled={working || unsaved}
+            className={`btn mt-3 ${sent ? "btn-ghost btn-sm" : "btn-primary"}`}
+          >
+            {sent ? "إعادة إرسال الرمز" : "أرسل رمز التوثيق"}
+          </button>
+        </>
+      )}
+
+      {status.message && !verified && (
+        <p
+          className={`alert mt-3 ${status.type === "error" ? "alert-error" : "alert-success"}`}
+          role="status"
+        >
+          {status.message}
+        </p>
+      )}
+    </section>
   );
 }
 

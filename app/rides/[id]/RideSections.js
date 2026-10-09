@@ -1,38 +1,81 @@
 import Link from "next/link";
 import Icon from "@/app/components/Icon";
+import FavoriteButton from "@/app/components/FavoriteButton";
+import TrustBadges, {
+  RatingBreakdown,
+  ReviewDetailsLine,
+} from "@/app/components/TrustBadges";
 import { Avatar, Rating, VerifiedBadge } from "@/app/components/ui";
 import { formatDate, formatDay, formatTime } from "@/app/lib/format";
 import { distanceBetween, formatDistance, formatDuration } from "@/app/lib/geo";
+import { DRIVER_CANCEL_REASONS } from "@/app/lib/cancelReasons";
+import { EMERGENCY_NUMBER, FamilyShare, SosButton } from "./SafetyTools";
 
-// رقم الشرطة في سوريا. عدّله إن نُشر التطبيق في بلد آخر.
-const EMERGENCY_NUMBER = "112";
-
-export function DriverCard({ driver, reviewsCount }) {
+export function DriverCard({
+  driver,
+  reviewsCount,
+  reliability,
+  following,
+  canFollow,
+}) {
   return (
     <section className="card card-pad">
-      <Link href={`/users/${driver._id}`} className="flex items-center gap-3">
-        <Avatar name={driver.name} src={driver.profileImage} size={56} />
-        <span className="min-w-0 flex-1">
-          <span className="flex flex-wrap items-center gap-2">
-            <span className="truncate text-lg font-extrabold">
-              {driver.name}
+      <div className="flex items-center gap-3">
+        <Link
+          href={`/users/${driver._id}`}
+          className="flex min-w-0 flex-1 items-center gap-3"
+        >
+          <Avatar name={driver.name} src={driver.profileImage} size={56} />
+          <span className="min-w-0 flex-1">
+            <span className="flex flex-wrap items-center gap-2">
+              <span className="truncate text-lg font-extrabold">
+                {driver.name}
+              </span>
+              {driver.isVerifiedDriver && <VerifiedBadge compact />}
             </span>
-            {driver.isVerifiedDriver && <VerifiedBadge compact />}
-          </span>
-          <span className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5">
-            <Rating value={driver.rating} count={reviewsCount || undefined} />
-            <span className="text-sm text-muted">
-              {driver.totalRides || 0} رحلة مكتملة
+            <span className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5">
+              <Rating value={driver.rating} count={reviewsCount || undefined} />
             </span>
           </span>
-        </span>
-        <Icon
-          name="arrowForward"
-          size={18}
-          className="flip-ltr text-slate-400"
-        />
-      </Link>
+        </Link>
+        {canFollow ? (
+          <FavoriteButton
+            kind="driver"
+            id={driver._id}
+            initial={following}
+            variant="button"
+          />
+        ) : (
+          <Icon
+            name="arrowForward"
+            size={18}
+            className="flip-ltr text-slate-400"
+          />
+        )}
+      </div>
+      <div className="mt-3">
+        <TrustBadges user={driver} reliability={reliability} />
+      </div>
     </section>
+  );
+}
+
+// يظهر على صفحة رحلة ألغاها سائقها، مع السبب الذي اختاره.
+export function CancelledNotice({ ride }) {
+  if (ride.status !== "cancelled") return null;
+
+  const reason =
+    ride.cancelReason?.code === "other"
+      ? ride.cancelReason.note
+      : DRIVER_CANCEL_REASONS[ride.cancelReason?.code];
+
+  return (
+    <p className="alert alert-error">
+      ألغى السائق هذه الرحلة{reason ? `. السبب: ${reason}` : "."}
+      {ride.cancelReason?.note && ride.cancelReason.code !== "other" && (
+        <span className="mt-1 block text-sm">{ride.cancelReason.note}</span>
+      )}
+    </p>
   );
 }
 
@@ -174,7 +217,7 @@ function Stars({ value }) {
   );
 }
 
-export function ReviewsCard({ driverId, reviews, reviewsCount }) {
+export function ReviewsCard({ driverId, reviews, reviewsCount, breakdown }) {
   return (
     <section className="card card-pad">
       <div className="flex items-center justify-between gap-2">
@@ -188,6 +231,12 @@ export function ReviewsCard({ driverId, reviews, reviewsCount }) {
           </Link>
         )}
       </div>
+
+      {breakdown?.length > 0 && (
+        <div className="mt-3">
+          <RatingBreakdown items={breakdown} />
+        </div>
+      )}
 
       {reviews.length === 0 ? (
         <p className="mt-3 text-sm text-muted">
@@ -213,6 +262,7 @@ export function ReviewsCard({ driverId, reviews, reviewsCount }) {
               {review.comment && (
                 <p className="mt-2 text-sm text-slate-700">{review.comment}</p>
               )}
+              <ReviewDetailsLine details={review.details} />
               <p className="mt-1 text-xs text-muted">
                 {formatDate(review.createdAt)}
               </p>
@@ -287,7 +337,18 @@ export function SummaryCard({ ride }) {
   );
 }
 
-export function SafetyCard({ driver, onShare }) {
+/**
+ * participant: السائق أو راكب مقبول، فتظهر له مشاركة التتبع مع العائلة.
+ * inProgress: الرحلة على وشك الانطلاق أو جارية، فيظهر زر الطوارئ.
+ */
+export function SafetyCard({
+  driver,
+  onShare,
+  ride,
+  participant,
+  inProgress,
+  hasEmergencyContact,
+}) {
   return (
     <section className="card card-pad">
       <h2 className="section-title flex items-center gap-2">
@@ -312,18 +373,37 @@ export function SafetyCard({ driver, onShare }) {
         </li>
       </ul>
 
+      {participant && inProgress && (
+        <div className="mt-4">
+          <SosButton
+            rideId={ride._id}
+            hasEmergencyContact={hasEmergencyContact}
+          />
+        </div>
+      )}
+
+      {participant && ride.status === "active" && (
+        <div className="mt-3">
+          <FamilyShare rideId={ride._id} ride={ride} />
+        </div>
+      )}
+
       <div className="mt-4 grid gap-2 sm:grid-cols-2">
-        <button type="button" onClick={onShare} className="btn btn-secondary">
-          <Icon name="share" size={17} />
-          شارك الرحلة مع من تثق به
-        </button>
-        <a
-          href={`tel:${EMERGENCY_NUMBER}`}
-          className="btn border-red-200 bg-red-50 text-red-700"
-        >
-          <Icon name="phone" size={17} />
-          طوارئ: اتصل بـ {EMERGENCY_NUMBER}
-        </a>
+        {!participant && (
+          <button type="button" onClick={onShare} className="btn btn-secondary">
+            <Icon name="share" size={17} />
+            شارك الرحلة مع من تثق به
+          </button>
+        )}
+        {!(participant && inProgress) && (
+          <a
+            href={`tel:${EMERGENCY_NUMBER}`}
+            className="btn border-red-200 bg-red-50 text-red-700"
+          >
+            <Icon name="phone" size={17} />
+            طوارئ: اتصل بـ {EMERGENCY_NUMBER}
+          </a>
+        )}
       </div>
     </section>
   );

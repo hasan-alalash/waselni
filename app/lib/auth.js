@@ -44,6 +44,37 @@ export async function getAuthenticatedUserId() {
   return userId;
 }
 
+const NEXTAUTH_COOKIES = [
+  "next-auth.session-token",
+  "__Secure-next-auth.session-token",
+  "next-auth.csrf-token",
+  "__Host-next-auth.csrf-token",
+  "next-auth.callback-url",
+  "__Secure-next-auth.callback-url",
+];
+
+// يمسح جلسة التطبيق وجلسة NextAuth معاً. جلسة NextAuth تبقى صالحة 30 يوماً؛
+// لو بقيت لاستطاع من يستخدم الجهاز بعدك فتح /oauth/complete والحصول على جلسة
+// جديدة لحسابك.
+export function clearSessionCookies(response) {
+  response.cookies.set("token", "", {
+    httpOnly: true,
+    expires: new Date(0),
+    path: "/",
+  });
+
+  for (const name of NEXTAUTH_COOKIES) {
+    response.cookies.set(name, "", {
+      httpOnly: true,
+      expires: new Date(0),
+      path: "/",
+      secure: name.startsWith("__"),
+    });
+  }
+
+  return response;
+}
+
 export function setSessionCookie(response, user) {
   const token = jwt.sign(
     { id: user._id, v: user.tokenVersion || 0 },

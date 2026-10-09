@@ -9,7 +9,9 @@ import Toast from "@/app/components/Toast";
 import PageSkeleton from "@/app/components/PageSkeleton";
 import { EmptyState, PageHeader } from "@/app/components/ui";
 import SearchFields from "@/app/components/SearchFields";
+import RideAlertPrompt from "@/app/components/RideAlertPrompt";
 import { saveRecentSearch } from "@/app/lib/recentSearches";
+import { track } from "@/app/lib/analytics";
 
 const RidesOverviewMap = dynamic(
   () => import("@/app/components/RidesOverviewMap"),
@@ -24,8 +26,18 @@ const initialForm = {
   minPrice: "",
   maxPrice: "",
   womenOnly: false,
+  timeOfDay: "",
+  verified: false,
+  instant: false,
   sort: "date",
 };
+
+const timeOfDayOptions = [
+  ["morning", "صباحاً", "5–12"],
+  ["afternoon", "ظهراً", "12–5"],
+  ["evening", "مساءً", "5–10"],
+  ["night", "ليلاً", "10–5"],
+];
 
 export default function RidesPage() {
   return (
@@ -43,6 +55,9 @@ function RidesContent() {
     to: searchParams.get("to") || "",
     date: searchParams.get("date") || "",
     seats: searchParams.get("seats") || "",
+    timeOfDay: searchParams.get("timeOfDay") || "",
+    verified: searchParams.get("verified") === "true",
+    instant: searchParams.get("instant") === "true",
     sort: searchParams.get("sort") || "date",
   }));
   const [rides, setRides] = useState([]);
@@ -125,6 +140,10 @@ function RidesContent() {
   function handleSearch(event) {
     event.preventDefault();
     saveRecentSearch(form);
+    track("ride_search", {
+      has_date: Boolean(form.date),
+      filters: activeFilters,
+    });
     searchRides(form);
   }
 
@@ -132,6 +151,20 @@ function RidesContent() {
     const nextForm = { ...form, sort: event.target.value };
     setForm(nextForm);
     searchRides(nextForm);
+  }
+
+  function toggleTimeOfDay(period) {
+    setForm((currentForm) => {
+      const periods = new Set(currentForm.timeOfDay.split(",").filter(Boolean));
+
+      if (periods.has(period)) {
+        periods.delete(period);
+      } else {
+        periods.add(period);
+      }
+
+      return { ...currentForm, timeOfDay: [...periods].join(",") };
+    });
   }
 
   function handleLoadMore() {
@@ -144,7 +177,11 @@ function RidesContent() {
     form.minPrice,
     form.maxPrice,
     form.womenOnly,
+    form.timeOfDay,
+    form.verified,
+    form.instant,
   ].filter(Boolean).length;
+  const selectedPeriods = form.timeOfDay.split(",").filter(Boolean);
 
   return (
     <main className="page">
@@ -220,6 +257,46 @@ function RidesContent() {
               />
               رحلات نسائية فقط
             </label>
+
+            <fieldset className="col-span-2 sm:col-span-4">
+              <legend className="label">وقت الانطلاق</legend>
+              <div className="flex flex-wrap gap-2">
+                {timeOfDayOptions.map(([value, label, hours]) => {
+                  const active = selectedPeriods.includes(value);
+                  return (
+                    <button
+                      key={value}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => toggleTimeOfDay(value)}
+                      className={`chip ${active ? "chip-active" : ""}`}
+                    >
+                      {label}
+                      <span className="text-xs opacity-75">{hours}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </fieldset>
+
+            <label className="check">
+              <input
+                type="checkbox"
+                name="verified"
+                checked={form.verified}
+                onChange={handleChange}
+              />
+              سائق موثّق فقط
+            </label>
+            <label className="check">
+              <input
+                type="checkbox"
+                name="instant"
+                checked={form.instant}
+                onChange={handleChange}
+              />
+              حجز فوري فقط
+            </label>
           </div>
         )}
 
@@ -292,7 +369,12 @@ function RidesContent() {
           ))}
         </div>
       ) : rides.length === 0 ? (
-        <div className="mt-4">
+        <div className="mt-4 space-y-3">
+          <RideAlertPrompt
+            key={JSON.stringify(results.form)}
+            search={results.form}
+            prominent
+          />
           <EmptyState
             icon="search"
             title="لا توجد رحلات مطابقة"
@@ -311,6 +393,13 @@ function RidesContent() {
             {rides.map((ride) => (
               <RideCard key={ride._id} ride={ride} />
             ))}
+          </div>
+
+          <div className="mt-4">
+            <RideAlertPrompt
+              key={JSON.stringify(results.form)}
+              search={results.form}
+            />
           </div>
 
           {results.page < results.totalPages && (

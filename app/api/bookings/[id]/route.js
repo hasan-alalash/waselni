@@ -7,6 +7,8 @@ import Notification from "@/app/models/Notification";
 import User from "@/app/models/User";
 import { sendExternalNotification } from "@/app/lib/externalNotifications";
 import { validateSameOrigin } from "@/app/lib/security";
+import { validateCancelReason } from "@/app/lib/validation";
+import { PASSENGER_CANCEL_REASONS } from "@/app/lib/cancelReasons";
 
 export async function PATCH(request, { params }) {
   try {
@@ -193,6 +195,12 @@ export async function PATCH(request, { params }) {
         );
       }
 
+      const reason = validateCancelReason(body.cancelReason, "passenger");
+
+      if (reason.error) {
+        return Response.json({ message: reason.error }, { status: 400 });
+      }
+
       // الإلغاء يُحجز ذرياً: طلبات إلغاء متزامنة كانت تعيد المقاعد عدة مرات،
       // وحفظ نسخة قديمة كان يلغي قبولاً تم في نفس اللحظة دون إعادة مقاعده.
       const previousBooking = await Booking.findOneAndUpdate(
@@ -202,7 +210,7 @@ export async function PATCH(request, { params }) {
           status: { $in: ["pending", "accepted", "waitlisted"] },
         },
         {
-          $set: { status: "cancelled" },
+          $set: { status: "cancelled", cancelReason: reason.value },
           $push: { statusHistory: { status: "cancelled", changedBy: userId } },
         },
         { new: false },
@@ -224,12 +232,18 @@ export async function PATCH(request, { params }) {
       }
 
       booking.status = "cancelled";
+      booking.cancelReason = reason.value;
+
+      const reasonText =
+        reason.value.code === "other"
+          ? reason.value.note
+          : PASSENGER_CANCEL_REASONS[reason.value.code];
 
       await Notification.create({
         recipient: ride.driver,
         ride: ride._id,
         type: "booking-status",
-        message: "قام الراكب بإلغاء حجزه",
+        message: `قام الراكب بإلغاء حجزه. السبب: ${reasonText}`,
       });
 
       return Response.json(

@@ -15,7 +15,7 @@ export async function POST(request) {
     const originError = validateSameOrigin(request);
     if (originError) return originError;
 
-    const rateLimitError = enforceRateLimit(request, "password");
+    const rateLimitError = await enforceRateLimit(request, "password");
     if (rateLimitError) return rateLimitError;
 
     await connectDB();
@@ -43,7 +43,7 @@ export async function POST(request) {
       { message: "الرمز غير صحيح أو منتهي. اطلب رمزاً جديداً." },
       { status: 400 },
     );
-    const accountLimitError = enforceRateLimit(request, "code-account", email);
+    const accountLimitError = await enforceRateLimit(request, "code-account", email);
     if (accountLimitError) return accountLimitError;
 
     // تُحجز المحاولة ذرياً قبل مقارنة الرمز؛ القراءة ثم الزيادة في خطوتين كانت

@@ -1,56 +1,35 @@
-import fs from "node:fs/promises";
-import path from "node:path";
+import { deleteObject, getObject, putObject } from "@/app/lib/storage";
 
-// خارج public عمداً: صور الرخص لا تُخدَّم كملفات ثابتة.
-const DOCUMENTS_DIRECTORY = path.join(
-  process.cwd(),
-  "storage",
-  "driver-documents",
-);
+// صور الرخص في مجلد خاص غير منشور (محلياً أو في R2)؛ تُعرض للمدير وصاحبها
+// فقط عبر /api/driver-verification/document.
+const FOLDER = "driver-documents";
 
-const contentTypes = {
-  ".jpg": "image/jpeg",
-  ".png": "image/png",
-  ".webp": "image/webp",
-};
-
-function resolveDocumentPath(fileName) {
+function keyFor(fileName) {
   // اسم الملف يأتي من قاعدة البيانات، ومع ذلك يُمنع أي مسار خارج المجلد.
-  if (!/^[\w-]+\.(jpg|png|webp)$/.test(fileName)) {
-    return null;
-  }
-
-  return path.join(DOCUMENTS_DIRECTORY, fileName);
+  return /^[\w-]+\.(jpg|png|webp)$/.test(fileName || "")
+    ? `${FOLDER}/${fileName}`
+    : null;
 }
 
 export async function saveDriverDocument(fileName, buffer) {
-  await fs.mkdir(DOCUMENTS_DIRECTORY, { recursive: true });
-  await fs.writeFile(path.join(DOCUMENTS_DIRECTORY, fileName), buffer, {
-    flag: "wx",
-  });
+  const key = keyFor(fileName);
+
+  if (!key) {
+    throw new Error("Invalid driver document name");
+  }
+
+  await putObject(key, buffer);
 }
 
 export async function readDriverDocument(fileName) {
-  const filePath = resolveDocumentPath(fileName);
-
-  if (!filePath) {
-    return null;
-  }
-
-  try {
-    return {
-      buffer: await fs.readFile(filePath),
-      contentType: contentTypes[path.extname(fileName)],
-    };
-  } catch {
-    return null;
-  }
+  const key = keyFor(fileName);
+  return key ? getObject(key) : null;
 }
 
 export async function deleteDriverDocument(fileName) {
-  const filePath = fileName ? resolveDocumentPath(fileName) : null;
+  const key = keyFor(fileName);
 
-  if (filePath) {
-    await fs.rm(filePath, { force: true });
+  if (key) {
+    await deleteObject(key);
   }
 }

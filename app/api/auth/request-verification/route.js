@@ -9,7 +9,7 @@ export async function POST(request) {
     const originError = validateSameOrigin(request);
     if (originError) return originError;
 
-    const rateLimitError = enforceRateLimit(request, "email");
+    const rateLimitError = await enforceRateLimit(request, "email");
     if (rateLimitError) return rateLimitError;
 
     await connectDB();

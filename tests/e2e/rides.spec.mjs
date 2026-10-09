@@ -37,13 +37,14 @@ test.beforeEach(async ({ page }) => {
 
 test("searches rides and renders a result card", async ({ page }) => {
   await page.goto("/rides");
-  await page.getByPlaceholder("من").fill("حلب");
-  await page.getByPlaceholder("إلى").fill("دمشق");
+  await page.getByPlaceholder("مدينة أو حي الانطلاق").fill("حلب");
+  await page.getByPlaceholder("مدينة أو حي الوصول").fill("دمشق");
   await page.getByRole("button", { name: "بحث عن الرحلات" }).click();
-  await expect(
-    page.getByRole("link", { name: "رحلة من حلب إلى دمشق" }),
-  ).toBeVisible();
-  await expect(page.getByText("150 ل.س")).toBeVisible();
+  const card = page.locator(`a[href="/rides/${ride._id}"]`);
+  await expect(card).toBeVisible();
+  await expect(card.getByText("150 ل.س")).toBeVisible();
+  // البحث بمسار كامل يعرض «أبلغني عند توفر رحلة» تحت النتائج.
+  await expect(page.getByRole("button", { name: "أبلغني" })).toBeVisible();
 });
 
 test("submits a booking from ride details", async ({ page }) => {
@@ -59,6 +60,10 @@ test("submits a booking from ride details", async ({ page }) => {
   });
 
   await page.goto(`/rides/${ride._id}`);
-  await page.getByRole("button", { name: "حجز مقعد" }).click();
+  await page.getByRole("button", { name: "حجز مقعد" }).first().click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "تأكيد الحجز" })
+    .click();
   await expect(page.getByText("تم إرسال طلب الحجز بنجاح")).toBeVisible();
 });

@@ -4,18 +4,19 @@ import Report from "@/app/models/Report";
 import User from "@/app/models/User";
 import { getAuthenticatedUserId } from "@/app/lib/auth";
 import { enforceRateLimit, validateSameOrigin } from "@/app/lib/security";
+import { normalizeReportCategory } from "@/app/lib/validation";
 
 export async function POST(request) {
   try {
     const originError = validateSameOrigin(request);
     if (originError) return originError;
 
-    const rateLimitError = enforceRateLimit(request, "report");
+    const rateLimitError = await enforceRateLimit(request, "report");
     if (rateLimitError) return rateLimitError;
 
     await connectDB();
     const reporter = await getAuthenticatedUserId();
-    const { reportedUserId, reason } = await request.json();
+    const { reportedUserId, reason, category } = await request.json();
 
     if (!reporter) {
       return Response.json(
@@ -57,7 +58,8 @@ export async function POST(request) {
     await Report.create({
       reporter,
       reportedUser: reportedUserId,
-      reason: reason.trim(),
+      category: normalizeReportCategory(category),
+      reason: reason.trim().slice(0, 1000),
     });
 
     return Response.json({ message: "تم إرسال البلاغ" }, { status: 201 });

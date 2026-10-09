@@ -409,6 +409,20 @@
     background: var(--tint-red);
   }
 
+  /* قوائم الصفحات القانونية. */
+  .legal ul {
+    list-style: disc;
+    padding-inline-start: 1.25rem;
+  }
+
+  .legal li + li {
+    margin-top: 0.35rem;
+  }
+
+  .site-footer nav a:hover {
+    color: var(--brand);
+  }
+
   .link {
     color: var(--brand);
     font-weight: 700;

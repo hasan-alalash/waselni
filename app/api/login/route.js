@@ -15,7 +15,7 @@ export async function POST(request) {
     const originError = validateSameOrigin(request);
     if (originError) return originError;
 
-    const rateLimitError = enforceRateLimit(request, "login");
+    const rateLimitError = await enforceRateLimit(request, "login");
     if (rateLimitError) return rateLimitError;
 
     await connectDB();
@@ -37,7 +37,7 @@ export async function POST(request) {
 
     const { email, password } = validation.value;
 
-    const accountLimitError = enforceRateLimit(request, "login-account", email);
+    const accountLimitError = await enforceRateLimit(request, "login-account", email);
     if (accountLimitError) return accountLimitError;
 
     const user = await User.findOne({ email });

@@ -2,13 +2,19 @@ import connectDB from "@/app/lib/db";
 import User from "@/app/models/User";
 import { getAuthenticatedUserId } from "@/app/lib/auth";
 import { validateSameOrigin } from "@/app/lib/security";
-import { normalizeGender, profileImagePattern } from "@/app/lib/validation";
+import {
+  normalizeGender,
+  profileImagePattern,
+  validateEmergencyContact,
+} from "@/app/lib/validation";
 
 // حقول داخلية لا تُرسل إلى المتصفح.
 const PRIVATE_USER_FIELDS =
   "-password -tokenVersion -blockedUsers " +
   "-passwordResetTokenHash -passwordResetExpires -passwordResetAttempts " +
   "-emailVerificationTokenHash -emailVerificationExpires -emailVerificationAttempts " +
+  "-phoneVerificationTokenHash -phoneVerificationExpires -phoneVerificationAttempts " +
+  "-accountDeletionTokenHash -accountDeletionExpires -accountDeletionAttempts " +
   "-driverVerification.licenseImage";
 
 export async function GET() {
@@ -112,6 +118,18 @@ export async function PATCH(request) {
       );
     }
 
+    const emergencyContact =
+      body.emergencyContact === undefined
+        ? null
+        : validateEmergencyContact(body.emergencyContact);
+
+    if (emergencyContact?.error) {
+      return Response.json(
+        { message: emergencyContact.error },
+        { status: 400 },
+      );
+    }
+
     const user = await User.findById(userId);
 
     if (!user) {
@@ -123,6 +141,17 @@ export async function PATCH(request) {
           status: 404,
         },
       );
+    }
+
+    // التوثيق يخص الرقم نفسه؛ رقم جديد يحتاج توثيقاً جديداً.
+    if (phone !== user.phone) {
+      user.phoneVerified = false;
+      user.phoneVerificationTokenHash = "";
+      user.phoneVerificationExpires = null;
+    }
+
+    if (emergencyContact) {
+      user.emergencyContact = emergencyContact.value;
     }
 
     user.name = name;

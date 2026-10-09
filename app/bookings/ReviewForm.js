@@ -2,16 +2,53 @@
 
 import { useEffect, useState } from "react";
 import Icon from "@/app/components/Icon";
+import { REVIEW_ASPECTS } from "@/app/lib/validation";
 
 const ratingLabels = ["", "سيئ", "مقبول", "جيد", "جيد جداً", "ممتاز"];
+
+function StarsInput({ value, onChange, label, size = 30 }) {
+  return (
+    <div
+      className="flex items-center gap-1"
+      role="radiogroup"
+      aria-label={label}
+    >
+      {[1, 2, 3, 4, 5].map((star) => (
+        <button
+          key={star}
+          type="button"
+          role="radio"
+          aria-checked={value === star}
+          aria-label={`${star} من 5`}
+          onClick={() => onChange(star)}
+          className={`flex items-center justify-center ${size > 24 ? "h-11 w-10" : "h-9 w-8"}`}
+        >
+          <Icon
+            name="star"
+            size={size}
+            filled={star <= value}
+            className={star <= value ? "text-amber-400" : "text-slate-300"}
+          />
+        </button>
+      ))}
+      {value > 0 && size > 24 && (
+        <span className="ms-2 text-sm font-bold text-muted">
+          {ratingLabels[value]}
+        </span>
+      )}
+    </div>
+  );
+}
 
 export default function ReviewForm({
   rideId,
   reviewedUserId,
   title = "تقييم السائق",
   placeholder = "اكتب تجربتك مع السائق...",
+  withDetails = false,
 }) {
   const [rating, setRating] = useState(5);
+  const [details, setDetails] = useState({});
   const [comment, setComment] = useState("");
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
@@ -59,7 +96,13 @@ export default function ReviewForm({
       const response = await fetch("/api/reviews", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ rideId, reviewedUserId, rating, comment }),
+        body: JSON.stringify({
+          rideId,
+          reviewedUserId,
+          rating,
+          comment,
+          ...(withDetails ? { details } : {}),
+        }),
       });
       const data = await response.json();
 
@@ -94,33 +137,31 @@ export default function ReviewForm({
     <form onSubmit={handleSubmit} className="panel mt-4 space-y-3">
       <p className="font-extrabold">{title}</p>
 
-      <div
-        className="flex items-center gap-1"
-        role="radiogroup"
-        aria-label="التقييم"
-      >
-        {[1, 2, 3, 4, 5].map((value) => (
-          <button
-            key={value}
-            type="button"
-            role="radio"
-            aria-checked={rating === value}
-            aria-label={`${value} من 5`}
-            onClick={() => setRating(value)}
-            className="flex h-11 w-10 items-center justify-center"
-          >
-            <Icon
-              name="star"
-              size={30}
-              filled={value <= rating}
-              className={value <= rating ? "text-amber-400" : "text-slate-300"}
-            />
-          </button>
-        ))}
-        <span className="ms-2 text-sm font-bold text-muted">
-          {ratingLabels[rating]}
-        </span>
-      </div>
+      <StarsInput value={rating} onChange={setRating} label="التقييم العام" />
+
+      {withDetails && (
+        <fieldset className="space-y-1">
+          <legend className="text-sm font-bold text-muted">
+            قيّم بالتفصيل (اختياري)
+          </legend>
+          {Object.entries(REVIEW_ASPECTS).map(([aspect, label]) => (
+            <div
+              key={aspect}
+              className="flex flex-wrap items-center justify-between gap-x-3"
+            >
+              <span className="text-sm font-bold">{label}</span>
+              <StarsInput
+                value={details[aspect] || 0}
+                onChange={(value) =>
+                  setDetails((current) => ({ ...current, [aspect]: value }))
+                }
+                label={label}
+                size={22}
+              />
+            </div>
+          ))}
+        </fieldset>
+      )}
 
       <textarea
         value={comment}

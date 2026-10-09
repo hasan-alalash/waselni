@@ -18,12 +18,18 @@ import AdminSkeleton from "./AdminSkeleton";
 import BookingsTab from "./BookingsTab";
 import RidesTab from "./RidesTab";
 import UsersTab from "./UsersTab";
+import SupportTab from "./SupportTab";
+import AnnouncementsTab from "./AnnouncementsTab";
+import { REPORT_CATEGORIES } from "@/app/lib/validation";
 import { Action, Empty, Row } from "./adminUi";
 
 const tabs = [
   ["overview", "نظرة عامة"],
+  ["sos", "الطوارئ"],
   ["verifications", "طلبات التوثيق"],
   ["reports", "البلاغات"],
+  ["support", "الدعم"],
+  ["announcements", "الإعلانات"],
   ["users", "المستخدمون"],
   ["rides", "الرحلات"],
   ["bookings", "الحجوزات"],
@@ -46,6 +52,10 @@ const actionLabels = {
   cancel: "إلغاء",
   reviewed: "مراجعة بلاغ",
   dismissed: "تجاهل بلاغ",
+  resolve: "إغلاق طلب طوارئ",
+  close: "إغلاق رسالة دعم",
+  announce: "نشر إعلان",
+  "end-announcement": "إيقاف إعلان",
 };
 
 const resourceLabels = {
@@ -55,6 +65,9 @@ const resourceLabels = {
   report: "بلاغ",
   review: "تقييم",
   verification: "توثيق سائق",
+  sos: "طوارئ",
+  support: "رسالة دعم",
+  announcement: "إعلان",
 };
 
 export default function AdminDashboard() {
@@ -66,6 +79,7 @@ export default function AdminDashboard() {
   const [rejecting, setRejecting] = useState(null);
   const [rejectNote, setRejectNote] = useState("");
   const [usersFilter, setUsersFilter] = useState("");
+  const [reportNotes, setReportNotes] = useState({});
 
   // ينفّذ إجراء المدير ويعيد true عند نجاحه ليحدّث التبويب قائمته.
   async function takeAction(resource, id, action, note) {
@@ -108,6 +122,8 @@ export default function AdminDashboard() {
 
   const { stats } = data;
   const counts = {
+    sos: stats.sos,
+    support: stats.support,
     verifications: stats.pendingVerifications,
     reports: stats.reports,
     users: stats.emailRequests,
@@ -178,8 +194,22 @@ export default function AdminDashboard() {
       <div className="mt-4 space-y-2">
         {tab === "overview" && (
           <>
+            {stats.sos > 0 && (
+              <button
+                type="button"
+                onClick={() => setTab("sos")}
+                className="btn btn-danger btn-block justify-start"
+              >
+                <Icon name="sos" size={20} />
+                <span className="flex-1 text-start">
+                  {stats.sos} طلب طوارئ مفتوح، راجعه الآن
+                </span>
+                <Icon name="arrowForward" size={18} className="flip-ltr" />
+              </button>
+            )}
             {(stats.pendingVerifications > 0 ||
               stats.reports > 0 ||
+              stats.support > 0 ||
               stats.emailRequests > 0) && (
               <div className="grid gap-2 sm:grid-cols-2">
                 {stats.emailRequests > 0 && (
@@ -220,6 +250,19 @@ export default function AdminDashboard() {
                     <Icon name="alert" size={20} />
                     <span className="flex-1">
                       {stats.reports} بلاغ مفتوح بانتظار المراجعة
+                    </span>
+                    <Icon name="arrowForward" size={18} className="flip-ltr" />
+                  </button>
+                )}
+                {stats.support > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setTab("support")}
+                    className="alert alert-info flex items-center gap-3 text-start font-bold"
+                  >
+                    <Icon name="help" size={20} />
+                    <span className="flex-1">
+                      {stats.support} رسالة دعم بانتظار الرد
                     </span>
                     <Icon name="arrowForward" size={18} className="flip-ltr" />
                   </button>
@@ -396,6 +439,68 @@ export default function AdminDashboard() {
             ))
           ))}
 
+        {tab === "sos" &&
+          (data.openSos.length === 0 ? (
+            <Empty text="لا توجد طلبات طوارئ مفتوحة." />
+          ) : (
+            data.openSos.map((sos) => (
+              <div key={sos._id} className="card card-pad border-red-200">
+                <p className="flex flex-wrap items-center gap-2 font-extrabold text-red-700">
+                  <Icon name="sos" size={18} />
+                  {sos.user?.name || "مستخدم محذوف"} (
+                  {sos.role === "driver" ? "سائق" : "راكب"})
+                  <span className="text-sm font-medium text-muted">
+                    {formatDateTime(sos.createdAt)}
+                  </span>
+                </p>
+                {sos.ride && (
+                  <p className="mt-1 text-sm">
+                    <Link href={`/rides/${sos.ride._id}`} className="link">
+                      {sos.ride.from} ← {sos.ride.to}
+                    </Link>{" "}
+                    · {formatDateTime(sos.ride.date)}
+                  </p>
+                )}
+                <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm">
+                  {sos.user?.phone && (
+                    <a href={`tel:${sos.user.phone}`} className="link" dir="ltr">
+                      {sos.user.phone}
+                    </a>
+                  )}
+                  {sos.user?.emergencyContact?.phone && (
+                    <span>
+                      جهة الطوارئ: {sos.user.emergencyContact.name}{" "}
+                      <a
+                        href={`tel:${sos.user.emergencyContact.phone}`}
+                        className="link"
+                        dir="ltr"
+                      >
+                        {sos.user.emergencyContact.phone}
+                      </a>
+                    </span>
+                  )}
+                  {sos.location && (
+                    <a
+                      href={`https://www.openstreetmap.org/?mlat=${sos.location.lat}&mlon=${sos.location.lng}#map=17/${sos.location.lat}/${sos.location.lng}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="link"
+                    >
+                      الموقع على الخريطة
+                    </a>
+                  )}
+                </div>
+                <div className="mt-3">
+                  <Action
+                    disabled={working}
+                    label="تمت المعالجة"
+                    onClick={() => takeAction("sos", sos._id, "resolve")}
+                  />
+                </div>
+              </div>
+            ))
+          ))}
+
         {tab === "reports" &&
           (data.openReports.length === 0 ? (
             <Empty text="لا توجد بلاغات مفتوحة." />
@@ -403,8 +508,28 @@ export default function AdminDashboard() {
             data.openReports.map((report) => {
               const reported = report.reportedUser;
 
+              const history = reported
+                ? data.reportCounts?.[reported._id] || 1
+                : 0;
+              const note = reportNotes[report._id] || "";
+
               return (
-                <div key={report._id} className="card card-pad">
+                <div
+                  key={report._id}
+                  className={`card card-pad ${report.category === "safety" ? "border-red-200" : ""}`}
+                >
+                  <div className="mb-2 flex flex-wrap gap-1.5">
+                    <span
+                      className={`badge ${["safety", "harassment"].includes(report.category) ? "badge-red" : "badge-blue"}`}
+                    >
+                      {REPORT_CATEGORIES[report.category] || "أخرى"}
+                    </span>
+                    {history > 1 && (
+                      <span className="badge badge-amber">
+                        {history} بلاغات على هذا المستخدم
+                      </span>
+                    )}
+                  </div>
                   <p className="text-sm text-muted">
                     {report.reporter?.name || "مستخدم محذوف"} يبلّغ عن{" "}
                     {reported ? (
@@ -419,19 +544,32 @@ export default function AdminDashboard() {
                   <p className="mt-2 whitespace-pre-line font-bold">
                     {report.reason}
                   </p>
+                  <input
+                    value={note}
+                    onChange={(event) =>
+                      setReportNotes({
+                        ...reportNotes,
+                        [report._id]: event.target.value,
+                      })
+                    }
+                    placeholder="ملاحظة القرار (تُحفظ في السجل)"
+                    aria-label="ملاحظة قرار البلاغ"
+                    maxLength={1000}
+                    className="field mt-3"
+                  />
                   <div className="mt-3 flex flex-wrap gap-2">
                     <Action
                       disabled={working}
                       label="تمت المراجعة"
                       onClick={() =>
-                        takeAction("report", report._id, "reviewed")
+                        takeAction("report", report._id, "reviewed", note)
                       }
                     />
                     <Action
                       disabled={working}
                       label="تجاهل"
                       onClick={() =>
-                        takeAction("report", report._id, "dismissed")
+                        takeAction("report", report._id, "dismissed", note)
                       }
                     />
                     {reported?.status === "active" &&
@@ -458,6 +596,7 @@ export default function AdminDashboard() {
                                     "report",
                                     report._id,
                                     "reviewed",
+                                    note || "عُلّق الحساب",
                                   );
                                 }
                               },
@@ -470,6 +609,16 @@ export default function AdminDashboard() {
               );
             })
           ))}
+
+        {tab === "support" && (
+          <SupportTab
+            tickets={data.openSupport}
+            working={working}
+            takeAction={takeAction}
+          />
+        )}
+
+        {tab === "announcements" && <AnnouncementsTab onToast={setToast} />}
 
         {tab === "users" && (
           <UsersTab

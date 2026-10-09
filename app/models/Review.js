@@ -32,6 +32,13 @@ const reviewSchema = new mongoose.Schema(
       default: "",
       trim: true,
     },
+
+    // تقييم تفصيلي اختياري يكتبه الراكب للسائق.
+    details: {
+      punctuality: { type: Number, min: 1, max: 5 },
+      driving: { type: Number, min: 1, max: 5 },
+      cleanliness: { type: Number, min: 1, max: 5 },
+    },
   },
   {
     timestamps: true,

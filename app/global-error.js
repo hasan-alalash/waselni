@@ -1,11 +1,13 @@
 "use client";
 
 import { useEffect } from "react";
+import * as Sentry from "@sentry/nextjs";
 
 // يستبدل القالب الجذري عند فشله، لذلك يعرّف html و body وتنسيقه بنفسه.
 export default function GlobalError({ error, retry }) {
   useEffect(() => {
     console.error(error);
+    Sentry.captureException(error);
   }, [error]);
 
   return (

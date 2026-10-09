@@ -51,6 +51,9 @@ export default function Navbar() {
     { href: "/bookings", label: t("myBookings"), icon: "ticket" },
     { href: "/messages", label: "الرسائل", icon: "message" },
     { href: "/bookings/requests", label: t("requests"), icon: "inbox" },
+    { href: "/favorites", label: "المفضلة", icon: "heart" },
+    { href: "/alerts", label: "تنبيهات الرحلات", icon: "bellPlus" },
+    { href: "/help", label: "المساعدة", icon: "help" },
     { href: "/driver-verification", label: t("verification"), icon: "shield" },
     { href: "/profile", label: t("profile"), icon: "user" },
   ];

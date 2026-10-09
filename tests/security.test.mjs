@@ -33,16 +33,16 @@ test("image validation checks file signatures, not only MIME types", () => {
   assert.equal(hasValidImageSignature(fakePng, "image/png"), false);
 });
 
-test("login rate limit returns 429 after the configured threshold", () => {
+test("login rate limit returns 429 after the configured threshold", async () => {
   const request = new Request("http://localhost:3000/api/login", {
     headers: { "x-forwarded-for": "security-test-client" },
   });
 
   for (let attempt = 0; attempt < 10; attempt += 1) {
-    assert.equal(enforceRateLimit(request, "login"), null);
+    assert.equal(await enforceRateLimit(request, "login"), null);
   }
 
-  assert.equal(enforceRateLimit(request, "login")?.status, 429);
+  assert.equal((await enforceRateLimit(request, "login"))?.status, 429);
 });
 
 test("email codes are 6 digits and only match their own user and purpose", () => {
@@ -57,7 +57,7 @@ test("email codes are 6 digits and only match their own user and purpose", () =>
   assert.equal(isEmailCodeMatch("", "user-1", "verify", code), false);
 });
 
-test("rate-limit key ignores client-spoofed X-Forwarded-For entries", () => {
+test("rate-limit key ignores client-spoofed X-Forwarded-For entries", async () => {
   // العميل يكتب أول القيم؛ البروكسي يضيف آخرها. تغيير الأولى لا يمنح حداً جديداً.
   const requestFrom = (spoofed) =>
     new Request("http://localhost:3000/api/login", {
@@ -68,32 +68,32 @@ test("rate-limit key ignores client-spoofed X-Forwarded-For entries", () => {
 
   for (let attempt = 0; attempt < 10; attempt += 1) {
     assert.equal(
-      enforceRateLimit(requestFrom(`10.0.0.${attempt}`), "password"),
+      await enforceRateLimit(requestFrom(`10.0.0.${attempt}`), "password"),
       null,
     );
   }
 
   assert.equal(
-    enforceRateLimit(requestFrom("10.0.0.99"), "password")?.status,
+    (await enforceRateLimit(requestFrom("10.0.0.99"), "password"))?.status,
     429,
   );
 });
 
-test("per-account limits hold across different client addresses", () => {
+test("per-account limits hold across different client addresses", async () => {
   const email = `victim-${Date.now()}@example.com`;
 
   for (let attempt = 0; attempt < 10; attempt += 1) {
     const request = new Request("http://localhost:3000/api/login", {
       headers: { "x-forwarded-for": `198.51.100.${attempt}` },
     });
-    assert.equal(enforceRateLimit(request, "login-account", email), null);
+    assert.equal(await enforceRateLimit(request, "login-account", email), null);
   }
 
   const fresh = new Request("http://localhost:3000/api/login", {
     headers: { "x-forwarded-for": "192.0.2.200" },
   });
   assert.equal(
-    enforceRateLimit(fresh, "login-account", email.toUpperCase())?.status,
+    (await enforceRateLimit(fresh, "login-account", email.toUpperCase()))?.status,
     429,
   );
 });
@@ -133,4 +133,52 @@ test("profile image path must be exactly an upload of the same user", () => {
     pattern.test(`https://evil.example/profile-${userId}-${uuid}.jpg`),
     false,
   );
+});
+
+test("rate limit is shared through Upstash Redis when configured", async () => {
+  const counters = new Map();
+  const originalFetch = globalThis.fetch;
+  process.env.UPSTASH_REDIS_REST_URL = "https://redis.example";
+  process.env.UPSTASH_REDIS_REST_TOKEN = "token";
+
+  // Redis وهمي ينفّذ INCR وPTTL كما يفعل Upstash.
+  globalThis.fetch = async (url, options) => {
+    assert.equal(url, "https://redis.example/pipeline");
+    assert.equal(options.headers.Authorization, "Bearer token");
+    const [[, key]] = JSON.parse(options.body);
+    counters.set(key, (counters.get(key) || 0) + 1);
+    return Response.json([
+      { result: counters.get(key) },
+      { result: 1 },
+      { result: 30000 },
+    ]);
+  };
+
+  try {
+    const request = new Request("http://localhost:3000/api/register", {
+      headers: { "x-forwarded-for": "redis-test-client" },
+    });
+
+    for (let attempt = 0; attempt < 10; attempt += 1) {
+      assert.equal(await enforceRateLimit(request, "register"), null);
+    }
+
+    const blocked = await enforceRateLimit(request, "register");
+    assert.equal(blocked?.status, 429);
+    assert.equal(blocked.headers.get("Retry-After"), "30");
+    assert.equal(counters.get("rl:register:ip:redis-test-client"), 11);
+
+    // تعطل Redis لا يرفض الطلبات: يُكمل الحد بعدّاد الذاكرة.
+    globalThis.fetch = async () => {
+      throw new Error("down");
+    };
+    const fresh = new Request("http://localhost:3000/api/register", {
+      headers: { "x-forwarded-for": "redis-down-client" },
+    });
+    assert.equal(await enforceRateLimit(fresh, "register"), null);
+  } finally {
+    globalThis.fetch = originalFetch;
+    delete process.env.UPSTASH_REDIS_REST_URL;
+    delete process.env.UPSTASH_REDIS_REST_TOKEN;
+  }
 });
