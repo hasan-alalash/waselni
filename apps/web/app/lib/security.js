@@ -37,6 +37,7 @@ const limits = {
   "mobile-login": { windowMs: 15 * 60 * 1000, max: 100 },
   "mobile-register": { windowMs: 60 * 60 * 1000, max: 50 },
   "mobile-refresh": { windowMs: 15 * 60 * 1000, max: 600 },
+  device: { windowMs: 60 * 60 * 1000, max: 30 },
 };
 
 const SWEEP_INTERVAL_MS = 60 * 1000;

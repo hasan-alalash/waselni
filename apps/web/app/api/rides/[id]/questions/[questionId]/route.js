@@ -1,7 +1,7 @@
 import connectDB from "@/app/lib/db";
 import Ride from "@/app/models/Ride";
 import RideQuestion from "@/app/models/RideQuestion";
-import Notification from "@/app/models/Notification";
+import { notify } from "@/app/lib/notify";
 import { getAuthenticatedUserId } from "@/app/lib/auth";
 import { validateSameOrigin } from "@/app/lib/security";
 import { validateQuestionText } from "@waselni/shared/validation";
@@ -70,8 +70,7 @@ export async function PATCH(request, { params }) {
     await question.save();
 
     if (firstAnswer) {
-      await Notification.create({
-        recipient: question.asker,
+      await notify(question.asker, {
         ride: ride._id,
         type: "ride-question",
         message: `أجاب السائق عن سؤالك في رحلة ${ride.from} إلى ${ride.to}`,

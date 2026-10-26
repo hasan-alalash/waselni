@@ -7,6 +7,7 @@
   "exports": {
     "./validation": "./src/validation.js",
     "./cancelReasons": "./src/cancelReasons.js",
-    "./format": "./src/format.js"
+    "./format": "./src/format.js",
+    "./notificationPrefs": "./src/notificationPrefs.js"
   }
 }

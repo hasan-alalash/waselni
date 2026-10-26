@@ -1,7 +1,7 @@
 import connectDB from "@/app/lib/db";
 import Ride from "@/app/models/Ride";
 import RideQuestion from "@/app/models/RideQuestion";
-import Notification from "@/app/models/Notification";
+import { notify } from "@/app/lib/notify";
 import { getAuthenticatedUserId } from "@/app/lib/auth";
 import { enforceRateLimit, validateSameOrigin } from "@/app/lib/security";
 import { blockedResponse, isBlockedBetween } from "@/app/lib/blocks";
@@ -124,8 +124,7 @@ export async function POST(request, { params }) {
       question: validation.value,
     });
 
-    await Notification.create({
-      recipient: ride.driver,
+    await notify(ride.driver, {
       ride: ride._id,
       type: "ride-question",
       message: `سؤال جديد على رحلتك من ${ride.from} إلى ${ride.to}`,

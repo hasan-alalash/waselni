@@ -187,6 +187,7 @@ npm start
 | `GOOGLE_MOBILE_CLIENT_IDS` | للتطبيق | معرّفات عملاء Google لتطبيق الجوال (مفصولة بفواصل) |
 | `ANDROID_PACKAGE_NAME` / `ANDROID_CERT_SHA256` | للتطبيق | اسم حزمة التطبيق وبصمة مفتاح توقيعه لـ App Links |
 | `MOBILE_MIN_VERSION` / `MOBILE_LATEST_VERSION` | للتطبيق | أقل نسخة مدعومة وأحدث نسخة من التطبيق |
+| `EXPO_ACCESS_TOKEN` | اختياري | مطلوب فقط إن فُعّل «Enhanced Security» لإشعارات Push في مشروع Expo |
 | `TEST_DATABASE_URI` | لا | قاعدة منفصلة لاختبار التزامن |
 
 لا تضع `.env.local` أو أي سر في Git. تغيير `JWT_SECRET` يسجّل خروج كل الجلسات.
@@ -312,12 +313,14 @@ db.users.updateOne(
 | `POST /api/mobile/oauth/google` | الدخول بـ Google من التطبيق (idToken) |
 | `GET /api/mobile/config` | أقل نسخة مدعومة من التطبيق وإعداداته |
 | `GET/DELETE /api/mobile/sessions` | الأجهزة المسجّلة وتسجيل الخروج منها |
+| `POST/DELETE /api/devices` | تسجيل توكن إشعارات Push لجهاز التطبيق (Bearer فقط) أو إيقافه |
 | `GET /.well-known/assetlinks.json` | ربط روابط الموقع بتطبيق الأندرويد |
 | `GET/POST /api/bookings`، `PATCH /api/bookings/[id]` | الحجوزات |
 | `GET /api/bookings/requests` | طلبات الحجز الواردة |
 | `GET/POST /api/bookings/[id]/messages` | رسائل محادثة |
 | `GET /api/messages` | قائمة المحادثات وعدد غير المقروء |
 | `GET/PATCH /api/notifications` | الإشعارات |
+| `GET/PATCH /api/profile/notifications` | تفضيلات إشعارات الهاتف (الرسائل، الحجوزات، التنبيهات، الإعلانات) |
 | `POST /api/reviews`، `POST /api/reports` | التقييم والبلاغ |
 | `GET /api/users/[id]`، `POST /api/users/[id]/block` | الملف العام والحظر |
 | `/api/driver-verification` | طلب التوثيق وعرض صورة الرخصة |
@@ -344,6 +347,8 @@ db.users.updateOne(
 | `SupportTicket` | رسالة دعم وحالتها |
 | `Announcement` | إعلان عام من الإدارة |
 | `MobileSession` | جلسة تطبيق الجوال لكل جهاز (تجزئة توكن التجديد فقط) |
+| `DeviceToken` | توكن إشعارات Push لجهاز، مربوط بجلسة الجوال |
+| `PushTicket` | إيصالات إرسال Expo لفحص الأجهزة المحذوف منها التطبيق (تُحذف بعد 24 ساعة) |
 
 ## الأمان
 

@@ -1,5 +1,5 @@
 import Booking from "@/app/models/Booking";
-import Notification from "@/app/models/Notification";
+import { notify } from "@/app/lib/notify";
 
 export async function notifyRidePassengers(
   rideId,
@@ -16,12 +16,8 @@ export async function notifyRidePassengers(
     return;
   }
 
-  await Notification.insertMany(
-    bookings.map((booking) => ({
-      recipient: booking.passenger,
-      ride: rideId,
-      type,
-      message,
-    })),
+  await notify(
+    bookings.map((booking) => booking.passenger),
+    { ride: rideId, type, message },
   );
 }

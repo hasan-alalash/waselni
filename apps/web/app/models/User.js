@@ -88,6 +88,15 @@ const userSchema = new mongoose.Schema(
       },
     },
 
+    // إشعارات الهاتف (Push) لكل فئة؛ الإشعار داخل التطبيق يُحفظ دائماً.
+    // الفئات في notificationPrefs.js بحزمة shared.
+    notificationPrefs: {
+      messages: { type: Boolean, default: true },
+      bookings: { type: Boolean, default: true },
+      alerts: { type: Boolean, default: true },
+      announcements: { type: Boolean, default: true },
+    },
+
     blockedUsers: [
       {
         type: mongoose.Schema.Types.ObjectId,

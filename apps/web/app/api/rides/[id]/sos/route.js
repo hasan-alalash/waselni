@@ -3,7 +3,7 @@ import connectDB from "@/app/lib/db";
 import Ride from "@/app/models/Ride";
 import SosAlert from "@/app/models/SosAlert";
 import User from "@/app/models/User";
-import Notification from "@/app/models/Notification";
+import { notify } from "@/app/lib/notify";
 import { getAuthenticatedUserId } from "@/app/lib/auth";
 import { enforceRateLimit, validateSameOrigin } from "@/app/lib/security";
 import { sendExternalNotification } from "@/app/lib/externalNotifications";
@@ -99,13 +99,13 @@ export async function POST(request, { params }) {
     ]);
 
     if (admins.length > 0) {
-      await Notification.insertMany(
-        admins.map((admin) => ({
-          recipient: admin._id,
+      await notify(
+        admins.map((admin) => admin._id),
+        {
           ride: ride._id,
           type: "sos",
           message: `🆘 طلب طوارئ من ${user?.name || "مستخدم"} في رحلة ${ride.from} إلى ${ride.to}`,
-        })),
+        },
       );
     }
 

@@ -9,6 +9,11 @@ import Icon from "@/app/components/Icon";
 import PageSkeleton from "@/app/components/PageSkeleton";
 import Toast from "@/app/components/Toast";
 import { useUser } from "@/app/components/UserProvider";
+import { useToast } from "@/app/components/ToastProvider";
+import {
+  NOTIFICATION_CATEGORIES,
+  normalizeNotificationPrefs,
+} from "@waselni/shared/notificationPrefs";
 import { Avatar, ErrorState, Rating, VerifiedBadge } from "@/app/components/ui";
 
 const genderLabels = { male: "ذكر", female: "أنثى" };
@@ -392,6 +397,8 @@ function ProfileForm() {
         <ThemeToggle />
       </section>
 
+      <NotificationPrefsCard />
+
       <nav
         className="card mt-3 divide-y divide-line"
         aria-label="إعدادات الحساب"
@@ -564,6 +571,68 @@ function PhoneVerificationCard({ phone, verified, unsaved, onVerified }) {
           {status.message}
         </p>
       )}
+    </section>
+  );
+}
+
+// تُحفظ فوراً مع كل تبديل. تتحكم بإشعارات تطبيق الهاتف فقط؛ قائمة
+// الإشعارات داخل الموقع والتطبيق تبقى كاملة.
+function NotificationPrefsCard() {
+  const { user, setUser } = useUser();
+  const { show } = useToast();
+  const [prefs, setPrefs] = useState(() =>
+    normalizeNotificationPrefs(user.notificationPrefs),
+  );
+  const [savingKey, setSavingKey] = useState("");
+
+  async function toggle(key, value) {
+    const previous = prefs;
+    setPrefs({ ...prefs, [key]: value });
+    setSavingKey(key);
+
+    try {
+      const response = await fetch("/api/profile/notifications", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ [key]: value }),
+      });
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.message);
+      }
+
+      setPrefs(data.prefs);
+      setUser({ ...user, notificationPrefs: data.prefs });
+    } catch (error) {
+      setPrefs(previous);
+      show({
+        message: error.message || "تعذر حفظ إعدادات الإشعارات",
+        type: "error",
+      });
+    } finally {
+      setSavingKey("");
+    }
+  }
+
+  return (
+    <section className="card card-pad mt-3">
+      <h2 className="section-title">إشعارات الهاتف</h2>
+      <p className="help mb-3 mt-1">
+        ما يصل إلى تطبيق وصلني على هاتفك. تنبيهات الطوارئ وتوثيق الحساب تصل
+        دائماً.
+      </p>
+      {Object.entries(NOTIFICATION_CATEGORIES).map(([key, label]) => (
+        <label key={key} className="check">
+          <input
+            type="checkbox"
+            checked={prefs[key]}
+            disabled={savingKey === key}
+            onChange={(event) => toggle(key, event.target.checked)}
+          />
+          {label}
+        </label>
+      ))}
     </section>
   );
 }

@@ -6,7 +6,7 @@ import Ride from "@/app/models/Ride";
 import { getAuthenticatedUserId } from "@/app/lib/auth";
 import { requireVerifiedEmail } from "@/app/lib/emailVerification";
 import { validateBookingInput } from "@waselni/shared/validation";
-import Notification from "@/app/models/Notification";
+import { notify } from "@/app/lib/notify";
 import { sendExternalNotification } from "@/app/lib/externalNotifications";
 import { enforceRateLimit, validateSameOrigin } from "@/app/lib/security";
 import { blockedResponse, isBlockedBetween } from "@/app/lib/blocks";
@@ -154,8 +154,7 @@ export async function POST(request) {
       throw error;
     }
 
-    await Notification.create({
-      recipient: ride.driver,
+    await notify(ride.driver, {
       ride: ride._id,
       type: "booking-created",
       message:

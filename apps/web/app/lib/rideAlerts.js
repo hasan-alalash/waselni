@@ -1,6 +1,6 @@
 import Block from "@/app/models/Block";
 import Favorite from "@/app/models/Favorite";
-import Notification from "@/app/models/Notification";
+import { notify } from "@/app/lib/notify";
 import RideAlert from "@/app/models/RideAlert";
 import User from "@/app/models/User";
 import { sendExternalNotification } from "@/app/lib/externalNotifications";
@@ -130,8 +130,8 @@ export async function notifyNewRides(rides) {
     }
   }
 
-  if (notifications.length > 0) {
-    await Notification.insertMany(notifications);
+  for (const { recipient, ...payload } of notifications) {
+    await notify(recipient, payload);
   }
 
   await Promise.all(external.map((item) => sendExternalNotification(item)));

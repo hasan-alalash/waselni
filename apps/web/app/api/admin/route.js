@@ -2,7 +2,7 @@ import mongoose from "mongoose";
 import connectDB from "@/app/lib/db";
 import ActivityLog from "@/app/models/ActivityLog";
 import Booking from "@/app/models/Booking";
-import Notification from "@/app/models/Notification";
+import { notify } from "@/app/lib/notify";
 import Report from "@/app/models/Report";
 import Review from "@/app/models/Review";
 import Ride from "@/app/models/Ride";
@@ -293,8 +293,7 @@ async function handleVerification(id, action, note) {
   );
 
   if (result) {
-    await Notification.create({
-      recipient: id,
+    await notify(id, {
       type: "driver-verification",
       message: approved
         ? "تم توثيق حسابك كسائق. ستظهر شارة التوثيق على رحلاتك."

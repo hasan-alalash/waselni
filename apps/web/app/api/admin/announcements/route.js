@@ -3,7 +3,7 @@ import { after } from "next/server";
 import connectDB from "@/app/lib/db";
 import ActivityLog from "@/app/models/ActivityLog";
 import Announcement from "@/app/models/Announcement";
-import Notification from "@/app/models/Notification";
+import { notify } from "@/app/lib/notify";
 import User from "@/app/models/User";
 import { getAdminUser } from "@/app/lib/admin";
 import {
@@ -61,12 +61,9 @@ async function notifyAllUsers(announcement) {
 
     if (users.length === 0) return;
 
-    await Notification.insertMany(
-      users.map((user) => ({
-        recipient: user._id,
-        type: "announcement",
-        message: announcement.title,
-      })),
+    await notify(
+      users.map((user) => user._id),
+      { type: "announcement", message: announcement.title },
     );
     lastId = users.at(-1)._id;
   }

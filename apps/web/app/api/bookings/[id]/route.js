@@ -3,7 +3,7 @@ import connectDB from "@/app/lib/db";
 import Booking from "@/app/models/Booking";
 import Ride from "@/app/models/Ride";
 import { getAuthenticatedUserId } from "@/app/lib/auth";
-import Notification from "@/app/models/Notification";
+import { notify } from "@/app/lib/notify";
 import User from "@/app/models/User";
 import { sendExternalNotification } from "@/app/lib/externalNotifications";
 import { validateSameOrigin } from "@/app/lib/security";
@@ -144,8 +144,7 @@ export async function PATCH(request, { params }) {
         },
       );
 
-      await Notification.create({
-        recipient: booking.passenger,
+      await notify(booking.passenger, {
         ride: ride._id,
         type: "booking-status",
         message: status === "accepted" ? "تم قبول حجزك" : "تم رفض طلب حجزك",
@@ -239,8 +238,7 @@ export async function PATCH(request, { params }) {
           ? reason.value.note
           : PASSENGER_CANCEL_REASONS[reason.value.code];
 
-      await Notification.create({
-        recipient: ride.driver,
+      await notify(ride.driver, {
         ride: ride._id,
         type: "booking-status",
         message: `قام الراكب بإلغاء حجزه. السبب: ${reasonText}`,

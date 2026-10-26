@@ -2,6 +2,7 @@ import connectDB from "@/app/lib/db";
 import Booking from "@/app/models/Booking";
 import Message from "@/app/models/Message";
 import Notification from "@/app/models/Notification";
+import { notify } from "@/app/lib/notify";
 import { getAuthenticatedUserId } from "@/app/lib/auth";
 import { enforceRateLimit, validateSameOrigin } from "@/app/lib/security";
 import { blockedResponse, isBlockedBetween } from "@/app/lib/blocks";
@@ -114,7 +115,8 @@ async function handleMessages(request, params, mode) {
       location,
     });
 
-    // إشعار واحد غير مقروء لكل رحلة يكفي؛ لا يُكرَّر مع كل رسالة.
+    // إشعار واحد غير مقروء لكل رحلة يكفي داخل التطبيق، أما Push فيصل مع كل
+    // رسالة. نصه ثابت ولا يحتوي نص الرسالة (قد يظهر على شاشة مقفلة).
     const hasUnreadNotice = await Notification.exists({
       recipient,
       ride: booking.ride._id,
@@ -122,14 +124,12 @@ async function handleMessages(request, params, mode) {
       readAt: null,
     });
 
-    if (!hasUnreadNotice) {
-      await Notification.create({
-        recipient,
-        ride: booking.ride._id,
-        type: "new-message",
-        message: "لديك رسالة جديدة في محادثة الرحلة",
-      });
-    }
+    await notify(recipient, {
+      ride: booking.ride._id,
+      type: "new-message",
+      message: "لديك رسالة جديدة في محادثة الرحلة",
+      inApp: !hasUnreadNotice,
+    });
 
     return Response.json({ message }, { status: 201 });
   } catch (error) {

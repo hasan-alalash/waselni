@@ -8,6 +8,7 @@ import {
   revokeMobileSessions,
 } from "@/app/lib/mobileAuth";
 import MobileSession from "@/app/models/MobileSession";
+import DeviceToken from "@/app/models/DeviceToken";
 import { enforceRateLimit, validateSameOrigin } from "@/app/lib/security";
 
 export async function POST(request) {
@@ -69,9 +70,15 @@ export async function POST(request) {
     await revokeMobileSessions({ user: user._id }, "password");
 
     if (current) {
+      const tokens = await createMobileSession(user, current);
+      // توكن الإشعارات ينتقل مع الجهاز إلى جلسته الجديدة.
+      await DeviceToken.updateMany(
+        { session: auth.sessionId },
+        { $set: { session: tokens.sessionId } },
+      );
       return Response.json({
         message: "تم تغيير كلمة المرور بنجاح",
-        ...(await createMobileSession(user, current)),
+        ...tokens,
       });
     }
 

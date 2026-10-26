@@ -8,6 +8,8 @@ import User from "@/app/models/User";
 import Block from "@/app/models/Block";
 import Favorite from "@/app/models/Favorite";
 import MobileSession from "@/app/models/MobileSession";
+import DeviceToken from "@/app/models/DeviceToken";
+import PushTicket from "@/app/models/PushTicket";
 import RideAlert from "@/app/models/RideAlert";
 import RideQuestion from "@/app/models/RideQuestion";
 import SosAlert from "@/app/models/SosAlert";
@@ -17,6 +19,7 @@ import { deleteDriverDocument } from "@/app/lib/driverDocuments";
 import { deleteObject } from "@/app/lib/storage";
 import { profileImagePattern } from "@waselni/shared/validation";
 import { notifyRidePassengers } from "@/app/lib/rideNotifications";
+import { notify } from "@/app/lib/notify";
 
 const OPEN_BOOKING_STATUSES = ["pending", "accepted", "waitlisted"];
 
@@ -107,8 +110,7 @@ export async function closeBooking(bookingId, status, adminId) {
   booking.statusHistory.push({ status, changedBy: adminId });
   await booking.save();
 
-  await Notification.create({
-    recipient: booking.passenger,
+  await notify(booking.passenger, {
     ride: booking.ride,
     type: "booking-status",
     message:
@@ -169,6 +171,8 @@ export async function deleteUserAccount(userId) {
   await Promise.all([
     RideAlert.deleteMany({ user: user._id }),
     MobileSession.deleteMany({ user: user._id }),
+    DeviceToken.deleteMany({ user: user._id }),
+    PushTicket.deleteMany({ user: user._id }),
     Favorite.deleteMany({ $or: [{ user: user._id }, { driver: user._id }] }),
     RideQuestion.deleteMany({ asker: user._id }),
     TrackingLink.deleteMany({ user: user._id }),
