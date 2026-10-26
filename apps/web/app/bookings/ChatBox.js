@@ -5,6 +5,7 @@ import dynamic from "next/dynamic";
 import Icon from "@/app/components/Icon";
 import { useUser } from "@/app/components/UserProvider";
 import { formatTime } from "@waselni/shared/format";
+import { useRealtimeChannel } from "@/app/lib/realtimeClient";
 
 const MeetingPointMap = dynamic(
   () => import("@/app/components/MeetingPointMap"),
@@ -20,6 +21,8 @@ const MeetingPointMap = dynamic(
 );
 
 const POLL_INTERVAL_MS = 5000;
+// مع الاتصال الفوري تصل الرسائل لحظياً، والاستطلاع احتياط فقط.
+const LIVE_POLL_INTERVAL_MS = 30000;
 const QUICK_REPLIES = ["في الطريق", "وصلت", "تأخرت 5 دقائق", "أين أنت؟"];
 
 let nextClientId = 1;
@@ -93,6 +96,11 @@ export default function ChatBox({ bookingId }) {
   const [locating, setLocating] = useState(false);
   const listRef = useRef(null);
   const lastSentAtRef = useRef(0);
+  const loadRef = useRef(null);
+  // الحدث تنبيه فقط: الرسائل تُجلب من الخادم، فتُعلَّم مقروءة ويبقى الترتيب صحيحاً.
+  const live = useRealtimeChannel(`booking:${bookingId}`, (event) => {
+    loadRef.current?.({ silent: event !== "booking" });
+  });
 
   useEffect(() => {
     let cancelled = false;
@@ -127,13 +135,17 @@ export default function ChatBox({ bookingId }) {
       }
     }
 
+    loadRef.current = loadMessages;
     loadMessages();
 
-    const interval = setInterval(() => {
-      if (document.visibilityState === "visible") {
-        loadMessages({ silent: true });
-      }
-    }, POLL_INTERVAL_MS);
+    const interval = setInterval(
+      () => {
+        if (document.visibilityState === "visible") {
+          loadMessages({ silent: true });
+        }
+      },
+      live ? LIVE_POLL_INTERVAL_MS : POLL_INTERVAL_MS,
+    );
 
     function handleVisibilityChange() {
       if (document.visibilityState === "visible") {
@@ -145,10 +157,11 @@ export default function ChatBox({ bookingId }) {
 
     return () => {
       cancelled = true;
+      loadRef.current = null;
       clearInterval(interval);
       document.removeEventListener("visibilitychange", handleVisibilityChange);
     };
-  }, [bookingId]);
+  }, [bookingId, live]);
 
   useEffect(() => {
     const list = listRef.current;

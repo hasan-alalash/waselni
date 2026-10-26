@@ -38,6 +38,8 @@ const limits = {
   "mobile-register": { windowMs: 60 * 60 * 1000, max: 50 },
   "mobile-refresh": { windowMs: 15 * 60 * 1000, max: 600 },
   device: { windowMs: 60 * 60 * 1000, max: 30 },
+  // يُطلب عند فتح محادثة أو تتبع، وعند تجديد التوكن كل ساعة.
+  realtime: { windowMs: 15 * 60 * 1000, max: 120 },
 };
 
 const SWEEP_INTERVAL_MS = 60 * 1000;

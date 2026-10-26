@@ -5,11 +5,16 @@ import Ride from "@/app/models/Ride";
 import { getAuthenticatedUserId } from "@/app/lib/auth";
 import { enforceRateLimit, validateSameOrigin } from "@/app/lib/security";
 import { notifyRidePassengers } from "@/app/lib/rideNotifications";
+import { isRealtimeEnabled } from "@/app/lib/realtime";
+import { channels, publishAfter } from "@/app/lib/realtimePublish";
 
 // السائق يستطيع بدء المشاركة قبل موعد الانطلاق بهذه المدة لا أكثر.
 const SHARING_LEAD_MS = 3 * 60 * 60 * 1000;
 // بعد هذه المدة بلا تحديث يُعتبر الموقع قديماً (انقطع الاتصال أو أُغلقت الصفحة).
 const STALE_AFTER_MS = 2 * 60 * 1000;
+// مع الاتصال الفوري يصل كل تحديث إلى الركاب عبر القناة، فيكفي حفظه في
+// قاعدة البيانات كل 15 ثانية (للاستطلاع الاحتياطي ولمن يفتح الصفحة لاحقاً).
+const REALTIME_SAVE_INTERVAL_MS = 15 * 1000;
 
 function unauthenticated() {
   return Response.json({ message: "يجب تسجيل الدخول أولاً" }, { status: 401 });
@@ -137,22 +142,38 @@ export async function POST(request, { params }) {
 
     const now = new Date();
     const isStarting = !ride.liveLocation;
+    const liveLocation = {
+      lat,
+      lng,
+      heading: optionalNumber(body.heading, 0, 360),
+      speed: optionalNumber(body.speed, 0, 100),
+      startedAt: ride.liveLocation?.startedAt || now,
+      updatedAt: now,
+    };
+    const realtime = isRealtimeEnabled();
+    const lastSavedAt = ride.liveLocation?.updatedAt?.getTime() || 0;
 
-    await Ride.updateOne(
-      { _id: ride._id },
-      {
-        $set: {
-          liveLocation: {
-            lat,
-            lng,
-            heading: optionalNumber(body.heading, 0, 360),
-            speed: optionalNumber(body.speed, 0, 100),
-            startedAt: ride.liveLocation?.startedAt || now,
-            updatedAt: now,
-          },
-        },
+    if (
+      !realtime ||
+      isStarting ||
+      now.getTime() - lastSavedAt >= REALTIME_SAVE_INTERVAL_MS
+    ) {
+      await Ride.updateOne({ _id: ride._id }, { $set: { liveLocation } });
+    }
+
+    // نفس شكل رد GET حتى تعرضه الواجهة مباشرة بلا طلب إضافي.
+    publishAfter(channels.rideLocation(ride._id.toString()), "location", {
+      active: true,
+      stale: false,
+      location: {
+        lat,
+        lng,
+        heading: liveLocation.heading,
+        speed: liveLocation.speed,
       },
-    );
+      startedAt: liveLocation.startedAt,
+      updatedAt: now,
+    });
 
     if (isStarting) {
       await notifyRidePassengers(
@@ -196,6 +217,8 @@ export async function DELETE(request, { params }) {
     if (result.matchedCount === 0) {
       return Response.json({ message: "الرحلة غير موجودة" }, { status: 404 });
     }
+
+    publishAfter(channels.rideLocation(id), "location", { active: false });
 
     return Response.json({ active: false });
   } catch (error) {

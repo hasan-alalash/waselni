@@ -4,6 +4,10 @@ import {
   deliverPush,
   recordNotifications,
 } from "@/app/lib/push";
+import { channels, isRealtimeEnabled, publish } from "@/app/lib/realtime";
+
+// الإرسال الجماعي (كالإعلانات) لا يُنشر على القنوات الشخصية؛ يكفيه Push والقائمة.
+const MAX_REALTIME_RECIPIENTS = 50;
 
 /**
  * المدخل الوحيد لإنشاء الإشعارات. يحفظ الإشعار داخل التطبيق فوراً، ثم يرسل
@@ -22,6 +26,21 @@ export async function notify(recipients, payload) {
   if (recipientIds.length === 0) return;
 
   after(async () => {
+    // قناة user:<id> تحدّث عدّاد الإشعارات في التطبيق فوراً.
+    if (
+      isRealtimeEnabled() &&
+      recipientIds.length <= MAX_REALTIME_RECIPIENTS
+    ) {
+      await Promise.all(
+        recipientIds.map((id) =>
+          publish(channels.user(id), "notification", {
+            type: payload.type,
+            rideId: payload.ride ? payload.ride.toString() : null,
+          }),
+        ),
+      );
+    }
+
     try {
       await deliverPush(recipientIds, payload, { notificationIds });
       await checkPushReceipts();

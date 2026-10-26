@@ -1,11 +1,14 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useRealtimeChannel } from "@/app/lib/realtimeClient";
 
 const SEND_INTERVAL_MS = 5000;
 const HEARTBEAT_INTERVAL_MS = 20000;
 const POLL_INTERVAL_MS = 5000;
 const HIDDEN_POLL_INTERVAL_MS = 20000;
+// مع الاتصال الفوري يصل كل تحديث عبر القناة، والاستطلاع احتياط فقط.
+const LIVE_POLL_INTERVAL_MS = 30000;
 
 const geolocationErrors = {
   1: "اسمح للمتصفح بالوصول إلى موقعك لتبدأ المشاركة.",
@@ -153,11 +156,18 @@ export function useLocationSharing(rideId) {
 }
 
 /**
- * متابعة الراكب لموقع السائق بالاستعلام الدوري.
- * يعيد null حتى يصل أول رد، ثم { active, stale, location, updatedAt }.
+ * متابعة الراكب لموقع السائق: عبر القناة الفورية إن كانت مفعّلة، مع استعلام
+ * دوري احتياطي. يعيد null حتى يصل أول رد، ثم { active, stale, location, updatedAt }.
  */
 export function useDriverLocation(rideId, enabled) {
   const [live, setLive] = useState(null);
+  const realtime = useRealtimeChannel(
+    `ride:${rideId}:location`,
+    (event, data) => {
+      if (event === "location" && data) setLive(data);
+    },
+    enabled,
+  );
 
   useEffect(() => {
     if (!enabled) {
@@ -176,7 +186,15 @@ export function useDriverLocation(rideId, enabled) {
         if (cancelled) return;
 
         if (response.ok) {
-          setLive(await response.json());
+          const data = await response.json();
+          // قاعدة البيانات تُحدَّث كل 15 ثانية؛ لا نعود إلى موقع أقدم وصل عبر القناة.
+          setLive((current) =>
+            data.active &&
+            current?.active &&
+            new Date(data.updatedAt) < new Date(current.updatedAt)
+              ? current
+              : data,
+          );
         } else if (response.status === 401 || response.status === 403) {
           // لم يعد مسموحاً بالتتبع (أُلغي الحجز مثلاً).
           setLive({ active: false });
@@ -189,7 +207,11 @@ export function useDriverLocation(rideId, enabled) {
       if (!cancelled) {
         timer = setTimeout(
           poll,
-          document.hidden ? HIDDEN_POLL_INTERVAL_MS : POLL_INTERVAL_MS,
+          realtime
+            ? LIVE_POLL_INTERVAL_MS
+            : document.hidden
+              ? HIDDEN_POLL_INTERVAL_MS
+              : POLL_INTERVAL_MS,
         );
       }
     }
@@ -200,7 +222,7 @@ export function useDriverLocation(rideId, enabled) {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [rideId, enabled]);
+  }, [rideId, enabled, realtime]);
 
   return enabled ? live : null;
 }

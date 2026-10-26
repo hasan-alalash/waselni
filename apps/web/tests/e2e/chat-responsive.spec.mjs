@@ -119,3 +119,139 @@ test("mobile home has no horizontal overflow", async ({ page }) => {
   }));
   expect(dimensions.width).toBeLessThanOrEqual(dimensions.viewport + 1);
 });
+
+test("chat connects to Ably when realtime is enabled", async ({
+  page,
+  context,
+}) => {
+  const userId = "507f1f77bcf86cd799439012";
+  const token = jwt.sign(
+    { id: userId },
+    process.env.JWT_SECRET || "e2e-test-secret",
+  );
+  await context.addCookies([
+    { name: "token", value: token, domain: "localhost", path: "/" },
+  ]);
+
+  let messageFetches = 0;
+  await page.route(`**/api/bookings/${bookingId}/messages`, (route) => {
+    messageFetches += 1;
+    return route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({ messages: [] }),
+    });
+  });
+
+  const requestedChannels = [];
+  await page.route("**/api/realtime/token**", (route) => {
+    requestedChannels.push(
+      new URL(route.request().url()).searchParams.get("channels"),
+    );
+    return route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        channels: [`user:${userId}`, `booking:${bookingId}`],
+        tokenRequest: {
+          keyName: "test.key",
+          ttl: 3600000,
+          capability: JSON.stringify({
+            [`booking:${bookingId}`]: ["subscribe"],
+          }),
+          clientId: userId,
+          timestamp: Date.now(),
+          nonce: "nonce",
+          mac: "mac",
+        },
+      }),
+    });
+  });
+
+  // Ably يبادل طلب التوكن بتوكن عبر HTTPS ثم يفتح WebSocket. كلاهما وهمي
+  // هنا؛ المهم أن CSP تسمح بهما وأن المكتبة تُحمَّل.
+  const tokenExchanges = [];
+  await page.route(/ably.*\/keys\/.*\/requestToken/, (route) => {
+    tokenExchanges.push(route.request().url());
+    return route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      headers: { "Access-Control-Allow-Origin": "*" },
+      body: JSON.stringify({
+        token: "fake-token",
+        keyName: "test.key",
+        issued: Date.now(),
+        expires: Date.now() + 3600000,
+        capability: JSON.stringify({
+          [`booking:${bookingId}`]: ["subscribe"],
+        }),
+        clientId: userId,
+      }),
+    });
+  });
+  // يكفي من بروتوكول Ably: CONNECTED (4)، ثم ATTACHED (11) رداً على ATTACH (10)،
+  // ثم MESSAGE (15) عند الطلب.
+  const sockets = [];
+  let attachedChannel = null;
+  let server = null;
+  await page.routeWebSocket(/ably/, (socket) => {
+    sockets.push(socket.url());
+    server = socket;
+    socket.send(
+      JSON.stringify({
+        action: 4,
+        connectionId: "c1",
+        connectionKey: "k1",
+        connectionDetails: {
+          connectionKey: "k1",
+          clientId: userId,
+          maxMessageSize: 65536,
+          connectionStateTtl: 120000,
+          maxIdleInterval: 0,
+        },
+      }),
+    );
+    socket.onMessage((raw) => {
+      const message = JSON.parse(raw);
+      if (message.action === 10) {
+        attachedChannel = message.channel;
+        socket.send(
+          JSON.stringify({ action: 11, channel: message.channel, flags: 0 }),
+        );
+      }
+    });
+  });
+  const cspErrors = [];
+  page.on("console", (message) => {
+    if (/Content Security Policy/i.test(message.text())) {
+      cspErrors.push(message.text());
+    }
+  });
+
+  await page.goto(`/bookings/${bookingId}/chat`);
+
+  await expect.poll(() => sockets.length).toBeGreaterThan(0);
+  expect(tokenExchanges.length).toBeGreaterThan(0);
+  expect(sockets[0]).toMatch(/^wss:\/\/[^/]*ably/);
+  expect(requestedChannels[0]).toBe(`booking:${bookingId}`);
+  expect(cspErrors).toEqual([]);
+
+  // حدث «رسالة جديدة» يجعل المحادثة تجلب الرسائل فوراً بدل انتظار الاستطلاع.
+  await expect.poll(() => attachedChannel).toBe(`booking:${bookingId}`);
+  // جلب إعادة الاتصال (تغيّر connected) يجب أن ينتهي قبل العدّ.
+  await page.waitForTimeout(1000);
+  const before = messageFetches;
+  server.send(
+    JSON.stringify({
+      action: 15,
+      channel: `booking:${bookingId}`,
+      id: "msg1",
+      connectionSerial: 0,
+      timestamp: Date.now(),
+      messages: [{ id: "msg1:0", name: "message", data: { id: "m1" } }],
+    }),
+  );
+  await expect
+    .poll(() => messageFetches, { timeout: 3000 })
+    .toBeGreaterThan(before);
+});

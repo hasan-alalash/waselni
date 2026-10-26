@@ -3,6 +3,7 @@ import Booking from "@/app/models/Booking";
 import Message from "@/app/models/Message";
 import Notification from "@/app/models/Notification";
 import { notify } from "@/app/lib/notify";
+import { channels, publishAfter } from "@/app/lib/realtimePublish";
 import { getAuthenticatedUserId } from "@/app/lib/auth";
 import { enforceRateLimit, validateSameOrigin } from "@/app/lib/security";
 import { blockedResponse, isBlockedBetween } from "@/app/lib/blocks";
@@ -72,10 +73,14 @@ async function handleMessages(request, params, mode) {
 
     if (mode === "read") {
       // فتح المحادثة يعلّم رسائل الطرف الآخر كمقروءة.
-      await Message.updateMany(
+      const read = await Message.updateMany(
         { booking: id, recipient: userId, readAt: null },
         { readAt: new Date() },
       );
+      // يحدّث ✓✓ عند المرسل فوراً.
+      if (read.modifiedCount > 0) {
+        publishAfter(channels.booking(id), "read", {});
+      }
 
       const messages = await Message.find({ booking: id })
         .populate("sender", "name profileImage")
@@ -129,6 +134,11 @@ async function handleMessages(request, params, mode) {
       type: "new-message",
       message: "لديك رسالة جديدة في محادثة الرحلة",
       inApp: !hasUnreadNotice,
+    });
+
+    // تنبيه فقط؛ الطرف الآخر يجلب الرسائل من الخادم فتُعلَّم مقروءة.
+    publishAfter(channels.booking(id), "message", {
+      id: message._id.toString(),
     });
 
     return Response.json({ message }, { status: 201 });

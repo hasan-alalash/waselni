@@ -20,6 +20,7 @@ import { deleteObject } from "@/app/lib/storage";
 import { profileImagePattern } from "@waselni/shared/validation";
 import { notifyRidePassengers } from "@/app/lib/rideNotifications";
 import { notify } from "@/app/lib/notify";
+import { channels, publishAfter } from "@/app/lib/realtimePublish";
 
 const OPEN_BOOKING_STATUSES = ["pending", "accepted", "waitlisted"];
 
@@ -116,6 +117,7 @@ export async function closeBooking(bookingId, status, adminId) {
     message:
       status === "rejected" ? "رفضت إدارة وصلني حجزك" : "ألغت إدارة وصلني حجزك",
   });
+  publishAfter(channels.booking(booking._id.toString()), "booking", { status });
 
   return booking;
 }

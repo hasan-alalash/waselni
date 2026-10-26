@@ -15,7 +15,8 @@ const contentSecurityPolicy = [
   "img-src 'self' data: blob: https:",
   "font-src 'self' data:",
   // Sentry وPostHog يمران عبر نطاقنا (tunnel وrewrites) فيكفيهما 'self'.
-  `connect-src 'self' https://nominatim.openstreetmap.org https://router.project-osrm.org https://api.stadiamaps.com${isDev ? " ws: wss:" : ""}`,
+  // نطاقات Ably للاتصال الفوري (الأساسي ably.net والاحتياطية ably-realtime.com).
+  `connect-src 'self' https://nominatim.openstreetmap.org https://router.project-osrm.org https://api.stadiamaps.com https://*.ably.net wss://*.ably.net https://*.ably.io wss://*.ably.io https://*.ably-realtime.com wss://*.ably-realtime.com${isDev ? " ws: wss:" : ""}`,
   "form-action 'self' https://accounts.google.com https://appleid.apple.com",
   "frame-ancestors 'none'",
   "base-uri 'self'",

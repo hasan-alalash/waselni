@@ -188,6 +188,7 @@ npm start
 | `ANDROID_PACKAGE_NAME` / `ANDROID_CERT_SHA256` | للتطبيق | اسم حزمة التطبيق وبصمة مفتاح توقيعه لـ App Links |
 | `MOBILE_MIN_VERSION` / `MOBILE_LATEST_VERSION` | للتطبيق | أقل نسخة مدعومة وأحدث نسخة من التطبيق |
 | `EXPO_ACCESS_TOKEN` | اختياري | مطلوب فقط إن فُعّل «Enhanced Security» لإشعارات Push في مشروع Expo |
+| `ABLY_API_KEY` | اختياري | الاتصال الفوري للمحادثة وموقع السائق؛ بدونه تعمل الصفحات بالاستطلاع كل 5 ثوانٍ |
 | `TEST_DATABASE_URI` | لا | قاعدة منفصلة لاختبار التزامن |
 
 لا تضع `.env.local` أو أي سر في Git. تغيير `JWT_SECRET` يسجّل خروج كل الجلسات.
@@ -314,6 +315,7 @@ db.users.updateOne(
 | `GET /api/mobile/config` | أقل نسخة مدعومة من التطبيق وإعداداته |
 | `GET/DELETE /api/mobile/sessions` | الأجهزة المسجّلة وتسجيل الخروج منها |
 | `POST/DELETE /api/devices` | تسجيل توكن إشعارات Push لجهاز التطبيق (Bearer فقط) أو إيقافه |
+| `GET /api/realtime/token` | توكن Ably للاستماع إلى القنوات المسموحة فقط (`?channels=booking:<id>,ride:<id>:location`) |
 | `GET /.well-known/assetlinks.json` | ربط روابط الموقع بتطبيق الأندرويد |
 | `GET/POST /api/bookings`، `PATCH /api/bookings/[id]` | الحجوزات |
 | `GET /api/bookings/requests` | طلبات الحجز الواردة |

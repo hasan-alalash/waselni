@@ -4,6 +4,7 @@ import Booking from "@/app/models/Booking";
 import Ride from "@/app/models/Ride";
 import { getAuthenticatedUserId } from "@/app/lib/auth";
 import { notify } from "@/app/lib/notify";
+import { channels, publishAfter } from "@/app/lib/realtimePublish";
 import User from "@/app/models/User";
 import { sendExternalNotification } from "@/app/lib/externalNotifications";
 import { validateSameOrigin } from "@/app/lib/security";
@@ -243,6 +244,8 @@ export async function PATCH(request, { params }) {
         type: "booking-status",
         message: `قام الراكب بإلغاء حجزه. السبب: ${reasonText}`,
       });
+      // تغلق المحادثة المفتوحة عند السائق فوراً.
+      publishAfter(channels.booking(id), "booking", { status: "cancelled" });
 
       return Response.json(
         {
