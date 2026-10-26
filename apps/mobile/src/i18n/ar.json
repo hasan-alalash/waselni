@@ -70,11 +70,14 @@
     "signOut": "تسجيل الخروج",
     "signOutConfirm": "هل تريد تسجيل الخروج من هذا الجهاز؟",
     "version": "النسخة {{version}}",
-    "website": "فتح وصلني على الموقع"
+    "website": "فتح وصلني على الموقع",
+    "requests": "طلبات الحجز على رحلاتي"
   },
   "tabs": {
     "home": "الرئيسية",
-    "profile": "حسابي"
+    "profile": "حسابي",
+    "bookings": "حجوزاتي",
+    "notifications": "الإشعارات"
   },
   "update": {
     "title": "حدّث التطبيق",
@@ -208,5 +211,58 @@
     "youHave": "لديك حجز ({{count}} مقعد)",
     "unavailable": "الحجز غير متاح لهذه الرحلة.",
     "verifyTitle": "أكّد بريدك أولاً"
+  },
+  "bookings": {
+    "title": "حجوزاتي",
+    "empty": "لا حجوزات بعد",
+    "emptyText": "ابحث عن رحلة واحجز مقعدك، وستظهر حجوزاتك هنا.",
+    "rideDeleted": "الرحلة لم تعد موجودة",
+    "seats_one": "مقعد واحد",
+    "seats_two": "مقعدان",
+    "seats_few": "{{count}} مقاعد",
+    "seats_many": "{{count}} مقعداً",
+    "seats_other": "{{count}} مقعد",
+    "seats_zero": "لا مقاعد",
+    "cancelledBecause": "سبب الإلغاء: {{reason}}",
+    "call": "اتصال",
+    "email": "مراسلة بالبريد",
+    "pendingHint": "بانتظار موافقة السائق. سيصلك إشعار عند الرد.",
+    "waitlistHint": "أنت في قائمة الانتظار، وسنبلغك إن توفر مقعد.",
+    "cancel": "إلغاء الحجز",
+    "cancelTitle": "إلغاء الحجز",
+    "rate": "قيّم السائق",
+    "ratePassenger": "قيّم الراكب"
+  },
+  "cancel": {
+    "why": "اختر سبب الإلغاء، يصل إلى الطرف الآخر.",
+    "pickReason": "اختر سبب الإلغاء",
+    "needNote": "اكتب السبب بكلمات قليلة",
+    "notePlaceholder": "اكتب السبب",
+    "confirm": "تأكيد الإلغاء"
+  },
+  "requests": {
+    "title": "طلبات الحجز",
+    "filter_open": "بانتظار ردك",
+    "filter_accepted": "المقبولة",
+    "filter_all": "الكل",
+    "empty": "لا طلبات هنا",
+    "accept": "قبول",
+    "reject": "رفض",
+    "rejectTitle": "رفض الطلب",
+    "rejectText": "هل تريد رفض طلب {{name}}؟"
+  },
+  "review": {
+    "title": "التقييم",
+    "heading": "كيف كانت رحلتك مع {{name}}؟",
+    "overall": "التقييم العام",
+    "detailsHint": "تفاصيل اختيارية تساعد الركاب الآخرين:",
+    "comment": "تعليق (اختياري)",
+    "commentPlaceholder": "اكتب رأيك باختصار",
+    "submit": "إرسال التقييم",
+    "done": "قيّمت هذه الرحلة مسبقاً. شكراً لك!"
+  },
+  "notifications": {
+    "title": "الإشعارات",
+    "empty": "لا إشعارات بعد"
   }
 }

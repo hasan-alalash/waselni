@@ -66,6 +66,7 @@ export default function Profile() {
           </Card>
         )}
 
+        <Button title={t("profile.requests")} variant="secondary" icon="mail-unread-outline" onPress={() => router.push("/requests")} />
         <Button title={t("profile.website")} variant="secondary" icon="globe-outline" onPress={() => openWebPage("/profile")} />
         <Button title={t("profile.signOut")} variant="danger" icon="log-out-outline" onPress={confirmSignOut} />
 

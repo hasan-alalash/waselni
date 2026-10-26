@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { api, clientInfo, onSessionEnded } from "./session";
+import { unregisterPush } from "./push";
 
 const AuthContext = createContext(null);
 
@@ -133,6 +134,8 @@ export function AuthProvider({ children }) {
       startSession,
 
       async signOut() {
+        // قبل إنهاء الجلسة: الخادم يحتاج التوكن ليعرف أي جهاز يوقف إشعاراته.
+        await unregisterPush();
         await api.signOut();
         queryClient.clear();
         setState({ status: "signedOut", user: null, notice: "" });

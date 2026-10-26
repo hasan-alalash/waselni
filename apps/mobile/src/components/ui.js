@@ -360,6 +360,23 @@ export function SectionTitle({ children, action }) {
   );
 }
 
+// زر دائري بأيقونة (اتصال، بريد، إجراء سريع).
+export function IconButton({ icon, label, onPress, tone = "brand" }) {
+  const { colors } = useTheme();
+  const [bg, fg] = tone === "danger" ? [colors.tintRed, colors.textRed] : [colors.softBrand, colors.brand];
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      hitSlop={6}
+      style={{ width: 38, height: 38, borderRadius: 19, backgroundColor: bg, alignItems: "center", justifyContent: "center" }}
+    >
+      <Ionicons name={icon} size={18} color={fg} />
+    </Pressable>
+  );
+}
+
 export function Banner({ type = "error", message }) {
   const { colors } = useTheme();
   if (!message) return null;
