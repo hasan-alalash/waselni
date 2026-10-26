@@ -914,7 +914,7 @@ paths:
       tags:
         - account
       summary: طلب رمز استعادة كلمة المرور
-      description: "يرسل رمزاً من 6 أرقام صالحاً 15 دقيقة إلى البريد إن كان مسجلاً. الرد نفسه دائماً حتى لا يُكشف وجود الحساب، وطلب جديد خلال دقيقة من السابق لا يرسل رمزاً. حدود لكل IP ولكل بريد. يمرّ عبر فحص المصدر: من التطبيق بلا Bearer قد يُرفض بـ INVALID_ORIGIN في الإنتاج."
+      description: "يرسل رمزاً من 6 أرقام صالحاً 15 دقيقة إلى البريد إن كان مسجلاً. الرد نفسه دائماً حتى لا يُكشف وجود الحساب، وطلب جديد خلال دقيقة من السابق لا يرسل رمزاً. حدود لكل IP ولكل بريد."
       operationId: forgotPassword
       security: []
       requestBody:
@@ -938,7 +938,7 @@ paths:
         "400":
           $ref: "#/components/responses/ValidationFailed"
         "403":
-          description: "INVALID_ORIGIN: مصدر الطلب غير صالح أو رأس Origin/Referer مفقود في الإنتاج"
+          description: "INVALID_ORIGIN: من المتصفح فقط (مصدر مختلف، أو ملف جلسة بلا Origin). طلبات التطبيق كضيف بلا Origin مقبولة"
           content:
             application/json:
               schema:
@@ -952,7 +952,7 @@ paths:
       tags:
         - account
       summary: تعيين كلمة مرور جديدة بالرمز
-      description: "الرمز صالح لاستخدام واحد و5 محاولات. ينجح فيؤكد البريد أيضاً ويرفع tokenVersion فتسقط كل الجلسات (ومنها جلسات التطبيق، فيجب الدخول من جديد). staysSignedIn = true فقط حين أرسل الطلب صاحب الحساب نفسه وهو مسجل دخوله؛ عندها يُجدَّد ملف الارتباط (للموقع فقط، لا تعود توكنات للتطبيق). يمرّ عبر فحص المصدر: من التطبيق بلا Bearer قد يُرفض بـ INVALID_ORIGIN في الإنتاج."
+      description: "الرمز صالح لاستخدام واحد و5 محاولات. ينجح فيؤكد البريد أيضاً ويرفع tokenVersion فتسقط كل الجلسات (ومنها جلسات التطبيق، فيجب الدخول من جديد). staysSignedIn = true فقط حين أرسل الطلب صاحب الحساب نفسه وهو مسجل دخوله؛ عندها يُجدَّد ملف الارتباط (للموقع فقط، لا تعود توكنات للتطبيق)."
       operationId: resetPassword
       security: []
       requestBody:
@@ -996,7 +996,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
         "403":
-          description: "INVALID_ORIGIN: مصدر الطلب غير صالح أو رأس Origin/Referer مفقود في الإنتاج"
+          description: "INVALID_ORIGIN: من المتصفح فقط (مصدر مختلف، أو ملف جلسة بلا Origin). طلبات التطبيق كضيف بلا Origin مقبولة"
           content:
             application/json:
               schema:
@@ -1032,7 +1032,7 @@ paths:
       tags:
         - account
       summary: إعادة إرسال رمز تأكيد البريد
-      description: "المصادقة اختيارية. المستخدم المسجّل يُرسل الرمز لبريد حسابه (email يُتجاهل)، والزائر يرسل email. الرد عام دائماً للزائر. خلال دقيقة من الرمز السابق يعيد للمسجّل 429 RATE_LIMITED، وللزائر الرد العام دون إرسال. للزائر يمرّ عبر فحص المصدر: من التطبيق بلا Bearer قد يُرفض بـ INVALID_ORIGIN في الإنتاج."
+      description: "المصادقة اختيارية. المستخدم المسجّل يُرسل الرمز لبريد حسابه (email يُتجاهل)، والزائر يرسل email. الرد عام دائماً للزائر. خلال دقيقة من الرمز السابق يعيد للمسجّل 429 RATE_LIMITED، وللزائر الرد العام دون إرسال. للزائر"
       operationId: resendEmailVerification
       security:
         - {}
@@ -1057,7 +1057,7 @@ paths:
         "400":
           $ref: "#/components/responses/ValidationFailed"
         "403":
-          description: "INVALID_ORIGIN: مصدر الطلب غير صالح أو رأس Origin/Referer مفقود في الإنتاج"
+          description: "INVALID_ORIGIN: من المتصفح فقط (مصدر مختلف، أو ملف جلسة بلا Origin). طلبات التطبيق كضيف بلا Origin مقبولة"
           content:
             application/json:
               schema:
@@ -1071,7 +1071,7 @@ paths:
       tags:
         - account
       summary: تأكيد البريد بالرمز
-      description: "لا يحتاج دخولاً. الرمز من 6 أرقام صالح 15 دقيقة و5 محاولات. البريد المؤكد مسبقاً يأخذ INVALID_CODE نفسه. بعد النجاح يدخل التطبيق عبر /api/mobile/login (لا تعود توكنات هنا). يمرّ عبر فحص المصدر: من التطبيق بلا Bearer قد يُرفض بـ INVALID_ORIGIN في الإنتاج."
+      description: "لا يحتاج دخولاً. الرمز من 6 أرقام صالح 15 دقيقة و5 محاولات. البريد المؤكد مسبقاً يأخذ INVALID_CODE نفسه. بعد النجاح يدخل التطبيق عبر /api/mobile/login (لا تعود توكنات هنا)."
       operationId: verifyEmail
       security: []
       requestBody:
@@ -1103,7 +1103,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
         "403":
-          description: "INVALID_ORIGIN: مصدر الطلب غير صالح أو رأس Origin/Referer مفقود في الإنتاج"
+          description: "INVALID_ORIGIN: من المتصفح فقط (مصدر مختلف، أو ملف جلسة بلا Origin). طلبات التطبيق كضيف بلا Origin مقبولة"
           content:
             application/json:
               schema:
@@ -1974,7 +1974,7 @@ paths:
       tags:
         - support
       summary: مراسلة الدعم
-      description: "المصادقة اختيارية. للمستخدم المسجّل يُؤخذ الاسم والبريد من حسابه وتُتجاهل القيم المرسلة؛ الزائر يرسلهما. الحد 5 رسائل في الساعة. للزائر يمرّ عبر فحص المصدر: من التطبيق بلا Bearer قد يُرفض بـ INVALID_ORIGIN في الإنتاج."
+      description: "المصادقة اختيارية. للمستخدم المسجّل يُؤخذ الاسم والبريد من حسابه وتُتجاهل القيم المرسلة؛ الزائر يرسلهما. الحد 5 رسائل في الساعة. للزائر"
       operationId: createSupportTicket
       security:
         - {}
@@ -2021,7 +2021,7 @@ paths:
         "400":
           $ref: "#/components/responses/ValidationFailed"
         "403":
-          description: "INVALID_ORIGIN: مصدر الطلب غير صالح أو رأس Origin/Referer مفقود في الإنتاج"
+          description: "INVALID_ORIGIN: من المتصفح فقط (مصدر مختلف، أو ملف جلسة بلا Origin). طلبات التطبيق كضيف بلا Origin مقبولة"
           content:
             application/json:
               schema:

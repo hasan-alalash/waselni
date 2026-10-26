@@ -1,0 +1,116 @@
+import "../i18n";
+import { useEffect } from "react";
+import { Linking, View } from "react-native";
+import { Stack } from "expo-router";
+import { StatusBar } from "expo-status-bar";
+import * as SplashScreen from "expo-splash-screen";
+import { useFonts } from "expo-font";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
+import { AuthProvider, useAuth } from "../lib/auth";
+import { useAppConfig } from "../lib/version";
+import { AppText, BrandMark, Button, Screen } from "../components/ui";
+import { fontFiles, spacing, useTheme } from "../theme";
+
+SplashScreen.preventAutoHideAsync().catch(() => {});
+
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      // لا إعادة محاولة لأخطاء الخادم (400/403/404)، فقط لانقطاع الشبكة.
+      retry: (count, error) => error?.status === 0 && count < 2,
+      staleTime: 30 * 1000,
+    },
+  },
+});
+
+export default function RootLayout() {
+  const [fontsLoaded, fontError] = useFonts(fontFiles);
+
+  // الخط يُحمَّل قبل أي رسم حتى لا يظهر النص بخط النظام ثم يقفز.
+  if (!fontsLoaded && !fontError) return null;
+
+  return (
+    <QueryClientProvider client={queryClient}>
+      <AuthProvider>
+        <StatusBar style="auto" />
+        <RootNavigator />
+      </AuthProvider>
+    </QueryClientProvider>
+  );
+}
+
+function RootNavigator() {
+  const auth = useAuth();
+  const { updateRequired, config } = useAppConfig();
+  const { colors } = useTheme();
+
+  useEffect(() => {
+    if (auth.status !== "loading") SplashScreen.hideAsync().catch(() => {});
+  }, [auth.status]);
+
+  if (auth.status === "loading") return null;
+  if (updateRequired) return <UpdateRequired storeUrl={config?.storeUrl} />;
+  if (auth.status === "offline") return <Offline onRetry={auth.retry} />;
+
+  const signedIn = auth.status === "signedIn";
+
+  return (
+    <Stack
+      screenOptions={{
+        headerShown: false,
+        contentStyle: { backgroundColor: colors.background },
+      }}
+    >
+      <Stack.Protected guard={signedIn}>
+        <Stack.Screen name="(app)" />
+      </Stack.Protected>
+      <Stack.Protected guard={!signedIn}>
+        <Stack.Screen name="(auth)" />
+      </Stack.Protected>
+    </Stack>
+  );
+}
+
+function FullScreenMessage({ title, text, action }) {
+  return (
+    <Screen>
+      <View style={{ flex: 1, alignItems: "center", justifyContent: "center", gap: spacing.lg }}>
+        <BrandMark size={72} />
+        <AppText weight="bold" size={22} center>
+          {title}
+        </AppText>
+        <AppText muted center>
+          {text}
+        </AppText>
+        {action}
+      </View>
+    </Screen>
+  );
+}
+
+function UpdateRequired({ storeUrl }) {
+  const { t } = useTranslation();
+  return (
+    <FullScreenMessage
+      title={t("update.title")}
+      text={t("update.text")}
+      action={
+        storeUrl ? (
+          <Button title={t("update.button")} onPress={() => Linking.openURL(storeUrl)} style={{ alignSelf: "stretch" }} />
+        ) : null
+      }
+    />
+  );
+}
+
+function Offline({ onRetry }) {
+  const { t } = useTranslation();
+  return (
+    <FullScreenMessage
+      title={t("offline.title")}
+      text={t("offline.text")}
+      action={<Button title={t("common.retry")} onPress={onRetry} style={{ alignSelf: "stretch" }} />}
+    />
+  );
+}

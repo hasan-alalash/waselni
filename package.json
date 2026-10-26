@@ -13,6 +13,13 @@
     "lint": "npm run lint -w @waselni/web",
     "test": "npm test -w @waselni/web",
     "test:e2e": "npm run test:e2e -w @waselni/web",
-    "test:integration": "npm run test:integration -w @waselni/web"
+    "test:integration": "npm run test:integration -w @waselni/web",
+    "mobile": "npm run start -w @waselni/mobile",
+    "test:mobile": "npm test -w @waselni/mobile",
+    "lint:mobile": "npm run lint -w @waselni/mobile"
+  },
+  "overrides": {
+    "react": "19.3.0",
+    "react-dom": "19.3.0"
   }
 }

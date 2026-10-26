@@ -26,8 +26,12 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm test
+      # تطبيق الجوال: lint واختبارات منطق العميل (بلا جهاز).
+      - run: npm run lint:mobile
+      - run: npm run test:mobile
       # يفشل فقط على ثغرات مكتبات الإنتاج؛ أدوات التطوير لا تصل إلى الموقع.
-      - run: npm audit --omit=dev --audit-level=high
+      # الموقع فقط: ثغرات أدوات Expo (@expo/cli) تعمل على جهاز المطوّر ولا تُشحن.
+      - run: npm audit --omit=dev --audit-level=high -w @waselni/web
       - run: npm run build
 
   integration:
