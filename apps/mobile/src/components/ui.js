@@ -1,6 +1,7 @@
 import { forwardRef, useState } from "react";
 import {
   ActivityIndicator,
+  Image,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -250,6 +251,115 @@ export function Segmented({ label, options, value, onChange, error, hint }) {
   );
 }
 
+export function Chip({ label, selected = false, onPress, icon }) {
+  const { colors } = useTheme();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ selected }}
+      onPress={onPress}
+      style={[
+        styles.chip,
+        {
+          backgroundColor: selected ? colors.softBrand : colors.surface,
+          borderColor: selected ? colors.brand : colors.lineStrong,
+        },
+      ]}
+    >
+      {icon && <Ionicons name={icon} size={16} color={selected ? colors.brand : colors.muted} />}
+      <AppText size={14} weight={selected ? "semibold" : "regular"} color={selected ? colors.brand : colors.foreground}>
+        {label}
+      </AppText>
+    </Pressable>
+  );
+}
+
+// عدّاد بزرين (عدد المقاعد).
+export function Stepper({ value, onChange, min = 1, max = 8, label }) {
+  const { colors } = useTheme();
+  const button = (icon, next, disabled, a11y) => (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={a11y}
+      disabled={disabled}
+      onPress={() => onChange(next)}
+      hitSlop={6}
+      style={[styles.stepperButton, { borderColor: colors.lineStrong, opacity: disabled ? 0.4 : 1 }]}
+    >
+      <Ionicons name={icon} size={20} color={colors.foreground} />
+    </Pressable>
+  );
+
+  return (
+    <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.md }}>
+      {label && <AppText style={{ flex: 1 }}>{label}</AppText>}
+      {button("remove", value - 1, value <= min, "إنقاص")}
+      <AppText weight="bold" size={18} style={{ minWidth: 24, textAlign: "center" }}>
+        {value}
+      </AppText>
+      {button("add", value + 1, value >= max, "زيادة")}
+    </View>
+  );
+}
+
+export function Badge({ label, tone = "neutral", icon }) {
+  const { colors } = useTheme();
+  const [bg, fg] = {
+    neutral: [colors.surface2, colors.muted],
+    brand: [colors.softBrand, colors.brandText],
+    green: [colors.tintGreen, colors.textGreen],
+    amber: [colors.tintAmber, colors.textAmber],
+    red: [colors.tintRed, colors.textRed],
+    pink: [colors.tintPink, colors.textPink],
+  }[tone];
+
+  return (
+    <View style={[styles.badge, { backgroundColor: bg }]}>
+      {icon && <Ionicons name={icon} size={13} color={fg} />}
+      <AppText size={12} weight="medium" color={fg} style={{ lineHeight: 18 }}>
+        {label}
+      </AppText>
+    </View>
+  );
+}
+
+export function Avatar({ uri, size = 44 }) {
+  const { colors } = useTheme();
+  if (!uri) return <Ionicons name="person-circle" size={size} color={colors.muted} />;
+  return <Image source={{ uri }} style={{ width: size, height: size, borderRadius: size / 2 }} />;
+}
+
+export function EmptyState({ icon = "search-outline", title, text, children }) {
+  const { colors } = useTheme();
+  return (
+    <View style={{ alignItems: "center", gap: spacing.sm, paddingVertical: spacing.xxl, paddingHorizontal: spacing.lg }}>
+      <View style={[styles.emptyIcon, { backgroundColor: colors.softBrand }]}>
+        <Ionicons name={icon} size={30} color={colors.brand} />
+      </View>
+      <AppText weight="semibold" size={17} center>
+        {title}
+      </AppText>
+      {text && (
+        <AppText muted center>
+          {text}
+        </AppText>
+      )}
+      {children}
+    </View>
+  );
+}
+
+export function SectionTitle({ children, action }) {
+  return (
+    <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+      <AppText weight="bold" size={17}>
+        {children}
+      </AppText>
+      {action}
+    </View>
+  );
+}
+
 export function Banner({ type = "error", message }) {
   const { colors } = useTheme();
   if (!message) return null;
@@ -349,6 +459,39 @@ const styles = StyleSheet.create({
     padding: spacing.md,
   },
   center: { flex: 1, alignItems: "center", justifyContent: "center", gap: spacing.md },
+  chip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    borderWidth: 1,
+    borderRadius: radius.pill,
+    paddingHorizontal: spacing.md,
+    minHeight: 38,
+  },
+  stepperButton: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    borderWidth: 1,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  badge: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    borderRadius: radius.pill,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 2,
+    alignSelf: "flex-start",
+  },
+  emptyIcon: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   segmented: {
     flexDirection: "row",
     borderWidth: 1,

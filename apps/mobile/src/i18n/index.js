@@ -1,3 +1,6 @@
+// صيغ الجمع العربية (مقعد، مقعدان، 3 مقاعد) تحتاج Intl.PluralRules؛ يُضاف فقط إن
+// لم يوفّره محرك Hermes.
+import "intl-pluralrules";
 import { createInstance } from "i18next";
 import { initReactI18next } from "react-i18next";
 import ar from "./ar.json";

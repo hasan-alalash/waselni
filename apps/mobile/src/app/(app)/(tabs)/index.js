@@ -1,13 +1,46 @@
-import { View } from "react-native";
+import { useState } from "react";
+import { Pressable, ScrollView, View } from "react-native";
+import { useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
-import { AppText, Banner, BrandMark, Card, Screen } from "../../../components/ui";
+import Ionicons from "@expo/vector-icons/Ionicons";
+import { formatDay } from "@waselni/shared/format";
+import { AppText, Banner, BrandMark, Button, Card, Chip, Screen, Stepper } from "../../../components/ui";
+import PlaceInput from "../../../components/PlaceInput";
 import { useAuth } from "../../../lib/auth";
-import { spacing } from "../../../theme";
+import { upcomingDays } from "../../../lib/dates";
+import { spacing, useTheme } from "../../../theme";
 
-export default function Home() {
+const DAYS = upcomingDays(10);
+
+function dayLabel(index, date, t) {
+  if (index === 0) return t("search.today");
+  if (index === 1) return t("search.tomorrow");
+  return formatDay(date).split("،")[0] + " " + date.getDate();
+}
+
+export default function Search() {
+  const router = useRouter();
   const { t } = useTranslation();
+  const { colors } = useTheme();
   const { user } = useAuth();
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
+  const [date, setDate] = useState("");
+  const [seats, setSeats] = useState(1);
+  const [error, setError] = useState("");
   const firstName = (user?.name || "").split(" ")[0];
+
+  function search() {
+    if (!from.trim() && !to.trim()) {
+      setError(t("search.needPlace"));
+      return;
+    }
+    setError("");
+    router.push({
+      pathname: "/rides/results",
+      params: { from: from.trim(), to: to.trim(), date, seats: String(seats) },
+    });
+  }
 
   return (
     <Screen scroll edges={["top"]}>
@@ -21,8 +54,37 @@ export default function Home() {
             <AppText muted>{t("home.subtitle")}</AppText>
           </View>
         </View>
+
         <Card>
-          <Banner type="info" message={t("home.searchSoon")} />
+          <PlaceInput label={t("search.from")} value={from} onChange={setFrom} placeholder={t("search.fromPlaceholder")} icon="ellipse-outline" />
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t("search.swap")}
+            onPress={() => {
+              setFrom(to);
+              setTo(from);
+            }}
+            hitSlop={8}
+            style={{ alignSelf: "center", padding: spacing.xs, borderRadius: 20, backgroundColor: colors.softBrand }}
+          >
+            <Ionicons name="swap-vertical" size={20} color={colors.brand} />
+          </Pressable>
+          <PlaceInput label={t("search.to")} value={to} onChange={setTo} placeholder={t("search.toPlaceholder")} icon="location-outline" />
+
+          <AppText weight="medium" size={14}>
+            {t("search.when")}
+          </AppText>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: spacing.sm }}>
+            <Chip label={t("search.anyDay")} selected={!date} onPress={() => setDate("")} />
+            {DAYS.map(({ key, date: day }, index) => (
+              <Chip key={key} label={dayLabel(index, day, t)} selected={date === key} onPress={() => setDate(key)} />
+            ))}
+          </ScrollView>
+
+          <Stepper label={t("search.seats")} value={seats} onChange={setSeats} min={1} max={8} />
+
+          <Banner message={error} />
+          <Button title={t("search.button")} icon="search" onPress={search} />
         </Card>
       </View>
     </Screen>
