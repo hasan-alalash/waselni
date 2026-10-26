@@ -97,6 +97,9 @@ export async function GET(request) {
     );
   } catch (error) {
     console.error(error);
-    return Response.json({ suggested: null }, { status: 500 });
+    return Response.json(
+      { suggested: null, message: "تعذر حساب السعر المقترح", code: "SERVER_ERROR" },
+      { status: 500 },
+    );
   }
 }

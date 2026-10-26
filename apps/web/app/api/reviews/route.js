@@ -112,7 +112,8 @@ export async function POST(request) {
       return apiError("لقد قمت بتقييم هذا المستخدم لهذه الرحلة مسبقًا", "ALREADY_REVIEWED", 400);
     }
 
-    // 10. إنشاء التقييم
+    // 10. إنشاء التقييم. طلبان متزامنان يتجاوزان الفحص السابق معاً؛ الفهرس
+    // الفريد يرفض الثاني فيعود بالرمز نفسه بدل خطأ خادم.
     const review = await Review.create({
       ride: rideId,
       reviewer: userId,
@@ -121,7 +122,14 @@ export async function POST(request) {
       comment: typeof comment === "string" ? comment.trim().slice(0, 1000) : "",
       // الوقت والقيادة والنظافة تخص السائق؛ تقييم السائق للراكب بلا تفاصيل.
       ...(isDriver ? {} : { details: details.value }),
+    }).catch((error) => {
+      if (error?.code === 11000) return null;
+      throw error;
     });
+
+    if (!review) {
+      return apiError("لقد قمت بتقييم هذا المستخدم لهذه الرحلة مسبقًا", "ALREADY_REVIEWED", 400);
+    }
 
     // 11. حساب متوسط تقييم المستخدم داخل قاعدة البيانات بدل تحميل كل التقييمات.
     const [{ averageRating }] = await Review.aggregate([

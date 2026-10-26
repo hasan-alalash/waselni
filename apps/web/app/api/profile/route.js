@@ -47,7 +47,9 @@ export async function GET() {
   } catch (error) {
     console.error(error);
 
-    return apiError("التوكن غير صالح أو منتهي الصلاحية", "UNAUTHENTICATED", 401);
+    // خطأ قاعدة البيانات ليس انتهاء جلسة: 401 هنا كان سيدفع التطبيق إلى
+    // تجديد التوكن أو تسجيل الخروج بلا سبب.
+    return apiError("تعذر جلب الملف الشخصي", "SERVER_ERROR", 500);
   }
 }
 

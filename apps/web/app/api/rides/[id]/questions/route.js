@@ -104,7 +104,7 @@ export async function POST(request, { params }) {
     });
 
     if (openQuestions >= MAX_OPEN_QUESTIONS) {
-      return apiError("انتظر رد السائق على أسئلتك السابقة", "RATE_LIMITED", 429);
+      return apiError("انتظر رد السائق على أسئلتك السابقة", "LIMIT_REACHED", 429);
     }
 
     const question = await RideQuestion.create({

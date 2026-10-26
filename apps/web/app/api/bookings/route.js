@@ -238,6 +238,11 @@ export async function GET(request) {
           booking.ride.driver.phone = undefined;
         }
       }
+
+      // إعدادات خصوصية السائق تُستخدم هنا فقط ولا تُرسل للراكب.
+      if (booking.ride?.driver) {
+        booking.ride.driver.privacy = undefined;
+      }
     }
 
     return Response.json({ bookings, nextCursor }, { status: 200 });

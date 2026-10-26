@@ -23,6 +23,32 @@ test("CSRF protection rejects a different origin", () => {
   assert.equal(validateSameOrigin(request)?.status, 403);
 });
 
+test("CSRF: missing Origin is rejected in production only with a session cookie", () => {
+  const previous = process.env.NODE_ENV;
+  process.env.NODE_ENV = "production";
+  try {
+    const post = (headers) =>
+      validateSameOrigin(
+        new Request("http://localhost:3000/api/auth/forgot-password", {
+          method: "POST",
+          headers,
+        }),
+      );
+
+    // متصفح يحمل ملف الجلسة بلا Origin: مشبوه.
+    assert.equal(post({ cookie: "theme=dark; token=abc" })?.status, 403);
+    assert.equal(
+      post({ cookie: "__Secure-authjs.session-token=abc" })?.status,
+      403,
+    );
+    // تطبيق الجوال كضيف: لا Origin ولا ملف جلسة.
+    assert.equal(post({}), null);
+    assert.equal(post({ cookie: "theme=dark; mytoken=1" }), null);
+  } finally {
+    process.env.NODE_ENV = previous;
+  }
+});
+
 test("image validation checks file signatures, not only MIME types", () => {
   const validPng = Buffer.from([
     0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,

@@ -187,11 +187,17 @@ export async function PATCH(request, { params }) {
         return apiError("لا يمكن إكمال الرحلة قبل موعد انطلاقها", "VALIDATION_FAILED", 400);
       }
 
-      // تغيير حالة الرحلة
-      ride.status = "completed";
+      // ذرياً: إكمالان متزامنان لا ينفذان الخطوات التالية مرتين.
+      const completed = await Ride.findOneAndUpdate(
+        { _id: ride._id, status: "active" },
+        { $set: { status: "completed" }, $unset: { liveLocation: 1 } },
+        { new: true },
+      );
 
-      await ride.save();
-      await Ride.updateOne({ _id: ride._id }, { $unset: { liveLocation: 1 } });
+      if (!completed) {
+        return apiError("لا يمكن إكمال هذه الرحلة", "RIDE_NOT_ACTIVE", 409);
+      }
+      ride.status = "completed";
 
       // تغيير حالة الحجوزات المقبولة إلى مكتملة
       const completedBookings = await Booking.updateMany(
@@ -275,17 +281,12 @@ export async function PATCH(request, { params }) {
       return apiError(`لا يمكن أن يكون عدد المقاعد أقل من المقاعد المحجوزة حالياً (${bookedSeats})`, "VALIDATION_FAILED", 400);
     }
 
-    // حساب المقاعد المتاحة الجديدة
-    const newAvailableSeats = newSeats - bookedSeats;
-
     const placesChanged = ride.from !== from || ride.to !== to;
 
     // تحديث بيانات الرحلة
     ride.from = from;
     ride.to = to;
     ride.date = date;
-    ride.seats = newSeats;
-    ride.availableSeats = newAvailableSeats;
     ride.price = newPrice;
     ride.carType = carType;
     ride.carModel = carModel;
@@ -358,6 +359,32 @@ export async function PATCH(request, { params }) {
       ride.recurrence = validation.value.recurrence;
     }
 
+    // المقاعد تتغير ذرياً بالفرق، لا بقيمة محسوبة من نسخة قديمة: حجز يصل
+    // أثناء التعديل كان يُمحى من availableSeats عند save().
+    const seatDelta = newSeats - ride.seats;
+    let resized = null;
+
+    if (seatDelta !== 0) {
+      resized = await Ride.findOneAndUpdate(
+        {
+          _id: ride._id,
+          status: "active",
+          seats: ride.seats,
+          availableSeats: { $gte: Math.max(0, -seatDelta) },
+        },
+        { $inc: { seats: seatDelta, availableSeats: seatDelta } },
+        { new: true },
+      ).select("seats availableSeats");
+
+      if (!resized) {
+        return apiError(
+          "تغيّرت حجوزات الرحلة للتو. حدّث الصفحة وحاول مرة أخرى",
+          "CONFLICT",
+          409,
+        );
+      }
+    }
+
     await ride.save();
     await notifyRidePassengers(
       ride._id,
@@ -365,10 +392,17 @@ export async function PATCH(request, { params }) {
       `تم تعديل تفاصيل الرحلة من ${ride.from} إلى ${ride.to}`,
     );
 
+    // save() لا يلمس المقاعد (لم تُعدَّل في المستند)، فتُؤخذ قيمها من التحديث الذري.
     return Response.json(
       {
         message: "تم تعديل الرحلة بنجاح",
-        ride,
+        ride: resized
+          ? {
+              ...ride.toObject(),
+              seats: resized.seats,
+              availableSeats: resized.availableSeats,
+            }
+          : ride,
       },
       { status: 200 },
     );

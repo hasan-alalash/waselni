@@ -65,6 +65,14 @@ async function handleMessages(request, params, mode) {
     }
 
     if (mode === "read") {
+      const page = readPagination(new URL(request.url).searchParams);
+      if (page.error) {
+        return Response.json(
+          { message: "رابط الصفحة التالية غير صالح", code: "INVALID_CURSOR" },
+          { status: 400 },
+        );
+      }
+
       // فتح المحادثة يعلّم رسائل الطرف الآخر كمقروءة.
       const read = await Message.updateMany(
         { booking: id, recipient: userId, readAt: null },
@@ -73,14 +81,6 @@ async function handleMessages(request, params, mode) {
       // يحدّث ✓✓ عند المرسل فوراً.
       if (read.modifiedCount > 0) {
         publishAfter(channels.booking(id), "read", {});
-      }
-
-      const page = readPagination(new URL(request.url).searchParams);
-      if (page.error) {
-        return Response.json(
-          { message: "رابط الصفحة التالية غير صالح", code: "INVALID_CURSOR" },
-          { status: 400 },
-        );
       }
 
       if (!page.paginated) {

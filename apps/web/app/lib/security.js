@@ -241,6 +241,13 @@ export async function enforceRateLimit(request, scope, identity) {
   return hit.count > limit.max ? tooManyRequests(hit.retryAfterMs) : null;
 }
 
+function hasSessionCookie(request) {
+  const cookie = request.headers.get("cookie") || "";
+  return /(?:^|;\s*)(?:token|(?:__Secure-)?(?:authjs|next-auth)\.session-token)=/.test(
+    cookie,
+  );
+}
+
 export function validateSameOrigin(request) {
   // طلبات تطبيق الجوال تحمل توكناً في رأس لا يضيفه المتصفح تلقائياً، فلا
   // يمكن لموقع آخر تزويرها (CSRF يستغل ملفات الارتباط فقط). صلاحية التوكن
@@ -262,7 +269,14 @@ export function validateSameOrigin(request) {
     return apiError("مصدر الطلب غير صالح", "INVALID_ORIGIN", 403);
   }
 
-  if (!source && process.env.NODE_ENV === "production") {
+  // بلا Origin ولا Referer: يُرفض فقط إن حمل الطلب ملف جلسة. طلب بلا ملف
+  // جلسة لا يمكن استغلاله (CSRF يعتمد على ملفات الارتباط)، ومنه طلبات تطبيق
+  // الجوال كضيف (نسيت كلمة المرور، التحقق من البريد، الدعم) التي لا ترسل Origin.
+  if (
+    !source &&
+    process.env.NODE_ENV === "production" &&
+    hasSessionCookie(request)
+  ) {
     return apiError("رأس حماية الطلب مفقود", "INVALID_ORIGIN", 403);
   }
 

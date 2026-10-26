@@ -32,8 +32,10 @@ test("mobile requests with a Bearer token skip the Origin check, even in product
   process.env.NODE_ENV = "production";
 
   try {
+    // متصفح بملف جلسة بلا Origin: يُرفض.
     const noOrigin = new Request("https://waselni.example/api/bookings", {
       method: "POST",
+      headers: { cookie: "token=abc" },
     });
     assert.equal(validateSameOrigin(noOrigin)?.status, 403);
 

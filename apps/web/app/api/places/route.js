@@ -65,6 +65,9 @@ export async function GET(request) {
     );
   } catch (error) {
     console.error(error);
-    return Response.json({ places: [] }, { status: 500 });
+    return Response.json(
+      { places: [], message: "تعذر جلب الأماكن", code: "SERVER_ERROR" },
+      { status: 500 },
+    );
   }
 }
