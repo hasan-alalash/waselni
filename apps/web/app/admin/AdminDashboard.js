@@ -166,6 +166,9 @@ export default function AdminDashboard() {
         title="لوحة الإدارة"
         subtitle="كل إجراء هنا يُسجَّل في سجل النشاطات باسم المدير الذي نفّذه."
       />
+      <Link href="/admin/api-docs" className="link mt-2 inline-block text-sm">
+        توثيق الـ API لتطبيق الجوال
+      </Link>
 
       <div
         className="-mx-4 mt-5 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0"

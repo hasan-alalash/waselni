@@ -316,6 +316,7 @@ db.users.updateOne(
 | `GET/DELETE /api/mobile/sessions` | الأجهزة المسجّلة وتسجيل الخروج منها |
 | `POST/DELETE /api/devices` | تسجيل توكن إشعارات Push لجهاز التطبيق (Bearer فقط) أو إيقافه |
 | `GET /api/realtime/token` | توكن Ably للاستماع إلى القنوات المسموحة فقط (`?channels=booking:<id>,ride:<id>:location`) |
+| `GET /api/docs` | ملف OpenAPI الخام (للمديرين). العرض المقروء في `/admin/api-docs` |
 | `GET /.well-known/assetlinks.json` | ربط روابط الموقع بتطبيق الأندرويد |
 | `GET/POST /api/bookings`، `PATCH /api/bookings/[id]` | الحجوزات |
 | `GET /api/bookings/requests` | طلبات الحجز الواردة |

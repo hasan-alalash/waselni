@@ -46,6 +46,11 @@ const nextConfig = {
   poweredByHeader: false,
   // مطلوب لمسارات PostHog التي تنتهي بشرطة مائلة.
   skipTrailingSlashRedirect: true,
+  // توثيق الـ API يُقرأ من القرص عند الطلب.
+  outputFileTracingIncludes: {
+    "/api/docs": ["./openapi.yaml"],
+    "/admin/api-docs": ["./openapi.yaml"],
+  },
   rewrites() {
     return {
       beforeFiles: [

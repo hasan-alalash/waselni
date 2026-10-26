@@ -1,0 +1,4921 @@
+openapi: 3.1.0
+info:
+  title: Waselni API (وصلني)
+  version: 1.0.0
+  description: |
+    مسارات الـ API التي يستخدمها تطبيق الجوال. مسارات الإدارة ومسارات الموقع
+    وحده (الدخول بملف الارتباط، OAuth عبر NextAuth، الملفات المرفوعة) خارج هذا
+    الملف عمداً؛ اختبار tests/openapi.test.mjs يفرض ذلك.
+
+    - **المصادقة في التطبيق:** `Authorization: Bearer <accessToken>` من
+      `/api/mobile/login` أو `/register` أو `/oauth/google`، ويُجدَّد عبر
+      `/api/mobile/refresh`. عند وجود الرأس لا يُقبل ملف الارتباط.
+    - **الأخطاء:** دائماً `{ message, code }`. الرسالة عربية للعرض، والتطبيق
+      يتصرف حسب `code` (القائمة في `packages/shared/src/errorCodes.js`).
+    - **الدفعات:** المسارات التي تقبل `limit` و`cursor` تعيد `nextCursor`
+      (null في آخر دفعة). بدونهما يعود الرد الكامل القديم.
+    - **التواريخ:** نصوص ISO 8601 بتوقيت UTC.
+servers:
+  - url: /
+security:
+  - bearerAuth: []
+
+tags:
+  - name: mobile-auth
+    description: الدخول والجلسات في التطبيق
+  - name: account
+    description: الحساب والملف الشخصي والإعدادات
+  - name: rides
+    description: البحث والرحلات والأسئلة والتتبع
+  - name: bookings
+    description: الحجوزات والمحادثة
+  - name: notifications
+    description: الإشعارات والأجهزة والاتصال الفوري
+  - name: social
+    description: التقييمات والمفضلة والتنبيهات والبلاغات والحظر
+  - name: support
+    description: الإعلانات والدعم
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      description: توكن وصول مدته 15 دقيقة.
+
+  parameters:
+    Id:
+      name: id
+      in: path
+      required: true
+      schema:
+        $ref: "#/components/schemas/ObjectId"
+    Limit:
+      name: limit
+      in: query
+      description: حجم الدفعة (الافتراضي 20، الأقصى 50). وجوده يفعّل الدفعات.
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 50
+    Cursor:
+      name: cursor
+      in: query
+      description: قيمة nextCursor من الدفعة السابقة.
+      schema:
+        type: string
+
+  responses:
+    ValidationFailed:
+      description: بيانات غير صالحة (VALIDATION_FAILED أو رمز أدق).
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    Unauthenticated:
+      description: لا توجد جلسة صالحة (UNAUTHENTICATED). جدّد التوكن ثم أعد المحاولة.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    Forbidden:
+      description: غير مسموح (FORBIDDEN أو رمز أدق مثل BLOCKED).
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    NotFound:
+      description: غير موجود (NOT_FOUND).
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    Conflict:
+      description: تعارض مع الحالة الحالية (CONFLICT أو رمز أدق).
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    RateLimited:
+      description: محاولات كثيرة (RATE_LIMITED). الرأس Retry-After بالثواني.
+      headers:
+        Retry-After:
+          schema:
+            type: integer
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    ServerError:
+      description: خطأ في الخادم (SERVER_ERROR).
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+
+  schemas:
+    ObjectId:
+      type: string
+      pattern: "^[a-f0-9]{24}$"
+
+    Error:
+      type: object
+      required: [ message, code ]
+      properties:
+        message:
+          type: string
+          description: نص عربي للعرض.
+        code:
+          type: string
+          description: رمز ثابت من errorCodes.js.
+          examples: [ RIDE_FULL ]
+
+    Message:
+      type: object
+      properties:
+        message:
+          type: string
+
+    LatLng:
+      type: object
+      properties:
+        lat:
+          type: number
+        lng:
+          type: number
+
+    CancelReason:
+      type: object
+      required: [ code ]
+      properties:
+        code:
+          type: string
+          description: مفتاح من cancelReasons.js في packages/shared.
+        note:
+          type: string
+          maxLength: 300
+          description: مطلوبة حين يكون code هو other.
+
+    UserSummary:
+      type: object
+      description: بيانات عامة لمستخدم آخر.
+      properties:
+        _id:
+          $ref: "#/components/schemas/ObjectId"
+        name:
+          type: string
+        profileImage:
+          type: string
+        rating:
+          type: number
+        isVerifiedDriver:
+          type: boolean
+
+    Ride:
+      type: object
+      properties:
+        _id:
+          $ref: "#/components/schemas/ObjectId"
+        driver:
+          oneOf:
+            - $ref: "#/components/schemas/ObjectId"
+            - $ref: "#/components/schemas/UserSummary"
+        from:
+          type: string
+        to:
+          type: string
+        fromLocation:
+          $ref: "#/components/schemas/LatLng"
+        toLocation:
+          $ref: "#/components/schemas/LatLng"
+        stops:
+          type: array
+          items:
+            type: string
+        stopPoints:
+          type: array
+          items:
+            type: object
+            properties:
+              name:
+                type: string
+              lat:
+                type: number
+              lng:
+                type: number
+        date:
+          type: string
+          format: date-time
+        expectedArrival:
+          type: [ string, "null" ]
+          format: date-time
+        tripType:
+          type: string
+          enum: [ one-way, round-trip ]
+        returnDate:
+          type: [ string, "null" ]
+          format: date-time
+        seats:
+          type: integer
+        availableSeats:
+          type: integer
+        price:
+          type: number
+          description: سعر المقعد بالليرة السورية.
+        bookingMode:
+          type: string
+          enum: [ manual, automatic ]
+        waitlistEnabled:
+          type: boolean
+        womenOnly:
+          type: boolean
+        luggageLimit:
+          type: integer
+        allowsSmoking:
+          type: boolean
+        allowsPets:
+          type: boolean
+        allowsMusic:
+          type: boolean
+        carType:
+          type: string
+        carModel:
+          type: string
+        carColor:
+          type: string
+        notes:
+          type: string
+        recurrence:
+          type: object
+          properties:
+            enabled:
+              type: boolean
+            days:
+              type: array
+              items:
+                type: integer
+                minimum: 0
+                maximum: 6
+            endDate:
+              type: [ string, "null" ]
+              format: date-time
+            groupId:
+              type: string
+        status:
+          type: string
+          enum: [ active, completed, cancelled ]
+        cancelReason:
+          $ref: "#/components/schemas/CancelReason"
+        createdAt:
+          type: string
+          format: date-time
+
+    Booking:
+      type: object
+      properties:
+        _id:
+          $ref: "#/components/schemas/ObjectId"
+        ride:
+          oneOf:
+            - $ref: "#/components/schemas/ObjectId"
+            - $ref: "#/components/schemas/Ride"
+        passenger:
+          oneOf:
+            - $ref: "#/components/schemas/ObjectId"
+            - $ref: "#/components/schemas/UserSummary"
+        seats:
+          type: integer
+        status:
+          type: string
+          enum: [ pending, accepted, rejected, waitlisted, cancelled, completed ]
+        cancelReason:
+          $ref: "#/components/schemas/CancelReason"
+        createdAt:
+          type: string
+          format: date-time
+
+    ChatMessage:
+      type: object
+      properties:
+        _id:
+          $ref: "#/components/schemas/ObjectId"
+        booking:
+          $ref: "#/components/schemas/ObjectId"
+        sender:
+          $ref: "#/components/schemas/UserSummary"
+        recipient:
+          $ref: "#/components/schemas/ObjectId"
+        body:
+          type: string
+        location:
+          type: [ object, "null" ]
+          description: نقطة الالتقاء إن كانت الرسالة موقعاً.
+          properties:
+            lat:
+              type: number
+            lng:
+              type: number
+            label:
+              type: string
+        readAt:
+          type: [ string, "null" ]
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+
+    Notification:
+      type: object
+      properties:
+        _id:
+          $ref: "#/components/schemas/ObjectId"
+        type:
+          type: string
+          enum:
+            - ride-updated
+            - ride-cancelled
+            - booking-created
+            - booking-status
+            - new-message
+            - driver-verification
+            - ride-tracking
+            - ride-alert
+            - favorite-driver
+            - ride-question
+            - sos
+            - announcement
+        message:
+          type: string
+        ride:
+          type: [ object, "null" ]
+          properties:
+            _id:
+              $ref: "#/components/schemas/ObjectId"
+            from:
+              type: string
+            to:
+              type: string
+            date:
+              type: string
+              format: date-time
+        readAt:
+          type: [ string, "null" ]
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+
+    TokenPair:
+      type: object
+      required: [ accessToken, refreshToken, expiresIn, sessionId ]
+      properties:
+        accessToken:
+          type: string
+        refreshToken:
+          type: string
+          description: صالح 60 يوماً ويتغير مع كل تجديد. يُحفظ في SecureStore.
+        expiresIn:
+          type: integer
+          description: عمر توكن الوصول بالثواني (900).
+        sessionId:
+          $ref: "#/components/schemas/ObjectId"
+
+paths:
+  # مسارات المجموعة أ: دخول التطبيق، الحساب، الملف الشخصي، الأجهزة، الدعم.
+  # تُدمج تحت paths في openapi.yaml.
+
+  /api/mobile/login:
+    post:
+      tags:
+        - mobile-auth
+      summary: الدخول بالبريد وكلمة المرور
+      description: يعيد زوج توكنات بدل ملف الارتباط وينشئ جلسة جوال لهذا الجهاز (تظهر في «الأجهزة المسجّلة»). الحد لكل IP مرتفع (100 كل 15 دقيقة) بسبب CGNAT، ومعه حد لكل بريد (10 كل 15 دقيقة). لا يُفحص تأكيد البريد هنا.
+      operationId: mobileLogin
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - email
+                - password
+              properties:
+                email:
+                  type: string
+                  description: يُقص ويُحوَّل لأحرف صغيرة.
+                password:
+                  type: string
+                client:
+                  type: object
+                  description: بيانات الجهاز، تظهر في «الأجهزة المسجّلة». القيم غير الصالحة تُحفظ فارغة أو other.
+                  properties:
+                    deviceName:
+                      type: string
+                      maxLength: 80
+                    platform:
+                      type: string
+                      enum:
+                        - android
+                        - ios
+                        - other
+                    appVersion:
+                      type: string
+                      pattern: ^\d{1,3}(\.\d{1,3}){0,2}$
+      responses:
+        "200":
+          description: تم الدخول.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/TokenPair"
+                  - type: object
+                    required:
+                      - message
+                      - user
+                    properties:
+                      message:
+                        type: string
+                      user:
+                        type: object
+                        description: ملخص الحساب بعد الدخول. لاحظ أن المعرّف في id لا _id.
+                        required:
+                          - id
+                          - name
+                          - email
+                        properties:
+                          id:
+                            $ref: "#/components/schemas/ObjectId"
+                          name:
+                            type: string
+                          email:
+                            type: string
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          description: "INVALID_CREDENTIALS: البريد الإلكتروني أو كلمة المرور غير صحيحة"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: "ACCOUNT_SUSPENDED: الحساب معلّق (يُفحص بعد كلمة المرور)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/ServerError"
+  /api/mobile/register:
+    post:
+      tags:
+        - mobile-auth
+      summary: إنشاء حساب من التطبيق
+      description: "ينشئ الحساب. إن كان تأكيد البريد مفروضاً (verificationRequired = true) يُرسل رمز التأكيد بالبريد ولا تُصدر توكنات: يؤكد المستخدم بريده عبر /api/auth/verify-email ثم يدخل عبر /api/mobile/login. وإلا يعود الرد بزوج التوكنات مباشرة."
+      operationId: mobileRegister
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - name
+                - email
+                - password
+                - gender
+              properties:
+                name:
+                  type: string
+                email:
+                  type: string
+                  maxLength: 254
+                password:
+                  type: string
+                  minLength: 8
+                phone:
+                  type: string
+                  maxLength: 200
+                gender:
+                  type: string
+                  enum:
+                    - male
+                    - female
+                  description: إلزامي ولا يتغير لاحقاً.
+                client:
+                  type: object
+                  description: بيانات الجهاز، تظهر في «الأجهزة المسجّلة». القيم غير الصالحة تُحفظ فارغة أو other.
+                  properties:
+                    deviceName:
+                      type: string
+                      maxLength: 80
+                    platform:
+                      type: string
+                      enum:
+                        - android
+                        - ios
+                        - other
+                    appVersion:
+                      type: string
+                      pattern: ^\d{1,3}(\.\d{1,3}){0,2}$
+      responses:
+        "201":
+          description: أُنشئ الحساب. حقول TokenPair (accessToken, refreshToken, expiresIn, sessionId) موجودة فقط حين verificationRequired = false.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - message
+                  - verificationRequired
+                  - user
+                properties:
+                  message:
+                    type: string
+                  verificationRequired:
+                    type: boolean
+                  user:
+                    type: object
+                    description: ملخص الحساب بعد الدخول. لاحظ أن المعرّف في id لا _id.
+                    required:
+                      - id
+                      - name
+                      - email
+                    properties:
+                      id:
+                        $ref: "#/components/schemas/ObjectId"
+                      name:
+                        type: string
+                      email:
+                        type: string
+                  accessToken:
+                    type: string
+                  refreshToken:
+                    type: string
+                  expiresIn:
+                    type: integer
+                  sessionId:
+                    $ref: "#/components/schemas/ObjectId"
+        "400":
+          description: "VALIDATION_FAILED، أو EMAIL_TAKEN: البريد مستخدم مسبقاً"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: "EMAIL_TAKEN: طلبان متزامنان بالبريد نفسه (اصطدام بالفهرس الفريد)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/ServerError"
+  /api/mobile/refresh:
+    post:
+      tags:
+        - mobile-auth
+      summary: تجديد زوج التوكنات
+      description: يبدّل توكن التجديد بزوج جديد (Cache-Control no-store)، ويمدد الجلسة 60 يوماً. التوكن السابق يُقبل 30 ثانية بعد التدوير (رد ضاع في شبكة ضعيفة)؛ استخدامه بعدها يلغي الجلسة كلها بالرمز TOKEN_REUSED. تجديدان متزامنان بالتوكن نفسه لا يصدران زوجين مختلفين صالحين.
+      operationId: mobileRefresh
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - refreshToken
+              properties:
+                refreshToken:
+                  type: string
+                  pattern: ^[A-Za-z0-9_-]{43}$
+      responses:
+        "200":
+          description: زوج جديد.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TokenPair"
+        "401":
+          description: "INVALID_REFRESH: التوكن غير موجود أو منتهٍ أو ملغى؛ TOKEN_REUSED: توكن قديم بعد مهلة السماح فأُلغيت الجلسة؛ ACCOUNT_UNAVAILABLE: الحساب معلّق أو تغيّرت كلمة المرور. في الحالات الثلاث يجب الدخول من جديد."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/ServerError"
+  /api/mobile/logout:
+    post:
+      tags:
+        - mobile-auth
+      summary: تسجيل خروج هذا الجهاز
+      description: يلغي جلسة الجوال التي يخصها توكن التجديد (الحالي أو السابق). ينجح دائماً حتى لو كان التوكن مفقوداً أو غير صالح أو الجلسة منتهية. لا يحتاج توكن وصول. إلغاء الجلسة يوقف إشعارات Push المرتبطة بها.
+      operationId: mobileLogout
+      security: []
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                refreshToken:
+                  type: string
+      responses:
+        "200":
+          description: تم.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Message"
+        "500":
+          $ref: "#/components/responses/ServerError"
+  /api/mobile/oauth/google:
+    post:
+      tags:
+        - mobile-auth
+      summary: الدخول بحساب Google
+      description: التطبيق يحصل على idToken من Google مباشرة، والخادم يتحقق من توقيعه وجمهوره (AUTH_GOOGLE_ID و GOOGLE_MOBILE_CLIENT_IDS). يُنشأ الحساب إن لم يوجد (بلا جنس؛ يحدده المستخدم لاحقاً من ملفه). حساب محلي غير مؤكد البريد بالعنوان نفسه تُبطل كلمة مروره وجلساته ويُسلَّم لمالك البريد.
+      operationId: mobileGoogleLogin
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - idToken
+              properties:
+                idToken:
+                  type: string
+                client:
+                  type: object
+                  description: بيانات الجهاز، تظهر في «الأجهزة المسجّلة». القيم غير الصالحة تُحفظ فارغة أو other.
+                  properties:
+                    deviceName:
+                      type: string
+                      maxLength: 80
+                    platform:
+                      type: string
+                      enum:
+                        - android
+                        - ios
+                        - other
+                    appVersion:
+                      type: string
+                      pattern: ^\d{1,3}(\.\d{1,3}){0,2}$
+      responses:
+        "200":
+          description: تم الدخول.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/TokenPair"
+                  - type: object
+                    required:
+                      - message
+                      - user
+                    properties:
+                      message:
+                        type: string
+                      user:
+                        type: object
+                        description: ملخص الحساب بعد الدخول. لاحظ أن المعرّف في id لا _id.
+                        required:
+                          - id
+                          - name
+                          - email
+                        properties:
+                          id:
+                            $ref: "#/components/schemas/ObjectId"
+                          name:
+                            type: string
+                          email:
+                            type: string
+        "401":
+          description: "INVALID_GOOGLE_TOKEN: تعذر التحقق من حساب Google"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: "ACCOUNT_SUSPENDED: الحساب معلّق"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/ServerError"
+  /api/mobile/config:
+    get:
+      tags:
+        - mobile-auth
+      summary: إعدادات التطبيق عند الفتح
+      description: عام ومخزَّن 5 دقائق (Cache-Control public, max-age=300). إن كانت نسخة التطبيق أقدم من minVersion يُطلب من المستخدم التحديث من storeUrl.
+      operationId: mobileConfig
+      security: []
+      responses:
+        "200":
+          description: الإعدادات.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - minVersion
+                  - latestVersion
+                  - storeUrl
+                  - supportEmail
+                  - features
+                properties:
+                  minVersion:
+                    type: string
+                    examples:
+                      - 1.0.0
+                  latestVersion:
+                    type: string
+                    examples:
+                      - 1.0.0
+                  storeUrl:
+                    type: string
+                    format: uri
+                  supportEmail:
+                    type: string
+                    description: فارغ إن لم يُضبط.
+                  features:
+                    type: object
+                    required:
+                      - emailVerificationRequired
+                      - mapProvider
+                    properties:
+                      emailVerificationRequired:
+                        type: boolean
+                      mapProvider:
+                        type: string
+                        examples:
+                          - osm
+                          - stadia
+  /api/mobile/sessions:
+    get:
+      tags:
+        - mobile-auth
+      summary: الأجهزة المسجّلة
+      description: جلسات تطبيق الجوال الفعّالة (غير الملغاة وغير المنتهية) مرتبة بآخر استخدام. يعمل من الموقع (ملف الارتباط) أو التطبيق؛ current = true للجلسة التي أرسلت الطلب (من التطبيق فقط).
+      operationId: listMobileSessions
+      responses:
+        "200":
+          description: القائمة.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - sessions
+                properties:
+                  sessions:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        _id:
+                          $ref: "#/components/schemas/ObjectId"
+                        deviceName:
+                          type: string
+                        platform:
+                          type: string
+                          enum:
+                            - android
+                            - ios
+                            - other
+                        appVersion:
+                          type: string
+                        lastUsedAt:
+                          type: string
+                          format: date-time
+                        createdAt:
+                          type: string
+                          format: date-time
+                        current:
+                          type: boolean
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "500":
+          $ref: "#/components/responses/ServerError"
+    delete:
+      tags:
+        - mobile-auth
+      summary: تسجيل الخروج من جهاز أو من الأجهزة الأخرى
+      description: ?others=1 يلغي كل جلسات الجوال عدا الحالية (ومن الموقع يلغيها كلها)، و?id=<جلسة> يلغي جلسة واحدة من جلسات المستخدم. معرّف صالح لا يخص المستخدم أو ملغى مسبقاً يعيد 200 أيضاً.
+      operationId: revokeMobileSessions
+      parameters:
+        - name: id
+          in: query
+          description: معرّف الجلسة المراد إلغاؤها (مطلوب إن لم يُرسل others=1).
+          schema:
+            $ref: "#/components/schemas/ObjectId"
+        - name: others
+          in: query
+          description: القيمة 1 تلغي كل الأجهزة عدا الحالي.
+          schema:
+            type: string
+            enum:
+              - "1"
+      responses:
+        "200":
+          description: تم.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Message"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          description: "NOT_FOUND: id مفقود أو بصيغة غير صالحة"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          $ref: "#/components/responses/ServerError"
+  /api/auth/change-password:
+    post:
+      tags:
+        - account
+      summary: تغيير كلمة المرور
+      description: يرفع tokenVersion فتسقط كل الجلسات على الموقع والتطبيق. إن جاء الطلب من التطبيق (Bearer) يعود الرد بزوج توكنات جديد لهذا الجهاز (جلسة جديدة بنفس بيانات الجهاز، ويُنقل توكن Push إليها)، فيجب حفظه فوراً. من الموقع يُجدد ملف الارتباط بدلاً من ذلك ولا تعود توكنات.
+      operationId: changePassword
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - currentPassword
+                - newPassword
+              properties:
+                currentPassword:
+                  type: string
+                newPassword:
+                  type: string
+                  minLength: 8
+      responses:
+        "200":
+          description: تم. من التطبيق تُضاف حقول TokenPair إلى message؛ من الموقع message فقط.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - message
+                properties:
+                  message:
+                    type: string
+                  accessToken:
+                    type: string
+                  refreshToken:
+                    type: string
+                  expiresIn:
+                    type: integer
+                  sessionId:
+                    $ref: "#/components/schemas/ObjectId"
+        "400":
+          description: "VALIDATION_FAILED: الحقول ناقصة أو الجديدة أقل من 8 أحرف؛ WRONG_PASSWORD: كلمة المرور الحالية غير صحيحة."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/ServerError"
+  /api/auth/forgot-password:
+    post:
+      tags:
+        - account
+      summary: طلب رمز استعادة كلمة المرور
+      description: "يرسل رمزاً من 6 أرقام صالحاً 15 دقيقة إلى البريد إن كان مسجلاً. الرد نفسه دائماً حتى لا يُكشف وجود الحساب، وطلب جديد خلال دقيقة من السابق لا يرسل رمزاً. حدود لكل IP ولكل بريد. يمرّ عبر فحص المصدر: من التطبيق بلا Bearer قد يُرفض بـ INVALID_ORIGIN في الإنتاج."
+      operationId: forgotPassword
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - email
+              properties:
+                email:
+                  type: string
+      responses:
+        "200":
+          description: الرد العام.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Message"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "403":
+          description: "INVALID_ORIGIN: مصدر الطلب غير صالح أو رأس Origin/Referer مفقود في الإنتاج"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/ServerError"
+  /api/auth/reset-password:
+    post:
+      tags:
+        - account
+      summary: تعيين كلمة مرور جديدة بالرمز
+      description: "الرمز صالح لاستخدام واحد و5 محاولات. ينجح فيؤكد البريد أيضاً ويرفع tokenVersion فتسقط كل الجلسات (ومنها جلسات التطبيق، فيجب الدخول من جديد). staysSignedIn = true فقط حين أرسل الطلب صاحب الحساب نفسه وهو مسجل دخوله؛ عندها يُجدَّد ملف الارتباط (للموقع فقط، لا تعود توكنات للتطبيق). يمرّ عبر فحص المصدر: من التطبيق بلا Bearer قد يُرفض بـ INVALID_ORIGIN في الإنتاج."
+      operationId: resetPassword
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - email
+                - code
+                - newPassword
+              properties:
+                email:
+                  type: string
+                code:
+                  type: string
+                  pattern: ^\d{6}$
+                newPassword:
+                  type: string
+                  minLength: 8
+      responses:
+        "200":
+          description: تمت الاستعادة.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - message
+                  - staysSignedIn
+                properties:
+                  message:
+                    type: string
+                  staysSignedIn:
+                    type: boolean
+        "400":
+          description: "VALIDATION_FAILED: بيانات ناقصة أو بصيغة خاطئة؛ INVALID_CODE: الرمز غير صحيح أو منتهٍ أو استُنفدت المحاولات."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: "INVALID_ORIGIN: مصدر الطلب غير صالح أو رأس Origin/Referer مفقود في الإنتاج"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/ServerError"
+  /api/auth/request-verification:
+    post:
+      tags:
+        - account
+      summary: طلب تأكيد البريد يدوياً من الإدارة
+      description: يسجّل وقت الطلب إن لم يكن البريد مؤكداً ولم يُطلب سابقاً؛ يعيد الرد نفسه في كل الحالات.
+      operationId: requestEmailVerification
+      responses:
+        "200":
+          description: أُرسل الطلب.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Message"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/ServerError"
+  /api/auth/resend-verification:
+    post:
+      tags:
+        - account
+      summary: إعادة إرسال رمز تأكيد البريد
+      description: "المصادقة اختيارية. المستخدم المسجّل يُرسل الرمز لبريد حسابه (email يُتجاهل)، والزائر يرسل email. الرد عام دائماً للزائر. خلال دقيقة من الرمز السابق يعيد للمسجّل 429 RATE_LIMITED، وللزائر الرد العام دون إرسال. للزائر يمرّ عبر فحص المصدر: من التطبيق بلا Bearer قد يُرفض بـ INVALID_ORIGIN في الإنتاج."
+      operationId: resendEmailVerification
+      security:
+        - {}
+        - bearerAuth: []
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                email:
+                  type: string
+                  description: مطلوب إن لم يكن المستخدم مسجلاً.
+      responses:
+        "200":
+          description: الرد العام.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Message"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "403":
+          description: "INVALID_ORIGIN: مصدر الطلب غير صالح أو رأس Origin/Referer مفقود في الإنتاج"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/ServerError"
+  /api/auth/verify-email:
+    post:
+      tags:
+        - account
+      summary: تأكيد البريد بالرمز
+      description: "لا يحتاج دخولاً. الرمز من 6 أرقام صالح 15 دقيقة و5 محاولات. البريد المؤكد مسبقاً يأخذ INVALID_CODE نفسه. بعد النجاح يدخل التطبيق عبر /api/mobile/login (لا تعود توكنات هنا). يمرّ عبر فحص المصدر: من التطبيق بلا Bearer قد يُرفض بـ INVALID_ORIGIN في الإنتاج."
+      operationId: verifyEmail
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - email
+                - code
+              properties:
+                email:
+                  type: string
+                code:
+                  type: string
+                  pattern: ^\d{6}$
+      responses:
+        "200":
+          description: تم التأكيد.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Message"
+        "400":
+          description: "VALIDATION_FAILED: بريد أو رمز بصيغة خاطئة؛ INVALID_CODE: الرمز غير صحيح أو منتهٍ أو استُنفدت المحاولات."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: "INVALID_ORIGIN: مصدر الطلب غير صالح أو رأس Origin/Referer مفقود في الإنتاج"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/ServerError"
+  /api/account:
+    post:
+      tags:
+        - account
+      summary: إرسال رمز تأكيد حذف الحساب
+      description: "لمن دخل عبر Google أو Apple ولا يعرف كلمة مروره: يرسل رمزاً من 6 أرقام صالحاً 15 دقيقة إلى بريد الحساب. طلب جديد خلال دقيقة يعيد 429."
+      operationId: requestAccountDeletionCode
+      responses:
+        "200":
+          description: أُرسل الرمز.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Message"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/ServerError"
+    delete:
+      tags:
+        - account
+      summary: حذف الحساب نهائياً
+      description: يحتاج كتابة العبارة «حذف حسابي» حرفياً في confirmation، مع password أو code (من POST /api/account). يحذف الحساب وكل بياناته ومنها جلسات الجوال وتوكنات Push؛ يجب على التطبيق مسح توكناته بعد النجاح.
+      operationId: deleteAccount
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - confirmation
+              properties:
+                confirmation:
+                  type: string
+                  const: حذف حسابي
+                password:
+                  type: string
+                  description: كلمة المرور الحالية. تُقدَّم على code إن أُرسلا معاً.
+                code:
+                  type: string
+                  description: رمز البريد من POST /api/account.
+      responses:
+        "200":
+          description: حُذف الحساب.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Message"
+        "400":
+          description: "VALIDATION_FAILED: عبارة التأكيد غير مطابقة؛ INVALID_CODE: كلمة المرور أو الرمز غير صحيح (أو لم يُرسل أي منهما)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          description: "LAST_ADMIN: المستخدم هو المدير الوحيد"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/ServerError"
+  /api/profile:
+    get:
+      tags:
+        - account
+      summary: الملف الشخصي للمستخدم الحالي
+      description: "بلا جلسة يعيد 200 مع { user: null } (لا 401)، فيصلح لمعرفة حالة الدخول."
+      operationId: getProfile
+      security:
+        - {}
+        - bearerAuth: []
+      responses:
+        "200":
+          description: المستخدم أو null.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - user
+                properties:
+                  user:
+                    oneOf:
+                      - type: object
+                        description: مستند User كاملاً بلا الحقول الداخلية (كلمة المرور، tokenVersion، blockedUsers، تجزئات الرموز، صورة الرخصة).
+                        properties:
+                          _id:
+                            $ref: "#/components/schemas/ObjectId"
+                          name:
+                            type: string
+                          email:
+                            type: string
+                          phone:
+                            type: string
+                          phoneVerified:
+                            type: boolean
+                          emergencyContact:
+                            type: object
+                            properties:
+                              name:
+                                type: string
+                              phone:
+                                type: string
+                          gender:
+                            type: string
+                            enum:
+                              - ""
+                              - male
+                              - female
+                            description: فارغ حتى يحدده المستخدم (حسابات OAuth والقديمة).
+                          city:
+                            type: string
+                          bio:
+                            type: string
+                          profileImage:
+                            type: string
+                          privacy:
+                            type: object
+                            properties:
+                              showEmail:
+                                type: boolean
+                              showPhone:
+                                type: boolean
+                          notificationPrefs:
+                            type: object
+                            description: فئات Push؛ الغياب في قاعدة البيانات يعني true.
+                            required:
+                              - messages
+                              - bookings
+                              - alerts
+                              - announcements
+                            properties:
+                              messages:
+                                type: boolean
+                              bookings:
+                                type: boolean
+                              alerts:
+                                type: boolean
+                              announcements:
+                                type: boolean
+                          emailVerified:
+                            type: boolean
+                          emailVerificationRequestedAt:
+                            type:
+                              - string
+                              - "null"
+                            format: date-time
+                          vehicle:
+                            type: object
+                            properties:
+                              type:
+                                type: string
+                              model:
+                                type: string
+                              color:
+                                type: string
+                              plate:
+                                type: string
+                          driverVerification:
+                            type: object
+                            properties:
+                              status:
+                                type: string
+                                enum:
+                                  - none
+                                  - pending
+                                  - approved
+                                  - rejected
+                              licenseNumber:
+                                type: string
+                              note:
+                                type: string
+                              submittedAt:
+                                type:
+                                  - string
+                                  - "null"
+                                format: date-time
+                              reviewedAt:
+                                type:
+                                  - string
+                                  - "null"
+                                format: date-time
+                          isVerifiedDriver:
+                            type: boolean
+                          role:
+                            type: string
+                            enum:
+                              - user
+                              - admin
+                          status:
+                            type: string
+                            enum:
+                              - active
+                              - suspended
+                            description: قد يغيب في الحسابات القديمة.
+                          rating:
+                            type: number
+                          totalRides:
+                            type: integer
+                          createdAt:
+                            type: string
+                            format: date-time
+                          updatedAt:
+                            type: string
+                            format: date-time
+                      - type: "null"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/ServerError"
+    patch:
+      tags:
+        - account
+      summary: تحديث الملف الشخصي
+      description: "استبدال لا دمج: name و phone و city و bio و profileImage تُكتب دائماً، فالحقل الغائب يُفرَّغ (غياب profileImage يحذف الصورة من الملف). أرسل كل القيم الحالية. تغيير phone يلغي توثيق الهاتف. gender يُقبل مرة واحدة فقط حين يكون فارغاً. profileImage يُقبل فقط إن كان الحالي أو مساراً أعاده /api/profile/image لهذا المستخدم، وإلا يُتجاهل بصمت. emergencyContact و privacy لا يتغيران إن غابا."
+      operationId: updateProfile
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - name
+              properties:
+                name:
+                  type: string
+                  maxLength: 80
+                phone:
+                  type: string
+                  maxLength: 30
+                city:
+                  type: string
+                  maxLength: 80
+                bio:
+                  type: string
+                  maxLength: 500
+                profileImage:
+                  type: string
+                  description: /uploads/profile-<userId>-<uuid>.<ext> أو فارغ.
+                gender:
+                  type: string
+                  enum:
+                    - male
+                    - female
+                emergencyContact:
+                  type: object
+                  description: الاسم والرقم معاً أو كلاهما فارغ (للحذف). الرقم يُحوَّل إلى صيغة دولية (09xxxxxxxx يصبح +9639xxxxxxxx).
+                  properties:
+                    name:
+                      type: string
+                      maxLength: 80
+                    phone:
+                      type: string
+                      maxLength: 30
+                privacy:
+                  type: object
+                  properties:
+                    showEmail:
+                      type: boolean
+                      description: الغياب يعني true.
+                    showPhone:
+                      type: boolean
+                      description: الغياب يعني false.
+      responses:
+        "200":
+          description: تم التحديث.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - message
+                  - user
+                properties:
+                  message:
+                    type: string
+                  user:
+                    type: object
+                    description: مستند User كاملاً بلا الحقول الداخلية (كلمة المرور، tokenVersion، blockedUsers، تجزئات الرموز، صورة الرخصة).
+                    properties:
+                      _id:
+                        $ref: "#/components/schemas/ObjectId"
+                      name:
+                        type: string
+                      email:
+                        type: string
+                      phone:
+                        type: string
+                      phoneVerified:
+                        type: boolean
+                      emergencyContact:
+                        type: object
+                        properties:
+                          name:
+                            type: string
+                          phone:
+                            type: string
+                      gender:
+                        type: string
+                        enum:
+                          - ""
+                          - male
+                          - female
+                        description: فارغ حتى يحدده المستخدم (حسابات OAuth والقديمة).
+                      city:
+                        type: string
+                      bio:
+                        type: string
+                      profileImage:
+                        type: string
+                      privacy:
+                        type: object
+                        properties:
+                          showEmail:
+                            type: boolean
+                          showPhone:
+                            type: boolean
+                      notificationPrefs:
+                        type: object
+                        description: فئات Push؛ الغياب في قاعدة البيانات يعني true.
+                        required:
+                          - messages
+                          - bookings
+                          - alerts
+                          - announcements
+                        properties:
+                          messages:
+                            type: boolean
+                          bookings:
+                            type: boolean
+                          alerts:
+                            type: boolean
+                          announcements:
+                            type: boolean
+                      emailVerified:
+                        type: boolean
+                      emailVerificationRequestedAt:
+                        type:
+                          - string
+                          - "null"
+                        format: date-time
+                      vehicle:
+                        type: object
+                        properties:
+                          type:
+                            type: string
+                          model:
+                            type: string
+                          color:
+                            type: string
+                          plate:
+                            type: string
+                      driverVerification:
+                        type: object
+                        properties:
+                          status:
+                            type: string
+                            enum:
+                              - none
+                              - pending
+                              - approved
+                              - rejected
+                          licenseNumber:
+                            type: string
+                          note:
+                            type: string
+                          submittedAt:
+                            type:
+                              - string
+                              - "null"
+                            format: date-time
+                          reviewedAt:
+                            type:
+                              - string
+                              - "null"
+                            format: date-time
+                      isVerifiedDriver:
+                        type: boolean
+                      role:
+                        type: string
+                        enum:
+                          - user
+                          - admin
+                      status:
+                        type: string
+                        enum:
+                          - active
+                          - suspended
+                        description: قد يغيب في الحسابات القديمة.
+                      rating:
+                        type: number
+                      totalRides:
+                        type: integer
+                      createdAt:
+                        type: string
+                        format: date-time
+                      updatedAt:
+                        type: string
+                        format: date-time
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/ServerError"
+  /api/profile/image:
+    post:
+      tags:
+        - account
+      summary: رفع صورة الملف الشخصي
+      description: JPG أو PNG أو WEBP أو GIF حتى 5MB (يُفحص توقيع الملف). تُحفظ في الملف مباشرة وتُحذف الصورة السابقة. الطلب الأكبر من 5.5MB يُرفض من Content-Length قبل قراءته.
+      operationId: uploadProfileImage
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+                - file
+              properties:
+                file:
+                  type: string
+                  format: binary
+            encoding:
+              file:
+                contentType: image/jpeg, image/png, image/webp, image/gif
+      responses:
+        "200":
+          description: تم الرفع.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - message
+                  - profileImage
+                properties:
+                  message:
+                    type: string
+                  profileImage:
+                    type: string
+                    description: /uploads/<name>
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "411":
+          description: "LENGTH_REQUIRED: رأس Content-Length مفقود"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "413":
+          description: "PAYLOAD_TOO_LARGE: الطلب أكبر من 5.5MB"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/ServerError"
+  /api/profile/notifications:
+    get:
+      tags:
+        - notifications
+      summary: تفضيلات إشعارات الهاتف
+      description: تحدد فقط هل يصل الإشعار إلى الهاتف (Push)؛ الإشعار داخل التطبيق يُحفظ دائماً. إشعارات sos وتوثيق السائق تصل دائماً.
+      operationId: getNotificationPrefs
+      responses:
+        "200":
+          description: التفضيلات.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - prefs
+                properties:
+                  prefs:
+                    type: object
+                    description: فئات Push؛ الغياب في قاعدة البيانات يعني true.
+                    required:
+                      - messages
+                      - bookings
+                      - alerts
+                      - announcements
+                    properties:
+                      messages:
+                        type: boolean
+                      bookings:
+                        type: boolean
+                      alerts:
+                        type: boolean
+                      announcements:
+                        type: boolean
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "500":
+          $ref: "#/components/responses/ServerError"
+    patch:
+      tags:
+        - notifications
+      summary: تحديث تفضيلات الإشعارات
+      description: يقبل بعض الفئات فقط ويُبقي الباقي كما هو؛ القيم غير المنطقية تُتجاهل.
+      operationId: updateNotificationPrefs
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              minProperties: 1
+              properties:
+                messages:
+                  type: boolean
+                bookings:
+                  type: boolean
+                alerts:
+                  type: boolean
+                announcements:
+                  type: boolean
+      responses:
+        "200":
+          description: تم الحفظ.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - message
+                  - prefs
+                properties:
+                  message:
+                    type: string
+                  prefs:
+                    type: object
+                    description: فئات Push؛ الغياب في قاعدة البيانات يعني true.
+                    required:
+                      - messages
+                      - bookings
+                      - alerts
+                      - announcements
+                    properties:
+                      messages:
+                        type: boolean
+                      bookings:
+                        type: boolean
+                      alerts:
+                        type: boolean
+                      announcements:
+                        type: boolean
+        "400":
+          description: "INVALID_PREFS: لا توجد فئة صالحة بقيمة منطقية في الطلب"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/ServerError"
+  /api/profile/phone-verification:
+    post:
+      tags:
+        - account
+      summary: إرسال رمز توثيق الهاتف
+      description: "يرسل رمزاً من 6 أرقام برسالة نصية إلى رقم الملف الشخصي (صالح 15 دقيقة). الرقم الموثّق مسبقاً يعيد 200 دون إرسال. طلب جديد خلال دقيقة يعيد 429. الرمز مربوط بالرقم: تغيير الرقم بعد الإرسال يبطله."
+      operationId: sendPhoneVerificationCode
+      responses:
+        "200":
+          description: أُرسل الرمز، أو الرقم موثّق مسبقاً.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Message"
+        "400":
+          description: "VALIDATION_FAILED: لا يوجد رقم هاتف صحيح في الملف"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/ServerError"
+        "502":
+          description: "SERVER_ERROR: تعذر إرسال الرسالة النصية عبر المزوّد"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: "SERVICE_UNAVAILABLE: مزوّد الرسائل غير مضبوط في الإنتاج"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    put:
+      tags:
+        - account
+      summary: تأكيد رمز توثيق الهاتف
+      description: 5 محاولات للرمز الواحد.
+      operationId: confirmPhoneVerificationCode
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - code
+              properties:
+                code:
+                  type: string
+                  pattern: ^\d{6}$
+      responses:
+        "200":
+          description: تم التوثيق.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Message"
+        "400":
+          description: "INVALID_CODE: الرمز غير صحيح أو منتهٍ أو استُنفدت المحاولات"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/ServerError"
+  /api/devices:
+    post:
+      tags:
+        - notifications
+      summary: تسجيل توكن Push لهذا الجهاز
+      description: "من التطبيق فقط (Bearer). يُستدعى بعد كل دخول وكلما تغيّر التوكن. التوكن مربوط بجلسة الجوال: تسجيل الخروج أو إلغاء الجهاز يوقف إشعاراته. لكل جلسة توكن واحد (يُحذف الأقدم)، والتوكن نفسه ينتقل لآخر حساب سجّله."
+      operationId: registerDevice
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - token
+              properties:
+                token:
+                  type: string
+                  maxLength: 200
+                  pattern: ^Expo(nent)?PushToken\[[A-Za-z0-9_-]{8,}\]$
+                  examples:
+                    - ExponentPushToken[xxxxxxxxxxxxxxxxxxxxxx]
+                platform:
+                  type: string
+                  enum:
+                    - android
+                    - ios
+                    - other
+                  description: أي قيمة أخرى تُحفظ other.
+                appVersion:
+                  type: string
+                  maxLength: 20
+      responses:
+        "200":
+          description: تم التفعيل.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Message"
+        "400":
+          description: "INVALID_PUSH_TOKEN: توكن Expo غير صالح"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          description: "MOBILE_ONLY: الطلب ليس بتوكن Bearer من التطبيق (أو INVALID_ORIGIN من الموقع)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/ServerError"
+    delete:
+      tags:
+        - notifications
+      summary: إيقاف إشعارات Push على هذا الجهاز
+      description: مع token يحذف ذلك التوكن إن كان للمستخدم، وبدونه يحذف كل توكنات جلسة الجوال الحالية. ينجح حتى لو لم يوجد التوكن.
+      operationId: unregisterDevice
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                token:
+                  type: string
+      responses:
+        "200":
+          description: تم الإيقاف.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Message"
+        "400":
+          description: "INVALID_PUSH_TOKEN: لا token في الطلب ولا جلسة جوال (طلب من الموقع)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "500":
+          $ref: "#/components/responses/ServerError"
+  /api/realtime/token:
+    get:
+      tags:
+        - notifications
+      summary: طلب توكن Ably للاتصال الفوري
+      description: يعيد TokenRequest موقّعاً من Ably صالحاً ساعة، للاستماع فقط (subscribe) إلى القنوات المسموحة. قناة user:<id> تُضاف دائماً؛ القنوات المطلوبة التي لا يحق للمستخدم سماعها تُحذف بصمت (booking:<id> لطرفي حجز مقبول أو مكتمل، ride:<id>:location للسائق والركاب المقبولين). بدون ABLY_API_KEY يعيد 404 REALTIME_DISABLED فيبقى التطبيق على الاستطلاع.
+      operationId: getRealtimeToken
+      parameters:
+        - name: channels
+          in: query
+          description: قائمة مفصولة بفواصل، حتى 10 قنوات، من الشكلين booking:<id> و ride:<id>:location. القيم المشوّهة تُتجاهل.
+          schema:
+            type: string
+            examples:
+              - booking:64b7f0c2a1b2c3d4e5f60718,ride:64b7f0c2a1b2c3d4e5f60719:location
+      responses:
+        "200":
+          description: طلب التوكن (Cache-Control no-store).
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - tokenRequest
+                  - channels
+                properties:
+                  tokenRequest:
+                    type: object
+                    description: Ably TokenRequest يُمرَّر إلى authCallback في مكتبة Ably.
+                    properties:
+                      keyName:
+                        type: string
+                      clientId:
+                        type: string
+                        description: معرّف المستخدم.
+                      ttl:
+                        type: integer
+                      timestamp:
+                        type: integer
+                      capability:
+                        type: string
+                        description: 'JSON نصي { "<channel>": ["subscribe"] }.'
+                      nonce:
+                        type: string
+                      mac:
+                        type: string
+                  channels:
+                    type: array
+                    description: القنوات المسموحة فعلاً، أولها user:<id>.
+                    items:
+                      type: string
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          description: "REALTIME_DISABLED: الاتصال الفوري غير مفعّل على الخادم"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/ServerError"
+  /api/announcements:
+    get:
+      tags:
+        - support
+      summary: الإعلانات الفعّالة
+      description: عام. حتى 3 إعلانات فعّالة غير منتهية، الأحدث أولاً (Cache-Control public, max-age=60). عند خطأ في الخادم يعيد 200 بقائمة فارغة.
+      operationId: listAnnouncements
+      security: []
+      responses:
+        "200":
+          description: القائمة.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - announcements
+                properties:
+                  announcements:
+                    type: array
+                    maxItems: 3
+                    items:
+                      type: object
+                      properties:
+                        _id:
+                          $ref: "#/components/schemas/ObjectId"
+                        title:
+                          type: string
+                        body:
+                          type: string
+                        level:
+                          type: string
+                          enum:
+                            - info
+                            - warning
+                        createdAt:
+                          type: string
+                          format: date-time
+  /api/support:
+    post:
+      tags:
+        - support
+      summary: مراسلة الدعم
+      description: "المصادقة اختيارية. للمستخدم المسجّل يُؤخذ الاسم والبريد من حسابه وتُتجاهل القيم المرسلة؛ الزائر يرسلهما. الحد 5 رسائل في الساعة. للزائر يمرّ عبر فحص المصدر: من التطبيق بلا Bearer قد يُرفض بـ INVALID_ORIGIN في الإنتاج."
+      operationId: createSupportTicket
+      security:
+        - {}
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - message
+              properties:
+                name:
+                  type: string
+                  maxLength: 80
+                  description: مطلوب للزائر.
+                email:
+                  type: string
+                  maxLength: 254
+                  description: مطلوب للزائر.
+                category:
+                  type: string
+                  enum:
+                    - account
+                    - booking
+                    - safety
+                    - payment
+                    - deletion
+                    - other
+                  description: القيمة غير المعروفة تصبح other.
+                message:
+                  type: string
+                  minLength: 10
+                  maxLength: 2000
+                  description: يُقص إلى 2000 حرف.
+      responses:
+        "201":
+          description: وصلت الرسالة.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Message"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "403":
+          description: "INVALID_ORIGIN: مصدر الطلب غير صالح أو رأس Origin/Referer مفقود في الإنتاج"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/ServerError"
+  /api/reports:
+    post:
+      tags:
+        - social
+      summary: الإبلاغ عن مستخدم
+      description: بلاغ مفتوح واحد لكل مُبلِّغ ضد المستخدم نفسه.
+      operationId: createReport
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - reportedUserId
+                - reason
+              properties:
+                reportedUserId:
+                  $ref: "#/components/schemas/ObjectId"
+                reason:
+                  type: string
+                  minLength: 1
+                  maxLength: 1000
+                  description: يُقص إلى 1000 حرف.
+                category:
+                  type: string
+                  enum:
+                    - safety
+                    - harassment
+                    - no-show
+                    - fraud
+                    - profile
+                    - other
+                  description: القيمة غير المعروفة تصبح other.
+      responses:
+        "201":
+          description: أُرسل البلاغ.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Message"
+        "400":
+          description: "VALIDATION_FAILED: معرّف غير صالح، أو الإبلاغ عن النفس، أو سبب فارغ"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: "CONFLICT: لديك بلاغ قيد المراجعة ضد هذا المستخدم"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/ServerError"
+
+  "/api/rides":
+    get:
+      tags: [ rides ]
+      summary: البحث عن الرحلات
+      description: |
+        عام بلا مصادقة. يعيد الرحلات النشطة القادمة التي فيها مقعد متاح على الأقل.
+        مطابقة `from` و`to` جزئية وغير حساسة لحالة الأحرف، وتشمل المحطات الوسيطة
+        (`stops`). الترقيم بأرقام الصفحات (لا مؤشر)؛ `nextPage` يكفي للتمرير اللانهائي.
+        السائق في كل رحلة معبّأ بالحقول: name, rating, profileImage, city, isVerifiedDriver.
+      operationId: searchRides
+      security: []
+      parameters:
+        - name: from
+          in: query
+          description: جزء من اسم مكان الانطلاق (يطابق from أو إحدى المحطات).
+          schema:
+            type: string
+        - name: to
+          in: query
+          description: جزء من اسم الوجهة (يطابق to أو إحدى المحطات).
+          schema:
+            type: string
+        - name: date
+          in: query
+          description: يوم الرحلة بصيغة YYYY-MM-DD (بتوقيت الخادم). صيغة أخرى تعيد 400.
+          schema:
+            type: string
+            pattern: "^\\d{4}-\\d{2}-\\d{2}$"
+        - name: seats
+          in: query
+          description: أقل عدد مقاعد متاحة مطلوب. القيمة غير الصحيحة تُتجاهل.
+          schema:
+            type: integer
+            minimum: 1
+        - name: minPrice
+          in: query
+          description: أقل سعر للمقعد. القيمة غير الصالحة تُتجاهل.
+          schema:
+            type: number
+            minimum: 0
+        - name: maxPrice
+          in: query
+          description: أعلى سعر للمقعد. القيمة غير الصالحة تُتجاهل.
+          schema:
+            type: number
+            minimum: 0
+        - name: womenOnly
+          in: query
+          description: "true: الرحلات النسائية فقط."
+          schema:
+            type: string
+            enum: [ "true", "false" ]
+        - name: timeOfDay
+          in: query
+          description: |
+            فترة أو أكثر مفصولة بفاصلة (بتوقيت APP_TIMEZONE): morning (5-12)،
+            afternoon (12-17)، evening (17-22)، night (22-5). القيم المجهولة تُتجاهل.
+          schema:
+            type: string
+            examples: [ "morning,evening" ]
+        - name: verified
+          in: query
+          description: "true: رحلات السائقين الموثّقين غير الموقوفين فقط."
+          schema:
+            type: string
+            enum: [ "true", "false" ]
+        - name: instant
+          in: query
+          description: "true: رحلات الحجز الفوري (bookingMode = automatic) فقط."
+          schema:
+            type: string
+            enum: [ "true", "false" ]
+        - name: sort
+          in: query
+          description: |
+            date (الافتراضي، الأقرب موعداً)، price (الأرخص)، seats (الأكثر مقاعد)،
+            rating (تقييم السائق تنازلياً). أي قيمة أخرى تعامل كـ date.
+          schema:
+            type: string
+            enum: [ date, price, seats, rating ]
+            default: date
+        - name: page
+          in: query
+          description: رقم الصفحة (يبدأ من 1).
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: limit
+          in: query
+          description: حجم الصفحة (الافتراضي 20، الأقصى 50).
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 20
+      responses:
+        "200":
+          description: نتائج البحث.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  rides:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Ride"
+                  total:
+                    type: integer
+                  page:
+                    type: integer
+                  totalPages:
+                    type: integer
+                    minimum: 1
+                  nextPage:
+                    type: [ integer, "null" ]
+                    description: رقم الصفحة التالية، أو null في آخر صفحة.
+        "400":
+          description: التاريخ غير صالح (VALIDATION_FAILED).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          $ref: "#/components/responses/ServerError"
+    post:
+      tags: [ rides ]
+      summary: نشر رحلة (أو رحلات متكررة)
+      description: |
+        للسائق المسجّل. قد يُشترط تأكيد البريد (EMAIL_NOT_VERIFIED) إن كان مفعّلاً
+        على الخادم. الرحلة النسائية (`womenOnly`) تنشرها السائقات (gender = female)
+        فقط. مع `recurrence.enabled` تُنشأ رحلة لكل يوم مطابق من `date` حتى
+        `recurrence.endDate` (حد أقصى 52 رحلة) بنفس `groupId`، وتُزاح أوقات
+        `expectedArrival` و`returnDate` بنفس الفرق. الإحداثيات اختيارية.
+        بعد الرد تُرسل تنبيهات المسارات وإشعارات متابعي السائق.
+      operationId: createRide
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [ from, to, date, seats, price, carType, carModel, carColor ]
+              properties:
+                from:
+                  type: string
+                  maxLength: 200
+                to:
+                  type: string
+                  maxLength: 200
+                  description: يجب أن تختلف عن from.
+                date:
+                  type: string
+                  format: date-time
+                  description: في المستقبل.
+                expectedArrival:
+                  type: [ string, "null" ]
+                  format: date-time
+                  description: لا يسبق date.
+                tripType:
+                  type: string
+                  enum: [ one-way, round-trip ]
+                  default: one-way
+                returnDate:
+                  type: [ string, "null" ]
+                  format: date-time
+                  description: مطلوب بعد date حين tripType = round-trip.
+                seats:
+                  type: integer
+                  minimum: 1
+                price:
+                  type: integer
+                  minimum: 0
+                  description: سعر المقعد بالليرة السورية.
+                carType:
+                  type: string
+                  maxLength: 200
+                carModel:
+                  type: string
+                  maxLength: 200
+                carColor:
+                  type: string
+                  maxLength: 200
+                fromLocation:
+                  $ref: "#/components/schemas/LatLng"
+                toLocation:
+                  $ref: "#/components/schemas/LatLng"
+                stops:
+                  type: array
+                  maxItems: 8
+                  description: |
+                    محطات وسيطة بالترتيب: نص (اسم فقط) أو كائن {name, lat, lng}.
+                    ما زاد عن 8 يُتجاهل. ما له إحداثيات صالحة يُحفظ أيضاً في stopPoints.
+                  items:
+                    oneOf:
+                      - type: string
+                      - type: object
+                        properties:
+                          name:
+                            type: string
+                          lat:
+                            type: number
+                          lng:
+                            type: number
+                luggageLimit:
+                  type: integer
+                  minimum: 0
+                  default: 0
+                allowsSmoking:
+                  type: boolean
+                  default: false
+                allowsPets:
+                  type: boolean
+                  default: false
+                allowsMusic:
+                  type: boolean
+                  default: true
+                womenOnly:
+                  type: boolean
+                  default: false
+                bookingMode:
+                  type: string
+                  enum: [ manual, automatic ]
+                  default: manual
+                waitlistEnabled:
+                  type: boolean
+                  default: true
+                notes:
+                  type: string
+                  maxLength: 1000
+                recurrence:
+                  type: object
+                  description: |
+                    حين enabled = true يجب أن تحتوي days (0 = الأحد … 6 = السبت)
+                    وendDate صالحاً لا يسبق date، وإلا يُرفض الطلب.
+                  properties:
+                    enabled:
+                      type: boolean
+                    days:
+                      type: array
+                      items:
+                        type: integer
+                        minimum: 0
+                        maximum: 6
+                    endDate:
+                      type: string
+                      format: date-time
+      responses:
+        "201":
+          description: نُشرت الرحلة (أو الرحلات).
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                  ride:
+                    $ref: "#/components/schemas/Ride"
+                  rides:
+                    type: array
+                    description: كل الرحلات المنشأة (واحدة بلا تكرار).
+                    items:
+                      $ref: "#/components/schemas/Ride"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          description: |
+            EMAIL_NOT_VERIFIED (يجب تأكيد البريد أولاً)، أو WOMEN_ONLY (الرحلة
+            النسائية للسائقات فقط).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/ServerError"
+
+  "/api/rides/{id}":
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    get:
+      tags: [ rides ]
+      summary: تفاصيل رحلة
+      description: |
+        عام. المصادقة اختيارية: مع مستخدم مسجّل يُعاد `viewerBooking` (حجزه
+        المفتوح في الرحلة، إن لم يكن هو السائق) و`viewerFavorites` الحقيقية؛
+        للزائر تكون null وfalse. يُعاد أي وضع للرحلة (نشطة أو ملغاة أو مكتملة).
+      operationId: getRide
+      security:
+        - {}
+        - bearerAuth: []
+      responses:
+        "200":
+          description: الرحلة مع بيانات السائق وتقييماته.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ride:
+                    allOf:
+                      - $ref: "#/components/schemas/Ride"
+                    description: |
+                      driver معبّأ بـ name, rating, profileImage, city,
+                      isVerifiedDriver, totalRides, phoneVerified, createdAt.
+                  reviews:
+                    type: array
+                    description: آخر 3 تقييمات للسائق.
+                    items:
+                      type: object
+                      properties:
+                        _id:
+                          $ref: "#/components/schemas/ObjectId"
+                        rating:
+                          type: number
+                        comment:
+                          type: string
+                        details:
+                          type: object
+                          properties:
+                            punctuality:
+                              type: integer
+                            driving:
+                              type: integer
+                            cleanliness:
+                              type: integer
+                        reviewer:
+                          type: object
+                          properties:
+                            _id:
+                              $ref: "#/components/schemas/ObjectId"
+                            name:
+                              type: string
+                            profileImage:
+                              type: string
+                        createdAt:
+                          type: string
+                          format: date-time
+                  reviewsCount:
+                    type: integer
+                  reliability:
+                    type: object
+                    properties:
+                      ridesWithPassengers:
+                        type: integer
+                      cancelledRides:
+                        type: integer
+                      cancellationRate:
+                        type: [ integer, "null" ]
+                        description: نسبة مئوية، null قبل 3 رحلات.
+                  ratingBreakdown:
+                    type: array
+                    description: متوسط كل جانب قُيّم مرة على الأقل.
+                    items:
+                      type: object
+                      properties:
+                        aspect:
+                          type: string
+                          enum: [ punctuality, driving, cleanliness ]
+                        average:
+                          type: [ number, "null" ]
+                        count:
+                          type: integer
+                  viewerBooking:
+                    type: [ object, "null" ]
+                    description: حجز المشاهد المفتوح (pending/accepted/waitlisted) أو null.
+                    properties:
+                      _id:
+                        $ref: "#/components/schemas/ObjectId"
+                      status:
+                        type: string
+                        enum: [ pending, accepted, waitlisted ]
+                      seats:
+                        type: integer
+                  viewerFavorites:
+                    type: object
+                    properties:
+                      ride:
+                        type: boolean
+                      driver:
+                        type: boolean
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/ServerError"
+    patch:
+      tags: [ rides ]
+      summary: تعديل رحلة أو إلغاؤها أو إكمالها
+      description: |
+        لسائق الرحلة فقط، وللرحلة النشطة فقط. الجسم يحدد العملية:
+        - `status: "cancelled"` يلغي الرحلة ذرياً (فقط إن كانت active) ويشترط
+          `cancelReason` من أسباب السائق في cancelReasons.js، ويوقف مشاركة الموقع
+          ويُشعر الركاب. المقاعد لا تُعاد عند الإلغاء.
+        - `status: "completed"` يكمل الرحلة بعد موعد انطلاقها فقط؛ الحجوزات
+          المقبولة تصبح completed والمعلّقة rejected.
+        - غير ذلك: تعديل كامل بنفس حقول النشر (تُرسل كل الحقول المطلوبة). لا يمكن
+          جعل seats أقل من المقاعد المحجوزة. جعل الرحلة نسائية يتطلب سائقة وألا
+          يوجد حجز مفتوح لراكب غير أنثى. الحقول الاختيارية تُحدَّث فقط إن أُرسلت.
+          يُشعر الركاب بالتعديل.
+      operationId: updateRide
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - title: إلغاء
+                  type: object
+                  required: [ status, cancelReason ]
+                  properties:
+                    status:
+                      const: cancelled
+                    cancelReason:
+                      $ref: "#/components/schemas/CancelReason"
+                - title: إكمال
+                  type: object
+                  required: [ status ]
+                  properties:
+                    status:
+                      const: completed
+                - title: تعديل
+                  type: object
+                  required: [ from, to, date, seats, price, carType, carModel, carColor ]
+                  properties:
+                    from:
+                      type: string
+                    to:
+                      type: string
+                    date:
+                      type: string
+                      format: date-time
+                    expectedArrival:
+                      type: [ string, "null" ]
+                      format: date-time
+                    tripType:
+                      type: string
+                      enum: [ one-way, round-trip ]
+                    returnDate:
+                      type: [ string, "null" ]
+                      format: date-time
+                    seats:
+                      type: integer
+                      minimum: 1
+                    price:
+                      type: integer
+                      minimum: 0
+                    carType:
+                      type: string
+                    carModel:
+                      type: string
+                    carColor:
+                      type: string
+                    fromLocation:
+                      $ref: "#/components/schemas/LatLng"
+                    toLocation:
+                      $ref: "#/components/schemas/LatLng"
+                    stops:
+                      type: array
+                      maxItems: 8
+                      description: |
+                        نص أو {name, lat, lng}. إن تغيّر from/to دون إحداثيات
+                        جديدة تُحذف الإحداثيات القديمة.
+                      items:
+                        oneOf:
+                          - type: string
+                          - type: object
+                            properties:
+                              name:
+                                type: string
+                              lat:
+                                type: number
+                              lng:
+                                type: number
+                    luggageLimit:
+                      type: integer
+                      minimum: 0
+                    allowsSmoking:
+                      type: boolean
+                    allowsPets:
+                      type: boolean
+                    allowsMusic:
+                      type: boolean
+                    womenOnly:
+                      type: boolean
+                    bookingMode:
+                      type: string
+                      enum: [ manual, automatic ]
+                    waitlistEnabled:
+                      type: boolean
+                    notes:
+                      type: string
+                      maxLength: 1000
+                    recurrence:
+                      type: object
+                      properties:
+                        enabled:
+                          type: boolean
+                        days:
+                          type: array
+                          items:
+                            type: integer
+                            minimum: 0
+                            maximum: 6
+                        endDate:
+                          type: string
+                          format: date-time
+      responses:
+        "200":
+          description: نجحت العملية.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                  ride:
+                    $ref: "#/components/schemas/Ride"
+        "400":
+          description: |
+            VALIDATION_FAILED: بيانات غير صالحة، سبب إلغاء مفقود، الرحلة ليست نشطة،
+            إكمال قبل الموعد، أو مقاعد أقل من المحجوزة. WOMEN_ONLY: في الرحلة
+            حجوزات لركاب غير إناث.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          description: FORBIDDEN (لست سائق الرحلة)، أو WOMEN_ONLY (الرحلة النسائية للسائقات فقط).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/ServerError"
+        "409":
+          description: "CONFLICT: تغيّرت حجوزات الرحلة أثناء تعديل عدد المقاعد (أعد الجلب وحاول مجدداً). RIDE_NOT_ACTIVE: أُكملت الرحلة للتو بطلب آخر."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    delete:
+      tags: [ rides ]
+      summary: حذف رحلة
+      description: |
+        لسائق الرحلة فقط. لا تُحذف رحلة مكتملة، ولا رحلة فيها حجوزات pending أو
+        accepted (استخدم الإلغاء بدلاً منه).
+      operationId: deleteRide
+      responses:
+        "200":
+          description: حُذفت الرحلة.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Message"
+        "400":
+          description: |
+            RIDE_HAS_BOOKINGS: في الرحلة حجوزات أو طلبات. VALIDATION_FAILED:
+            الرحلة مكتملة.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/ServerError"
+
+  "/api/rides/{id}/location":
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    get:
+      tags: [ rides ]
+      summary: موقع السائق المباشر
+      description: |
+        للسائق نفسه وللركاب ذوي الحجز المقبول (accepted) فقط. `active: false` حين
+        لا يشارك السائق موقعه أو الرحلة غير نشطة. `stale` يعني أن آخر تحديث أقدم
+        من دقيقتين. مع الاتصال الفوري تصل التحديثات أيضاً عبر قناة Ably للرحلة
+        (الحدث location بنفس شكل هذا الرد)، وهذا المسار للاستطلاع الاحتياطي.
+      operationId: getRideLocation
+      responses:
+        "200":
+          description: حالة المشاركة.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ active ]
+                properties:
+                  active:
+                    type: boolean
+                  stale:
+                    type: boolean
+                  location:
+                    type: object
+                    properties:
+                      lat:
+                        type: number
+                      lng:
+                        type: number
+                      heading:
+                        type: [ number, "null" ]
+                      speed:
+                        type: [ number, "null" ]
+                  startedAt:
+                    type: string
+                    format: date-time
+                  updatedAt:
+                    type: string
+                    format: date-time
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          description: FORBIDDEN (التتبع متاح بعد قبول حجزك).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/ServerError"
+    post:
+      tags: [ rides ]
+      summary: إرسال موقع السائق
+      description: |
+        لسائق الرحلة النشطة فقط، ابتداءً من 3 ساعات قبل موعد الانطلاق. أول تحديث
+        يبدأ المشاركة ويُشعر الركاب المقبولين. يُنشر كل تحديث فوراً على قناة Ably
+        للرحلة إن كان الاتصال الفوري مفعّلاً، ويُحفظ في قاعدة البيانات كل 15 ثانية
+        على الأكثر حينها (أو كل مرة بدونه).
+      operationId: updateRideLocation
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [ lat, lng ]
+              properties:
+                lat:
+                  type: number
+                  minimum: -90
+                  maximum: 90
+                lng:
+                  type: number
+                  minimum: -180
+                  maximum: 180
+                heading:
+                  type: number
+                  minimum: 0
+                  maximum: 360
+                  description: اتجاه الحركة بالدرجات؛ القيمة خارج المدى تُحفظ null.
+                speed:
+                  type: number
+                  minimum: 0
+                  maximum: 100
+                  description: السرعة (م/ث)؛ القيمة خارج المدى تُحفظ null.
+      responses:
+        "200":
+          description: حُدّث الموقع.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  active:
+                    const: true
+                  updatedAt:
+                    type: string
+                    format: date-time
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          description: FORBIDDEN (المشاركة لسائق الرحلة فقط).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: RIDE_NOT_ACTIVE (الرحلة لم تعد نشطة)، أو TOO_EARLY (قبل الانطلاق بأكثر من 3 ساعات).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/ServerError"
+    delete:
+      tags: [ rides ]
+      summary: إيقاف مشاركة الموقع
+      description: "لسائق الرحلة فقط. يُنشر `{ active: false }` على قناة الرحلة."
+      operationId: stopRideLocation
+      responses:
+        "200":
+          description: أوقفت المشاركة.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  active:
+                    const: false
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          description: NOT_FOUND (الرحلة غير موجودة أو لست سائقها).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          $ref: "#/components/responses/ServerError"
+
+  "/api/rides/{id}/questions":
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    get:
+      tags: [ rides ]
+      summary: أسئلة الرحلة
+      description: |
+        عام والمصادقة اختيارية. الأسئلة المُجابة للجميع؛ غير المُجابة تظهر للسائل
+        نفسه، والسائق يرى كل الأسئلة. أقدمها أولاً، حتى 50 سؤالاً.
+      operationId: listRideQuestions
+      security:
+        - {}
+        - bearerAuth: []
+      responses:
+        "200":
+          description: الأسئلة.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  questions:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        _id:
+                          $ref: "#/components/schemas/ObjectId"
+                        ride:
+                          $ref: "#/components/schemas/ObjectId"
+                        asker:
+                          type: object
+                          properties:
+                            _id:
+                              $ref: "#/components/schemas/ObjectId"
+                            name:
+                              type: string
+                            profileImage:
+                              type: string
+                        question:
+                          type: string
+                        answer:
+                          type: string
+                          description: نص فارغ قبل الإجابة.
+                        answeredAt:
+                          type: [ string, "null" ]
+                          format: date-time
+                        mine:
+                          type: boolean
+                          description: السؤال للمستخدم الحالي.
+                        createdAt:
+                          type: string
+                          format: date-time
+                        updatedAt:
+                          type: string
+                          format: date-time
+                  isDriver:
+                    type: boolean
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/ServerError"
+    post:
+      tags: [ rides ]
+      summary: سؤال السائق
+      description: |
+        لأي مستخدم مسجّل غير السائق، على رحلة نشطة لم يحن موعدها. محظور بين
+        الطرفين (BLOCKED) في الاتجاهين. حد أقصى 3 أسئلة غير مُجابة لكل سائل في
+        الرحلة. يُشعر السائق.
+      operationId: askRideQuestion
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [ question ]
+              properties:
+                question:
+                  type: string
+                  minLength: 3
+                  maxLength: 500
+                  description: ما زاد عن 500 حرف يُقص.
+      responses:
+        "201":
+          description: أُرسل السؤال.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                  question:
+                    type: object
+                    properties:
+                      _id:
+                        $ref: "#/components/schemas/ObjectId"
+                      ride:
+                        $ref: "#/components/schemas/ObjectId"
+                      asker:
+                        $ref: "#/components/schemas/ObjectId"
+                      question:
+                        type: string
+                      answer:
+                        type: string
+                      answeredAt:
+                        type: [ string, "null" ]
+                        format: date-time
+                      createdAt:
+                        type: string
+                        format: date-time
+        "400":
+          description: VALIDATION_FAILED (نص قصير، سؤال نفسك، أو الرحلة لا تستقبل أسئلة).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          description: BLOCKED (حظر بينك وبين السائق).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          description: "RATE_LIMITED: حد الطلبات العام (مع Retry-After). LIMIT_REACHED: لديك 3 أسئلة غير مُجابة في هذه الرحلة؛ انتظر رد السائق."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          $ref: "#/components/responses/ServerError"
+
+  "/api/rides/{id}/questions/{questionId}":
+    parameters:
+      - $ref: "#/components/parameters/Id"
+      - name: questionId
+        in: path
+        required: true
+        schema:
+          $ref: "#/components/schemas/ObjectId"
+    patch:
+      tags: [ rides ]
+      summary: إجابة السائق عن سؤال
+      description: |
+        لسائق الرحلة فقط. يمكن تعديل الإجابة لاحقاً؛ السائل يُشعَر عند أول إجابة فقط.
+      operationId: answerRideQuestion
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [ answer ]
+              properties:
+                answer:
+                  type: string
+                  minLength: 3
+                  maxLength: 500
+      responses:
+        "200":
+          description: نُشرت الإجابة.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                  question:
+                    type: object
+                    properties:
+                      _id:
+                        $ref: "#/components/schemas/ObjectId"
+                      ride:
+                        $ref: "#/components/schemas/ObjectId"
+                      asker:
+                        $ref: "#/components/schemas/ObjectId"
+                      question:
+                        type: string
+                      answer:
+                        type: string
+                      answeredAt:
+                        type: string
+                        format: date-time
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/ServerError"
+    delete:
+      tags: [ rides ]
+      summary: حذف سؤال
+      description: السائل يسحب سؤاله، أو السائق يحذف سؤالاً على رحلته.
+      operationId: deleteRideQuestion
+      responses:
+        "200":
+          description: حُذف السؤال.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Message"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/ServerError"
+
+  "/api/rides/{id}/share-link":
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    post:
+      tags: [ rides ]
+      summary: إنشاء رابط تتبع للعائلة
+      description: |
+        للسائق وللركاب المقبولين (accepted أو completed) في رحلة نشطة. الرابط يُعاد
+        مرة واحدة فقط (يُحفظ هاش الرمز) وكل طلب ينشئ رابطاً جديداً. يصلح حتى 6 ساعات
+        بعد الوصول المتوقع (أو بعد الانطلاق بـ 12 ساعة إن لم يُحدد). صفحته العامة
+        `/track/{token}` تعرض الأسماء الأولى فقط.
+      operationId: createRideShareLink
+      responses:
+        "201":
+          description: أُنشئ الرابط.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  url:
+                    type: string
+                    format: uri
+                    description: "<APP_ORIGIN>/track/<token>"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          description: FORBIDDEN (المشاركة للسائق والركاب المقبولين فقط).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: RIDE_NOT_ACTIVE (الرحلة لم تعد نشطة).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/ServerError"
+    delete:
+      tags: [ rides ]
+      summary: إيقاف روابط التتبع
+      description: |
+        يوقف كل روابط التتبع الفعّالة التي أنشأها المستخدم لهذه الرحلة. يعيد 200
+        دائماً حتى لو لم توجد روابط (لا يتحقق من وجود الرحلة).
+      operationId: revokeRideShareLinks
+      responses:
+        "200":
+          description: نتيجة الإيقاف.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Message"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          description: NOT_FOUND (معرف الرحلة بصيغة غير صالحة).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          $ref: "#/components/responses/ServerError"
+
+  "/api/rides/{id}/sos":
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    post:
+      tags: [ rides ]
+      summary: زر الطوارئ
+      description: |
+        للسائق وللركاب المقبولين (accepted أو completed) في الرحلة. يسجّل الحالة،
+        ويُشعر المديرين داخل التطبيق وبالبريد، ويرسل لجهة الطوارئ المحفوظة في الملف
+        الشخصي رسالة فيها الموقع ورابط تتبع (بعد الرد). رابط التتبع يُنشأ فقط إن
+        كانت الرحلة نشطة. الاتصال بالشرطة يتم من التطبيق مباشرة ولا ينتظر هذا الطلب.
+        الجسم اختياري.
+      operationId: triggerRideSos
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                location:
+                  type: object
+                  description: موقع المستخدم الحالي؛ القيم غير الصالحة تُتجاهل.
+                  properties:
+                    lat:
+                      type: number
+                    lng:
+                      type: number
+                    accuracy:
+                      type: number
+                      minimum: 0
+                      description: دقة الموقع بالأمتار.
+      responses:
+        "201":
+          description: أُرسل طلب الطوارئ.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                  trackingUrl:
+                    type: string
+                    description: رابط تتبع جديد، أو نص فارغ إن لم تكن الرحلة نشطة.
+                  emergencyContact:
+                    type: string
+                    description: اسم جهة الطوارئ التي أُبلغت، أو نص فارغ.
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          description: FORBIDDEN (زر الطوارئ للسائق والركاب المقبولين فقط).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/ServerError"
+
+  "/api/rides/my-rides":
+    get:
+      tags: [ rides ]
+      summary: رحلاتي كسائق
+      description: |
+        كل رحلات المستخدم كسائق بكل حالاتها، الأحدث موعداً أولاً. مع `limit` أو
+        `cursor` يعود الرد على دفعات مع `nextCursor`؛ بدونهما تُعاد كل الرحلات.
+        driver معبّأ بـ name, email, rating.
+      operationId: listMyRides
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: الرحلات.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  rides:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Ride"
+                  nextCursor:
+                    type: [ string, "null" ]
+                    description: موجود فقط مع الدفعات.
+        "400":
+          description: INVALID_CURSOR (قيمة cursor غير صالحة).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "500":
+          $ref: "#/components/responses/ServerError"
+
+  "/api/rides/price-estimate":
+    get:
+      tags: [ rides ]
+      summary: سعر مقعد مقترح
+      description: |
+        عام. يقترح سعر المقعد من وسيط «السعر لكل كيلومتر» لآخر 300 رحلة لها
+        إحداثيات (مسافة مستقيمة 5 كم فأكثر). يعيد `suggested: null` إن كانت
+        `distanceKm` مفقودة أو خارج المدى 1–3000، أو إن قلّت العينات عن 3.
+        يُخزَّن الرد الناجح 5 دقائق (Cache-Control).
+      operationId: estimateRidePrice
+      security: []
+      parameters:
+        - name: distanceKm
+          in: query
+          required: true
+          description: مسافة الرحلة بالكيلومتر.
+          schema:
+            type: number
+            minimum: 1
+            maximum: 3000
+      responses:
+        "200":
+          description: السعر المقترح.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  suggested:
+                    type: [ integer, "null" ]
+                    description: سعر مقرّب برقمين معنويين، أو null.
+                  samples:
+                    type: integer
+                    description: عدد العينات (غائب حين تكون distanceKm غير صالحة).
+        "500":
+          description: |
+            خطأ في الخادم. استثناء: الرد هنا `{ suggested: null }` بلا message
+            أو code.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  suggested:
+                    type: "null"
+
+  "/api/places":
+    get:
+      tags: [ rides ]
+      summary: اقتراحات الأماكن
+      description: |
+        عام. حتى 8 أماكن (from/to/المحطات) لها رحلات نشطة قادمة، الأكثر رحلات أولاً،
+        ثم تكمَّل من قائمة ثابتة لمدن سورية (rides = 0). بدون q تُعاد أكثر الأماكن
+        رحلات. يُخزَّن الرد 60 ثانية.
+      operationId: suggestPlaces
+      security: []
+      parameters:
+        - name: q
+          in: query
+          description: جزء من اسم المكان (يُقص إلى 60 حرفاً).
+          schema:
+            type: string
+            maxLength: 60
+      responses:
+        "200":
+          description: الاقتراحات.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  places:
+                    type: array
+                    maxItems: 8
+                    items:
+                      type: object
+                      properties:
+                        name:
+                          type: string
+                        rides:
+                          type: integer
+                          description: عدد الرحلات القادمة التي تمر بالمكان.
+        "500":
+          description: |
+            خطأ في الخادم. استثناء: الرد هنا `{ places: [] }` بلا message أو code.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  places:
+                    type: array
+                    maxItems: 0
+
+  "/api/ride-alerts":
+    get:
+      tags: [ social ]
+      summary: تنبيهات «أبلغني عند توفر رحلة»
+      description: |
+        تنبيهات المستخدم، الأحدث أولاً، مع عدد الرحلات المطابقة المتاحة الآن لكل
+        تنبيه. التنبيه بيوم مضى يُعطَّل تلقائياً (active = false) بدل حذفه.
+      operationId: listRideAlerts
+      responses:
+        "200":
+          description: التنبيهات.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  alerts:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        _id:
+                          $ref: "#/components/schemas/ObjectId"
+                        user:
+                          $ref: "#/components/schemas/ObjectId"
+                        from:
+                          type: string
+                        to:
+                          type: string
+                        fromKey:
+                          type: string
+                        toKey:
+                          type: string
+                        date:
+                          type: string
+                          description: YYYY-MM-DD أو نص فارغ (أي يوم).
+                        dateStart:
+                          type: [ string, "null" ]
+                          format: date-time
+                        dateEnd:
+                          type: [ string, "null" ]
+                          format: date-time
+                        womenOnly:
+                          type: boolean
+                        active:
+                          type: boolean
+                        lastNotifiedAt:
+                          type: [ string, "null" ]
+                          format: date-time
+                        matchesCount:
+                          type: integer
+                        availableNow:
+                          type: integer
+                          description: عدد الرحلات المطابقة المتاحة الآن.
+                        createdAt:
+                          type: string
+                          format: date-time
+                        updatedAt:
+                          type: string
+                          format: date-time
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "500":
+          $ref: "#/components/responses/ServerError"
+    post:
+      tags: [ social ]
+      summary: إنشاء تنبيه مسار
+      description: |
+        يطابق كل رحلة جديدة كما يطابقها البحث (جزء من اسم المكان، مع المحطات).
+        نفس المسار واليوم مرة ثانية يعيد تفعيل التنبيه القديم ويحدّثه بدل تكراره.
+        حد أقصى 10 تنبيهات فعّالة.
+      operationId: createRideAlert
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [ from, to ]
+              properties:
+                from:
+                  type: string
+                  maxLength: 80
+                to:
+                  type: string
+                  maxLength: 80
+                  description: يجب أن تختلف عن from.
+                date:
+                  type: string
+                  pattern: "^\\d{4}-\\d{2}-\\d{2}$"
+                  description: يوم محدد قادم، أو فارغ لأي يوم.
+                womenOnly:
+                  type: boolean
+                  default: false
+      responses:
+        "201":
+          description: حُفظ التنبيه.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                  alert:
+                    type: object
+                    description: التنبيه المحفوظ (نفس حقول عنصر GET بدون availableNow).
+                    properties:
+                      _id:
+                        $ref: "#/components/schemas/ObjectId"
+                      from:
+                        type: string
+                      to:
+                        type: string
+                      date:
+                        type: string
+                      dateStart:
+                        type: [ string, "null" ]
+                        format: date-time
+                      dateEnd:
+                        type: [ string, "null" ]
+                        format: date-time
+                      womenOnly:
+                        type: boolean
+                      active:
+                        type: boolean
+        "400":
+          description: |
+            VALIDATION_FAILED (مسار ناقص أو متطابق، تاريخ غير صالح أو مضى)، أو
+            LIMIT_REACHED (10 تنبيهات فعّالة).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/ServerError"
+
+  "/api/ride-alerts/{id}":
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    patch:
+      tags: [ social ]
+      summary: إيقاف تنبيه أو إعادة تفعيله
+      description: لصاحب التنبيه فقط. أي قيمة غير `true` لـ active توقف التنبيه.
+      operationId: updateRideAlert
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [ active ]
+              properties:
+                active:
+                  type: boolean
+      responses:
+        "200":
+          description: حُدّث التنبيه.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                  alert:
+                    type: object
+                    properties:
+                      _id:
+                        $ref: "#/components/schemas/ObjectId"
+                      from:
+                        type: string
+                      to:
+                        type: string
+                      date:
+                        type: string
+                      womenOnly:
+                        type: boolean
+                      active:
+                        type: boolean
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/ServerError"
+    delete:
+      tags: [ social ]
+      summary: حذف تنبيه
+      description: لصاحب التنبيه فقط.
+      operationId: deleteRideAlert
+      responses:
+        "200":
+          description: حُذف التنبيه.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Message"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/ServerError"
+
+  "/api/favorites":
+    get:
+      tags: [ social ]
+      summary: المفضلة
+      description: |
+        الرحلات المحفوظة (driver معبّأ بـ name, rating, profileImage,
+        isVerifiedDriver) والسائقون المتابَعون غير الموقوفين مع عدد رحلاتهم القادمة.
+        العناصر المحذوفة لا تظهر.
+      operationId: listFavorites
+      responses:
+        "200":
+          description: المفضلة.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  rides:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Ride"
+                  drivers:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        _id:
+                          $ref: "#/components/schemas/ObjectId"
+                        name:
+                          type: string
+                        rating:
+                          type: number
+                        profileImage:
+                          type: string
+                        city:
+                          type: string
+                        isVerifiedDriver:
+                          type: boolean
+                        totalRides:
+                          type: integer
+                        upcomingRides:
+                          type: integer
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "500":
+          $ref: "#/components/responses/ServerError"
+    post:
+      tags: [ social ]
+      summary: حفظ رحلة أو متابعة سائق
+      description: |
+        `kind: ride` يحفظ الرحلة، و`kind: driver` يتابع السائق (تصل إشعارات برحلاته
+        الجديدة). العملية متكررة الأمان (idempotent). حد أقصى 200 عنصر. لا يمكن
+        متابعة نفسك ولا سائق موقوف.
+      operationId: addFavorite
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [ kind, id ]
+              properties:
+                kind:
+                  type: string
+                  enum: [ ride, driver ]
+                id:
+                  $ref: "#/components/schemas/ObjectId"
+      responses:
+        "200":
+          description: |
+            طلب متزامن لنفس العنصر اصطدم بالفهرس الفريد؛ النتيجة نفسها
+            (`{ favorite: true }` بلا message).
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  favorite:
+                    const: true
+        "201":
+          description: حُفظ العنصر (أو كان محفوظاً).
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                  favorite:
+                    const: true
+        "400":
+          description: VALIDATION_FAILED (kind/id غير صالح أو متابعة نفسك)، أو LIMIT_REACHED (200 عنصر).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/ServerError"
+    delete:
+      tags: [ social ]
+      summary: إزالة من المفضلة
+      description: العملية متكررة الأمان؛ تعيد 200 حتى لو لم يكن العنصر محفوظاً.
+      operationId: removeFavorite
+      parameters:
+        - name: kind
+          in: query
+          required: true
+          schema:
+            type: string
+            enum: [ ride, driver ]
+        - name: id
+          in: query
+          required: true
+          schema:
+            $ref: "#/components/schemas/ObjectId"
+      responses:
+        "200":
+          description: أُزيل العنصر.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                  favorite:
+                    const: false
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "500":
+          $ref: "#/components/responses/ServerError"
+
+  "/api/users/{id}":
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    get:
+      tags: [ social ]
+      summary: الملف الشخصي العام لمستخدم
+      description: |
+        عام. المصادقة اختيارية: مع مستخدم مسجّل يُعاد `following` الحقيقي (هل
+        يتابع هذا السائق)، وللزائر أو لصاحب الملف يكون false. يعيد كل تقييمات
+        المستخدم (بلا ترقيم).
+      operationId: getUserProfile
+      security:
+        - {}
+        - bearerAuth: []
+      responses:
+        "200":
+          description: الملف العام.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  user:
+                    type: object
+                    properties:
+                      _id:
+                        $ref: "#/components/schemas/ObjectId"
+                      name:
+                        type: string
+                      city:
+                        type: string
+                      bio:
+                        type: string
+                      profileImage:
+                        type: string
+                      rating:
+                        type: number
+                      totalRides:
+                        type: integer
+                      isVerifiedDriver:
+                        type: boolean
+                      phoneVerified:
+                        type: boolean
+                      createdAt:
+                        type: string
+                        format: date-time
+                  reviews:
+                    type: array
+                    description: كل التقييمات، الأحدث أولاً.
+                    items:
+                      type: object
+                      properties:
+                        _id:
+                          $ref: "#/components/schemas/ObjectId"
+                        rating:
+                          type: number
+                        comment:
+                          type: string
+                        details:
+                          type: object
+                          properties:
+                            punctuality:
+                              type: integer
+                            driving:
+                              type: integer
+                            cleanliness:
+                              type: integer
+                        reviewer:
+                          type: object
+                          properties:
+                            _id:
+                              $ref: "#/components/schemas/ObjectId"
+                            name:
+                              type: string
+                        reviewedUser:
+                          $ref: "#/components/schemas/ObjectId"
+                        ride:
+                          type: [ object, "null" ]
+                          properties:
+                            _id:
+                              $ref: "#/components/schemas/ObjectId"
+                            from:
+                              type: string
+                            to:
+                              type: string
+                            date:
+                              type: string
+                              format: date-time
+                        createdAt:
+                          type: string
+                          format: date-time
+                  reviewsCount:
+                    type: integer
+                  tripsAsPassenger:
+                    type: integer
+                    description: عدد الحجوزات المكتملة كراكب.
+                  reliability:
+                    type: object
+                    properties:
+                      ridesWithPassengers:
+                        type: integer
+                      cancelledRides:
+                        type: integer
+                      cancellationRate:
+                        type: [ integer, "null" ]
+                        description: نسبة مئوية، null قبل 3 رحلات.
+                  ratingBreakdown:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        aspect:
+                          type: string
+                          enum: [ punctuality, driving, cleanliness ]
+                        average:
+                          type: [ number, "null" ]
+                        count:
+                          type: integer
+                  following:
+                    type: boolean
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/ServerError"
+
+  "/api/users/{id}/block":
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    post:
+      tags: [ social ]
+      summary: حظر مستخدم
+      description: |
+        العملية متكررة الأمان. الحظر يسري في الاتجاهين: يمنع الحجز والمحادثة
+        والأسئلة بين الطرفين (التقييمات غير محجوبة).
+      operationId: blockUser
+      responses:
+        "200":
+          description: حُظر المستخدم.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Message"
+        "400":
+          description: VALIDATION_FAILED (معرف غير صالح أو حظر نفسك).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/ServerError"
+    delete:
+      tags: [ social ]
+      summary: إلغاء حظر مستخدم
+      description: العملية متكررة الأمان.
+      operationId: unblockUser
+      responses:
+        "200":
+          description: أُلغي الحظر.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Message"
+        "400":
+          description: VALIDATION_FAILED (معرف غير صالح أو نفسك).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/ServerError"
+
+  "/api/dashboard":
+    get:
+      tags: [ account ]
+      summary: لوحة المستخدم وإحصاءاته
+      description: |
+        أعداد رحلات المستخدم كسائق وحجوزاته كراكب، وطلبات الحجز المعلّقة على
+        رحلاته، وإحصاءات آخر 6 أشهر. earnings = مجموع (المقاعد × السعر) للحجوزات
+        المقبولة والمكتملة على رحلاته، وspending مثلها لحجوزاته كراكب.
+      operationId: getDashboard
+      responses:
+        "200":
+          description: الإحصاءات.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  user:
+                    type: object
+                    properties:
+                      _id:
+                        $ref: "#/components/schemas/ObjectId"
+                      name:
+                        type: string
+                      rating:
+                        type: number
+                      totalRides:
+                        type: integer
+                  ridesCount:
+                    type: integer
+                    description: كل رحلاته كسائق بكل الحالات.
+                  bookingsCount:
+                    type: integer
+                    description: كل حجوزاته كراكب بكل الحالات.
+                  pendingRequestsCount:
+                    type: integer
+                  insights:
+                    type: object
+                    properties:
+                      completedRides:
+                        type: integer
+                      earnings:
+                        type: number
+                      passengers:
+                        type: integer
+                        description: مجموع المقاعد المقبولة والمكتملة على رحلاته.
+                      spending:
+                        type: number
+                      monthly:
+                        type: array
+                        description: 6 أشهر من الأقدم للأحدث.
+                        items:
+                          type: object
+                          properties:
+                            key:
+                              type: string
+                              description: الشهر بصيغة YYYY-MM.
+                              pattern: "^\\d{4}-\\d{2}$"
+                            rides:
+                              type: integer
+                              description: رحلاته غير الملغاة في الشهر (حسب موعدها).
+                            bookings:
+                              type: integer
+                              description: حجوزاته المقبولة والمكتملة (حسب تاريخ إنشائها).
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/ServerError"
+
+  "/api/driver-verification":
+    post:
+      tags: [ account ]
+      summary: طلب توثيق السائق
+      description: |
+        يرفع صورة رخصة القيادة وبيانات السيارة، ويضع الطلب قيد المراجعة (pending).
+        يُرفض إن كان الطلب قيد المراجعة أو الحساب موثّقاً. يجب إرسال رأس
+        Content-Length (الحد 5.5MB للطلب، و5MB للصورة). الصورة تُفحص بتوقيعها
+        الفعلي لا بنوعها المعلن فقط. يحل محل بيانات السيارة المحفوظة في الحساب.
+      operationId: submitDriverVerification
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [ licenseNumber, carType, carModel, carColor, plateNumber, licenseImage ]
+              properties:
+                licenseNumber:
+                  type: string
+                  maxLength: 40
+                carType:
+                  type: string
+                  maxLength: 60
+                carModel:
+                  type: string
+                  maxLength: 60
+                carColor:
+                  type: string
+                  maxLength: 40
+                plateNumber:
+                  type: string
+                  maxLength: 20
+                licenseImage:
+                  type: string
+                  format: binary
+                  description: JPG أو PNG أو WEBP، 5MB كحد أقصى.
+            encoding:
+              licenseImage:
+                contentType: image/jpeg, image/png, image/webp
+      responses:
+        "201":
+          description: أُرسل الطلب.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Message"
+        "400":
+          $ref: "#/components/responses/ValidationFailed"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "409":
+          description: CONFLICT (الطلب قيد المراجعة أو الحساب موثّق مسبقاً).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "411":
+          description: LENGTH_REQUIRED (رأس Content-Length مفقود).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "413":
+          description: PAYLOAD_TOO_LARGE (الطلب أكبر من 5.5MB).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/ServerError"
+
+  "/api/driver-verification/document":
+    get:
+      tags: [ account ]
+      summary: صورة رخصة القيادة
+      description: |
+        يعيد الصورة نفسها (لا JSON) لصاحبها، أو لمدير غير موقوف حين يُمرَّر userId
+        لمستخدم آخر. `Cache-Control: private, no-store`.
+      operationId: getDriverLicenseImage
+      parameters:
+        - name: userId
+          in: query
+          required: false
+          description: صاحب الرخصة (للمديرين). بدونه تُعاد رخصة المستخدم الحالي.
+          schema:
+            $ref: "#/components/schemas/ObjectId"
+      responses:
+        "200":
+          description: الصورة.
+          content:
+            image/jpeg:
+              schema:
+                type: string
+                format: binary
+            image/png:
+              schema:
+                type: string
+                format: binary
+            image/webp:
+              schema:
+                type: string
+                format: binary
+        "400":
+          description: INVALID_ID (userId بصيغة غير صالحة).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          description: NOT_FOUND (لا توجد صورة رخصة).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          $ref: "#/components/responses/ServerError"
+
+  /api/bookings:
+    post:
+      tags: [ bookings ]
+      summary: إنشاء حجز
+      operationId: createBooking
+      description: |
+        يحجز الراكب مقاعد في رحلة نشطة لم تنطلق بعد.
+        - في وضع الحجز التلقائي (`bookingMode: automatic`) ومع توفر المقاعد
+          تُخصم المقاعد ذرياً (`availableSeats >= seats`) قبل إنشاء الحجز فيصبح
+          `accepted`. إن فشل إنشاء الحجز تُعاد المقاعد.
+        - إن لم يُقبل تلقائياً والمقاعد كافية يصبح `pending` بانتظار السائق
+          (يشمل ذلك الوضع التلقائي إذا سبقه حاجز آخر إلى المقاعد).
+        - إن لم تكفِ المقاعد: `waitlisted` إذا فعّل السائق قائمة الانتظار،
+          وإلا الخطأ RIDE_FULL.
+        - الرحلات النسائية تتطلب أن يكون جنس الراكب `female`.
+        - الحظر يُفحص في الاتجاهين مع السائق.
+        - قد يُشترط تأكيد البريد الإلكتروني (حسب إعداد الخادم).
+        - يصل السائقَ إشعار `booking-created`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [ rideId, seats ]
+              properties:
+                rideId:
+                  $ref: "#/components/schemas/ObjectId"
+                seats:
+                  type: integer
+                  minimum: 1
+      responses:
+        "201":
+          description: تم إنشاء الحجز. `booking.status` هو accepted أو pending أو waitlisted.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ message, booking ]
+                properties:
+                  message:
+                    type: string
+                  booking:
+                    $ref: "#/components/schemas/Booking"
+        "400":
+          description: |
+            VALIDATION_FAILED (معرف رحلة أو عدد مقاعد غير صالح)، RIDE_NOT_BOOKABLE
+            (الرحلة غير نشطة أو انطلقت)، OWN_RIDE (رحلتك الخاصة)، RIDE_FULL (المقاعد
+            غير كافية وقائمة الانتظار غير مفعلة).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          description: |
+            EMAIL_NOT_VERIFIED (يجب تأكيد البريد أولاً)، BLOCKED (حظر بينك وبين
+            السائق)، WOMEN_ONLY (رحلة نسائية)، INVALID_ORIGIN (طلبات الموقع فقط).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: BOOKING_EXISTS — لديك حجز قائم (pending أو accepted أو waitlisted أو completed) لهذه الرحلة.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/ServerError"
+    get:
+      tags: [ bookings ]
+      summary: حجوزاتي كراكب
+      operationId: listMyBookings
+      description: |
+        حجوزات المستخدم كراكب، الأحدث أولاً، مع الرحلة والسائق.
+        بيانات تواصل السائق (`email`, `phone`) لا تظهر إلا بعد القبول
+        (accepted أو completed)، وحسب إعدادات خصوصيته: البريد يظهر ما لم يخفه،
+        والهاتف لا يظهر إلا إن سمح بإظهاره.
+        بدون `limit` و`cursor` تعود كل الحجوزات و`nextCursor` غير موجود.
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: قائمة الحجوزات.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ bookings ]
+                properties:
+                  bookings:
+                    type: array
+                    items:
+                      allOf:
+                        - $ref: "#/components/schemas/Booking"
+                        - type: object
+                          properties:
+                            ride:
+                              description: الرحلة مع السائق (قد تكون null إن حُذفت الرحلة).
+                              oneOf:
+                                - type: "null"
+                                - allOf:
+                                    - $ref: "#/components/schemas/Ride"
+                                    - type: object
+                                      properties:
+                                        driver:
+                                          type: object
+                                          properties:
+                                            _id:
+                                              $ref: "#/components/schemas/ObjectId"
+                                            name:
+                                              type: string
+                                            rating:
+                                              type: number
+                                            profileImage:
+                                              type: string
+                                            isVerifiedDriver:
+                                              type: boolean
+                                            email:
+                                              type: string
+                                              description: بعد القبول فقط وحسب الخصوصية.
+                                            phone:
+                                              type: string
+                                              description: بعد القبول فقط وإن سمح السائق بإظهاره.
+                                            privacy:
+                                              type: object
+                                              description: إعدادات خصوصية السائق (تُرسل حالياً كما هي).
+                                              properties:
+                                                showEmail:
+                                                  type: boolean
+                                                showPhone:
+                                                  type: boolean
+                            statusHistory:
+                              type: array
+                              items:
+                                type: object
+                                properties:
+                                  status:
+                                    type: string
+                                  changedBy:
+                                    $ref: "#/components/schemas/ObjectId"
+                                  changedAt:
+                                    type: string
+                                    format: date-time
+                            updatedAt:
+                              type: string
+                              format: date-time
+                  nextCursor:
+                    type: [ string, "null" ]
+                    description: موجود فقط عند استخدام limit أو cursor.
+        "400":
+          description: INVALID_CURSOR — قيمة cursor غير صالحة.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "500":
+          $ref: "#/components/responses/ServerError"
+
+  /api/bookings/{id}:
+    patch:
+      tags: [ bookings ]
+      summary: قبول أو رفض أو إلغاء حجز
+      operationId: updateBookingStatus
+      description: |
+        - **السائق** يرسل `status: accepted` أو `rejected` لحجز حالته pending أو
+          waitlisted في رحلة نشطة (القبول يتطلب أيضاً ألا تكون الرحلة قد انطلقت).
+          الحالة تتغير ذرياً بشرط الحالة السابقة، وعند القبول تُخصم المقاعد ذرياً
+          (`availableSeats >= seats`)؛ إن لم تكفِ يعود الحجز لحالته السابقة
+          ويُرجع RIDE_FULL. يصل الراكبَ إشعار `booking-status`.
+        - **الراكب** يرسل `status: cancelled` مع `cancelReason` إلزامي (مفاتيح
+          PASSENGER_CANCEL_REASONS: plans-changed, found-alternative,
+          time-unsuitable, driver-asked, other؛ والملاحظة مطلوبة مع other).
+          يُلغى الحجز ذرياً إن كان pending أو accepted أو waitlisted، وتعود
+          المقاعد فقط إن كان مقبولاً لحظة الإلغاء والرحلة نشطة. يصل السائقَ إشعار
+          فيه سبب الإلغاء، وتُغلق المحادثة المفتوحة عبر القناة الفورية.
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [ status ]
+              properties:
+                status:
+                  type: string
+                  enum: [ accepted, rejected, cancelled ]
+                cancelReason:
+                  $ref: "#/components/schemas/CancelReason"
+                  description: مطلوب عندما status هو cancelled.
+      responses:
+        "200":
+          description: |
+            تم التحديث. عند القبول أو الرفض `booking` هو الحجز بعد التحديث؛ عند
+            الإلغاء هو الحجز بحالته الجديدة cancelled مع cancelReason.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ message, booking ]
+                properties:
+                  message:
+                    type: string
+                  booking:
+                    $ref: "#/components/schemas/Booking"
+        "400":
+          description: |
+            VALIDATION_FAILED (حالة غير صحيحة، أو الحجز ليس pending/waitlisted
+            للقبول والرفض، أو سبب الإلغاء ناقص، أو الحجز لم يعد قابلاً للإلغاء)،
+            RIDE_NOT_ACTIVE (الرحلة غير نشطة أو انطلقت عند القبول)، RIDE_FULL (لم
+            تعد هناك مقاعد كافية للقبول).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          description: NOT_FOUND — الحجز أو رحلته غير موجودين (أو معرّف غير صالح).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: CONFLICT — تغيّرت حالة الحجز في اللحظة نفسها (قبول أو رفض متزامن).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          $ref: "#/components/responses/ServerError"
+
+  /api/bookings/requests:
+    get:
+      tags: [ bookings ]
+      summary: طلبات الحجز على رحلاتي
+      operationId: listBookingRequests
+      description: |
+        كل الحجوزات على رحلات السائق الحالي (بكل الحالات)، الأحدث أولاً، مع
+        بيانات الراكب. بريد الراكب وهاتفه لا يظهران إلا بعد القبول (accepted أو
+        completed) وحسب إعدادات خصوصيته، ولا تُرسل إعدادات الخصوصية نفسها.
+        الحجوزات التي حُذفت رحلتها تُستبعد، لذا قد تكون الدفعة أقصر من limit
+        مع وجود nextCursor.
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: قائمة الطلبات.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ bookings ]
+                properties:
+                  bookings:
+                    type: array
+                    items:
+                      allOf:
+                        - $ref: "#/components/schemas/Booking"
+                        - type: object
+                          properties:
+                            ride:
+                              allOf:
+                                - $ref: "#/components/schemas/Ride"
+                                - type: object
+                                  properties:
+                                    driver:
+                                      type: object
+                                      description: السائق نفسه (المستخدم الحالي).
+                                      properties:
+                                        _id:
+                                          $ref: "#/components/schemas/ObjectId"
+                                        name:
+                                          type: string
+                                        email:
+                                          type: string
+                                        rating:
+                                          type: number
+                            passenger:
+                              type: [ object, "null" ]
+                              properties:
+                                _id:
+                                  $ref: "#/components/schemas/ObjectId"
+                                name:
+                                  type: string
+                                rating:
+                                  type: number
+                                profileImage:
+                                  type: string
+                                email:
+                                  type: string
+                                  description: بعد القبول فقط وما لم يخفه الراكب.
+                                phone:
+                                  type: string
+                                  description: بعد القبول فقط وإن سمح الراكب بإظهاره.
+                            statusHistory:
+                              type: array
+                              items:
+                                type: object
+                                properties:
+                                  status:
+                                    type: string
+                                  changedBy:
+                                    $ref: "#/components/schemas/ObjectId"
+                                  changedAt:
+                                    type: string
+                                    format: date-time
+                            updatedAt:
+                              type: string
+                              format: date-time
+                  nextCursor:
+                    type: [ string, "null" ]
+                    description: موجود فقط عند استخدام limit أو cursor.
+        "400":
+          description: INVALID_CURSOR — قيمة cursor غير صالحة.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "500":
+          $ref: "#/components/responses/ServerError"
+
+  /api/bookings/{id}/messages:
+    get:
+      tags: [ bookings ]
+      summary: رسائل محادثة الحجز
+      operationId: listBookingMessages
+      description: |
+        متاحة للراكب وسائق الرحلة فقط، وفقط حين يكون الحجز accepted أو completed.
+        فتح المحادثة يعلّم رسائل الطرف الآخر الموجهة إليك كمقروءة (ويُنشر حدث
+        `read` على قناة الحجز لتحديث ✓✓ عند المرسل).
+        - بدون limit و`cursor`: كل الرسائل بترتيب زمني تصاعدي، بلا nextCursor.
+        - مع limit/cursor: الدفعات من الأحدث إلى الأقدم (cursor يجلب ما قبلها)،
+          وكل دفعة مرتبة زمنياً تصاعدياً للعرض مباشرة.
+        سجل المحادثة يبقى مقروءاً حتى مع الحظر.
+      parameters:
+        - $ref: "#/components/parameters/Id"
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: الرسائل. `sender` مُعبأ بـ `_id` و`name` و`profileImage`.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ messages ]
+                properties:
+                  messages:
+                    type: array
+                    items:
+                      allOf:
+                        - $ref: "#/components/schemas/ChatMessage"
+                        - type: object
+                          properties:
+                            ride:
+                              $ref: "#/components/schemas/ObjectId"
+                            updatedAt:
+                              type: string
+                              format: date-time
+                  nextCursor:
+                    type: [ string, "null" ]
+                    description: موجود فقط عند استخدام limit أو cursor.
+        "400":
+          description: CHAT_NOT_AVAILABLE (الحجز غير مقبول بعد)، INVALID_CURSOR (cursor غير صالح).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/ServerError"
+    post:
+      tags: [ bookings ]
+      summary: إرسال رسالة أو نقطة التقاء
+      operationId: sendBookingMessage
+      description: |
+        يرسل نصاً (`body`) أو نقطة التقاء (`location`). مع location يتجاهل الخادم
+        body ويكتب النص بنفسه: "📍 نقطة الالتقاء: <label>". النص بعد التقليم بين
+        1 و2000 حرف. متاح فقط للحجوزات accepted أو completed، ويمنعه الحظر في
+        الاتجاهين.
+        يصل المستلمَ Push مع كل رسالة بنص ثابت لا يحتوي محتوى الرسالة (قد يظهر
+        على شاشة مقفلة)، بينما يُحفظ إشعار `new-message` واحد غير مقروء لكل رحلة.
+        يُنشر حدث `message` بالمعرّف فقط على قناة الحجز.
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                body:
+                  type: string
+                  maxLength: 2000
+                  description: مطلوب إن لم تُرسل location.
+                location:
+                  type: object
+                  required: [ lat, lng ]
+                  properties:
+                    lat:
+                      type: number
+                      minimum: -90
+                      maximum: 90
+                    lng:
+                      type: number
+                      minimum: -180
+                      maximum: 180
+                    label:
+                      type: string
+                      maxLength: 120
+      responses:
+        "201":
+          description: تم الإرسال. هنا `sender` معرّف فقط (غير مُعبأ).
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ message ]
+                properties:
+                  message:
+                    type: object
+                    properties:
+                      _id:
+                        $ref: "#/components/schemas/ObjectId"
+                      booking:
+                        $ref: "#/components/schemas/ObjectId"
+                      ride:
+                        $ref: "#/components/schemas/ObjectId"
+                      sender:
+                        $ref: "#/components/schemas/ObjectId"
+                      recipient:
+                        $ref: "#/components/schemas/ObjectId"
+                      body:
+                        type: string
+                      location:
+                        type: object
+                        description: موجود فقط في رسالة نقطة الالتقاء.
+                        properties:
+                          lat:
+                            type: number
+                          lng:
+                            type: number
+                          label:
+                            type: string
+                      readAt:
+                        type: "null"
+                      createdAt:
+                        type: string
+                        format: date-time
+                      updatedAt:
+                        type: string
+                        format: date-time
+        "400":
+          description: |
+            VALIDATION_FAILED (نص فارغ أو أطول من 2000، أو موقع غير صالح)،
+            CHAT_NOT_AVAILABLE (الحجز غير مقبول).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          description: FORBIDDEN (لست طرفاً في الحجز)، BLOCKED (حظر بين الطرفين)، INVALID_ORIGIN.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/ServerError"
+
+  /api/messages:
+    get:
+      tags: [ bookings ]
+      summary: قائمة المحادثات أو عدد غير المقروء
+      operationId: listConversations
+      description: |
+        محادثات المستخدم كراكب أو كسائق (الحجوزات accepted أو completed)، مرتبة
+        بآخر نشاط. لا توجد دفعات بمؤشر: أحدث 50 حجزاً (حسب updatedAt) فقط،
+        و`limit` يقلل العدد.
+        مع `count` (أي قيمة غير فارغة) يعود `{ unreadCount }` فقط: عدد الرسائل غير
+        المقروءة الموجهة إليك في كل المحادثات.
+      parameters:
+        - name: count
+          in: query
+          description: أي قيمة غير فارغة (مثل 1) تعيد العدد فقط.
+          schema:
+            type: string
+            enum: [ "1" ]
+        - name: limit
+          in: query
+          description: عدد المحادثات (الافتراضي والأقصى 50). لا يفعّل الدفعات.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+      responses:
+        "200":
+          description: المحادثات، أو العدد فقط مع count.
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - type: object
+                    required: [ unreadCount ]
+                    properties:
+                      unreadCount:
+                        type: integer
+                  - type: object
+                    required: [ conversations ]
+                    properties:
+                      conversations:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            bookingId:
+                              $ref: "#/components/schemas/ObjectId"
+                            role:
+                              type: string
+                              enum: [ driver, passenger ]
+                              description: دورك أنت في هذه المحادثة.
+                            other:
+                              type: object
+                              description: الطرف الآخر.
+                              properties:
+                                _id:
+                                  $ref: "#/components/schemas/ObjectId"
+                                name:
+                                  type: string
+                                profileImage:
+                                  type: string
+                            ride:
+                              type: object
+                              properties:
+                                _id:
+                                  $ref: "#/components/schemas/ObjectId"
+                                from:
+                                  type: string
+                                to:
+                                  type: string
+                                date:
+                                  type: string
+                                  format: date-time
+                            lastMessage:
+                              type: [ object, "null" ]
+                              properties:
+                                body:
+                                  type: string
+                                mine:
+                                  type: boolean
+                                createdAt:
+                                  type: string
+                                  format: date-time
+                            unread:
+                              type: integer
+                            activityAt:
+                              type: string
+                              format: date-time
+                              description: وقت آخر رسالة، أو updatedAt للحجز إن لم توجد رسائل.
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "500":
+          $ref: "#/components/responses/ServerError"
+
+  /api/notifications:
+    get:
+      tags: [ notifications ]
+      summary: الإشعارات أو عددها
+      operationId: listNotifications
+      description: |
+        - `count=1` يعيد `{ unreadCount }` فقط.
+        - بدون limit و`cursor`: آخر 50 إشعاراً مع unreadCount، بلا nextCursor.
+        - مع limit/cursor: دفعات الأحدث أولاً مع nextCursor.
+        `ride` مُعبأ بـ from وto وdate (أو null).
+      parameters:
+        - name: count
+          in: query
+          description: القيمة 1 تعيد العدد فقط.
+          schema:
+            type: string
+            enum: [ "1" ]
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: الإشعارات أو العدد.
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - type: object
+                    required: [ unreadCount ]
+                    properties:
+                      unreadCount:
+                        type: integer
+                  - type: object
+                    required: [ notifications, unreadCount ]
+                    properties:
+                      notifications:
+                        type: array
+                        items:
+                          $ref: "#/components/schemas/Notification"
+                      unreadCount:
+                        type: integer
+                      nextCursor:
+                        type: [ string, "null" ]
+                        description: موجود فقط عند استخدام limit أو cursor.
+        "400":
+          description: INVALID_CURSOR — قيمة cursor غير صالحة.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "500":
+          $ref: "#/components/responses/ServerError"
+    patch:
+      tags: [ notifications ]
+      summary: تعليم كل الإشعارات كمقروءة
+      operationId: markAllNotificationsRead
+      description: يعلّم كل إشعارات المستخدم غير المقروءة كمقروءة. لا يحتاج جسماً.
+      responses:
+        "200":
+          description: تم.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ unreadCount ]
+                properties:
+                  unreadCount:
+                    type: integer
+                    const: 0
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "500":
+          $ref: "#/components/responses/ServerError"
+
+  /api/reviews:
+    post:
+      tags: [ social ]
+      summary: تقييم مستخدم بعد رحلة
+      operationId: createReview
+      description: |
+        بعد اكتمال الرحلة (`status: completed`) فقط:
+        - السائق يقيّم راكباً حجزه completed في الرحلة.
+        - الراكب (حجزه completed) يقيّم سائق الرحلة، ويمكنه إرسال `details`
+          (punctuality, driving, cleanliness من 1 إلى 5، كلها اختيارية).
+          التفاصيل تُحفظ فقط في تقييم الراكب للسائق وتُتجاهل من السائق.
+        تقييم واحد لكل (رحلة، مقيِّم، مقيَّم). يُعاد حساب متوسط تقييم المستخدم
+        المقيَّم ويُرجع في `rating`. الحظر لا يمنع التقييم.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [ rideId, reviewedUserId, rating ]
+              properties:
+                rideId:
+                  $ref: "#/components/schemas/ObjectId"
+                reviewedUserId:
+                  $ref: "#/components/schemas/ObjectId"
+                rating:
+                  type: integer
+                  minimum: 1
+                  maximum: 5
+                comment:
+                  type: string
+                  maxLength: 1000
+                  description: يُقلَّم ويُقص إلى 1000 حرف.
+                details:
+                  type: object
+                  properties:
+                    punctuality:
+                      type: integer
+                      minimum: 1
+                      maximum: 5
+                    driving:
+                      type: integer
+                      minimum: 1
+                      maximum: 5
+                    cleanliness:
+                      type: integer
+                      minimum: 1
+                      maximum: 5
+      responses:
+        "201":
+          description: تم إنشاء التقييم.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ message, review, rating ]
+                properties:
+                  message:
+                    type: string
+                  review:
+                    type: object
+                    properties:
+                      _id:
+                        $ref: "#/components/schemas/ObjectId"
+                      ride:
+                        $ref: "#/components/schemas/ObjectId"
+                      reviewer:
+                        $ref: "#/components/schemas/ObjectId"
+                      reviewedUser:
+                        $ref: "#/components/schemas/ObjectId"
+                      rating:
+                        type: integer
+                      comment:
+                        type: string
+                      details:
+                        type: object
+                        description: في تقييم الراكب للسائق فقط.
+                        properties:
+                          punctuality:
+                            type: integer
+                          driving:
+                            type: integer
+                          cleanliness:
+                            type: integer
+                      createdAt:
+                        type: string
+                        format: date-time
+                      updatedAt:
+                        type: string
+                        format: date-time
+                  rating:
+                    type: number
+                    description: المتوسط الجديد للمستخدم المقيَّم (رقمان عشريان).
+        "400":
+          description: |
+            VALIDATION_FAILED (بيانات ناقصة، تقييم خارج 1–5، تفاصيل غير صالحة،
+            تقييم النفس، أو الرحلة غير مكتملة)، INVALID_ID (معرّف رحلة أو مستخدم
+            غير صالح)، ALREADY_REVIEWED (قيّمت هذا المستخدم لهذه الرحلة مسبقاً).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          description: FORBIDDEN (المقيَّم لم يشارك في الرحلة أو لست مشاركاً)، INVALID_ORIGIN.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/ServerError"
+    get:
+      tags: [ social ]
+      summary: تقييمات مستخدم أو هل قيّمت
+      operationId: getReviews
+      description: |
+        وضعان:
+        - `?userId=` (عام، بلا تسجيل دخول): كل تقييمات المستخدم الأحدث أولاً،
+          `reviewer` مُعبأ بالاسم فقط و`ride` بـ from وto وdate. بلا دفعات.
+        - `?rideId=&reviewedUserId=` (يتطلب تسجيل الدخول): `{ hasReviewed }`.
+        userId له الأولوية إن أُرسل الوضعان.
+      security:
+        - {}
+        - bearerAuth: []
+      parameters:
+        - name: userId
+          in: query
+          schema:
+            $ref: "#/components/schemas/ObjectId"
+        - name: rideId
+          in: query
+          schema:
+            $ref: "#/components/schemas/ObjectId"
+        - name: reviewedUserId
+          in: query
+          schema:
+            $ref: "#/components/schemas/ObjectId"
+      responses:
+        "200":
+          description: التقييمات (مع userId) أو hasReviewed (مع rideId وreviewedUserId).
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - type: object
+                    required: [ reviews ]
+                    properties:
+                      reviews:
+                        type: array
+                        items:
+                          allOf:
+                            - type: object
+                              properties:
+                                _id:
+                                  $ref: "#/components/schemas/ObjectId"
+                                reviewedUser:
+                                  $ref: "#/components/schemas/ObjectId"
+                                rating:
+                                  type: integer
+                                comment:
+                                  type: string
+                                details:
+                                  type: object
+                                  description: في تقييم الراكب للسائق فقط.
+                                  properties:
+                                    punctuality:
+                                      type: integer
+                                    driving:
+                                      type: integer
+                                    cleanliness:
+                                      type: integer
+                                createdAt:
+                                  type: string
+                                  format: date-time
+                                updatedAt:
+                                  type: string
+                                  format: date-time
+                            - type: object
+                              properties:
+                                reviewer:
+                                  type: [ object, "null" ]
+                                  properties:
+                                    _id:
+                                      $ref: "#/components/schemas/ObjectId"
+                                    name:
+                                      type: string
+                                ride:
+                                  type: [ object, "null" ]
+                                  properties:
+                                    _id:
+                                      $ref: "#/components/schemas/ObjectId"
+                                    from:
+                                      type: string
+                                    to:
+                                      type: string
+                                    date:
+                                      type: string
+                                      format: date-time
+                  - type: object
+                    required: [ hasReviewed ]
+                    properties:
+                      hasReviewed:
+                        type: boolean
+        "400":
+          description: |
+            INVALID_ID (معرّف غير صالح)، VALIDATION_FAILED (لم يُرسل userId ولا
+            rideId مع reviewedUserId).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "500":
+          $ref: "#/components/responses/ServerError"
