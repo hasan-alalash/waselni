@@ -330,12 +330,17 @@ export async function GET(request) {
         .limit(limit);
     }
 
+    const totalPages = Math.max(1, Math.ceil(total / limit));
+
+    // البحث يبقى على أرقام الصفحات (الترتيب بالسعر أو الموعد)؛ nextPage
+    // يكفي التطبيق للتمرير اللانهائي.
     return Response.json(
       {
         rides,
         total,
         page,
-        totalPages: Math.max(1, Math.ceil(total / limit)),
+        totalPages,
+        nextPage: page < totalPages ? page + 1 : null,
       },
       { status: 200 },
     );

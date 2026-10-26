@@ -3,8 +3,9 @@ import Booking from "@/app/models/Booking";
 import Ride from "@/app/models/Ride";
 import User from "@/app/models/User";
 import { getAuthenticatedUserId } from "@/app/lib/auth";
+import { afterCursor, pageOf, readPagination } from "@/app/lib/queryBuilders";
 
-export async function GET() {
+export async function GET(request) {
   try {
     await connectDB();
 
@@ -17,9 +18,20 @@ export async function GET() {
       );
     }
 
+    const page = readPagination(new URL(request.url).searchParams);
+    if (page.error) {
+      return Response.json(
+        { message: "رابط الصفحة التالية غير صالح", code: "INVALID_CURSOR" },
+        { status: 400 },
+      );
+    }
+
     const rideIds = await Ride.find({ driver: userId }).distinct("_id");
 
-    const bookings = await Booking.find({ ride: { $in: rideIds } })
+    const query = Booking.find({
+      ride: { $in: rideIds },
+      ...afterCursor("createdAt", page.cursor),
+    })
       .populate({
         path: "ride",
         populate: {
@@ -28,7 +40,11 @@ export async function GET() {
         },
       })
       .populate("passenger", "name email phone rating privacy profileImage")
-      .sort({ createdAt: -1 });
+      .sort({ createdAt: -1, _id: -1 });
+    const docs = await (page.paginated ? query.limit(page.limit + 1) : query);
+    const { items: bookings, nextCursor } = page.paginated
+      ? pageOf(docs, page.limit, "createdAt")
+      : { items: docs, nextCursor: undefined };
 
     const driverBookings = bookings.filter((booking) => booking.ride !== null);
 
@@ -58,7 +74,10 @@ export async function GET() {
       }
     }
 
-    return Response.json({ bookings: driverBookings }, { status: 200 });
+    return Response.json(
+      { bookings: driverBookings, nextCursor },
+      { status: 200 },
+    );
   } catch (error) {
     console.error(error);
 

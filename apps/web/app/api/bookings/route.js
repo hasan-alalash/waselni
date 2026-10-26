@@ -10,6 +10,7 @@ import { notify } from "@/app/lib/notify";
 import { sendExternalNotification } from "@/app/lib/externalNotifications";
 import { enforceRateLimit, validateSameOrigin } from "@/app/lib/security";
 import { blockedResponse, isBlockedBetween } from "@/app/lib/blocks";
+import { afterCursor, pageOf, readPagination } from "@/app/lib/queryBuilders";
 
 export async function POST(request) {
   try {
@@ -199,7 +200,7 @@ export async function POST(request) {
   }
 }
 
-export async function GET() {
+export async function GET(request) {
   try {
     await connectDB();
 
@@ -212,8 +213,17 @@ export async function GET() {
       );
     }
 
-    const bookings = await Booking.find({
+    const page = readPagination(new URL(request.url).searchParams);
+    if (page.error) {
+      return Response.json(
+        { message: "رابط الصفحة التالية غير صالح", code: "INVALID_CURSOR" },
+        { status: 400 },
+      );
+    }
+
+    const query = Booking.find({
       passenger: userId,
+      ...afterCursor("createdAt", page.cursor),
     })
       .populate({
         path: "ride",
@@ -223,7 +233,11 @@ export async function GET() {
             "name email phone rating privacy profileImage isVerifiedDriver",
         },
       })
-      .sort({ createdAt: -1 });
+      .sort({ createdAt: -1, _id: -1 });
+    const docs = await (page.paginated ? query.limit(page.limit + 1) : query);
+    const { items: bookings, nextCursor } = page.paginated
+      ? pageOf(docs, page.limit, "createdAt")
+      : { items: docs, nextCursor: undefined };
 
     for (const booking of bookings) {
       if (
@@ -245,7 +259,7 @@ export async function GET() {
       }
     }
 
-    return Response.json({ bookings }, { status: 200 });
+    return Response.json({ bookings, nextCursor }, { status: 200 });
   } catch (error) {
     console.error(error);
 

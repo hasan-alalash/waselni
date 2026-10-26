@@ -2,6 +2,7 @@ import connectDB from "@/app/lib/db";
 import Notification from "@/app/models/Notification";
 import { getAuthenticatedUserId } from "@/app/lib/auth";
 import { validateSameOrigin } from "@/app/lib/security";
+import { afterCursor, pageOf, readPagination } from "@/app/lib/queryBuilders";
 
 export async function GET(request) {
   try {
@@ -25,12 +26,30 @@ export async function GET(request) {
       return Response.json({ unreadCount });
     }
 
-    const notifications = await Notification.find({ recipient: userId })
-      .populate("ride", "from to date")
-      .sort({ createdAt: -1 })
-      .limit(50);
+    const page = readPagination(new URL(request.url).searchParams);
+    if (page.error) {
+      return Response.json(
+        { message: "رابط الصفحة التالية غير صالح", code: "INVALID_CURSOR" },
+        { status: 400 },
+      );
+    }
 
-    return Response.json({ notifications, unreadCount });
+    // بلا limit/cursor: آخر 50 كما يعرضها الموقع.
+    const limit = page.paginated ? page.limit : 50;
+    const docs = await Notification.find({
+      recipient: userId,
+      ...afterCursor("createdAt", page.cursor),
+    })
+      .populate("ride", "from to date")
+      .sort({ createdAt: -1, _id: -1 })
+      .limit(page.paginated ? limit + 1 : limit);
+
+    if (!page.paginated) {
+      return Response.json({ notifications: docs, unreadCount });
+    }
+
+    const { items, nextCursor } = pageOf(docs, limit, "createdAt");
+    return Response.json({ notifications: items, unreadCount, nextCursor });
   } catch (error) {
     console.error(error);
     return Response.json({ message: "تعذر جلب الإشعارات" }, { status: 500 });

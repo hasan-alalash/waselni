@@ -51,3 +51,82 @@ export function driverReliabilityMatch(driverObjectId) {
     $expr: { $lt: ["$availableSeats", "$seats"] },
   };
 }
+
+// ---------------------------------------------------------------------------
+// التحميل على دفعات بالمؤشر (cursor). المؤشر = آخر عنصر في الدفعة: قيمة حقل
+// الترتيب (تاريخ) ومعرّفه معاً، حتى لا يضيع أو يتكرر عنصران لهما التاريخ نفسه.
+// إن لم يرسل الطلب limit ولا cursor تبقى المسارات على ردها القديم للموقع.
+
+export const DEFAULT_PAGE_LIMIT = 20;
+export const MAX_PAGE_LIMIT = 50;
+
+const objectIdPattern = /^[a-f\d]{24}$/i;
+
+export function encodeCursor(value, id) {
+  const time = value instanceof Date ? value.getTime() : new Date(value).getTime();
+  return Buffer.from(JSON.stringify([time, String(id)])).toString("base64url");
+}
+
+export function decodeCursor(cursor) {
+  if (typeof cursor !== "string" || !cursor || cursor.length > 100) {
+    return null;
+  }
+
+  try {
+    const [time, id] = JSON.parse(Buffer.from(cursor, "base64url").toString());
+    if (!Number.isFinite(time) || !objectIdPattern.test(id)) return null;
+    return { value: new Date(time), id };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * يقرأ ?limit=&cursor= . يعيد { paginated: false } إن غابا،
+ * و{ error: "INVALID_CURSOR" } لمؤشر تالف، وإلا { paginated, limit, cursor }.
+ */
+export function readPagination(searchParams) {
+  const rawLimit = searchParams.get("limit");
+  const rawCursor = searchParams.get("cursor");
+
+  if (rawLimit === null && rawCursor === null) {
+    return { paginated: false };
+  }
+
+  const cursor = rawCursor ? decodeCursor(rawCursor) : null;
+  if (rawCursor && !cursor) {
+    return { error: "INVALID_CURSOR" };
+  }
+
+  const parsed = Number.parseInt(rawLimit, 10);
+  const limit =
+    Number.isInteger(parsed) && parsed > 0
+      ? Math.min(parsed, MAX_PAGE_LIMIT)
+      : DEFAULT_PAGE_LIMIT;
+
+  return { paginated: true, limit, cursor };
+}
+
+// شرط «بعد المؤشر» لترتيب تنازلي { [field]: -1, _id: -1 }.
+export function afterCursor(field, cursor) {
+  if (!cursor) return {};
+
+  return {
+    $or: [
+      { [field]: { $lt: cursor.value } },
+      { [field]: cursor.value, _id: { $lt: cursor.id } },
+    ],
+  };
+}
+
+// الاستعلام يطلب limit + 1: وجود العنصر الزائد يعني أن هناك دفعة تالية.
+export function pageOf(docs, limit, field) {
+  const items = docs.slice(0, limit);
+  const last = items.at(-1);
+
+  return {
+    items,
+    nextCursor:
+      docs.length > limit && last ? encodeCursor(last[field], last._id) : null,
+  };
+}

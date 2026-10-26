@@ -8,6 +8,7 @@ import { getAuthenticatedUserId } from "@/app/lib/auth";
 import { enforceRateLimit, validateSameOrigin } from "@/app/lib/security";
 import { blockedResponse, isBlockedBetween } from "@/app/lib/blocks";
 import { normalizeMeetingPoint } from "@waselni/shared/validation";
+import { afterCursor, pageOf, readPagination } from "@/app/lib/queryBuilders";
 
 export async function GET(request, { params }) {
   return handleMessages(request, params, "read");
@@ -82,10 +83,35 @@ async function handleMessages(request, params, mode) {
         publishAfter(channels.booking(id), "read", {});
       }
 
-      const messages = await Message.find({ booking: id })
-        .populate("sender", "name profileImage")
-        .sort({ createdAt: 1 });
-      return Response.json({ messages });
+      const page = readPagination(new URL(request.url).searchParams);
+      if (page.error) {
+        return Response.json(
+          { message: "رابط الصفحة التالية غير صالح", code: "INVALID_CURSOR" },
+          { status: 400 },
+        );
+      }
+
+      if (!page.paginated) {
+        const messages = await Message.find({ booking: id })
+          .populate("sender", "name profileImage")
+          .sort({ createdAt: 1 });
+        return Response.json({ messages });
+      }
+
+      // الدفعات من الأحدث إلى الأقدم (التمرير للأعلى يجلب ما قبلها)،
+      // وكل دفعة تُعاد بترتيب زمني تصاعدي للعرض مباشرة.
+      const { items, nextCursor } = pageOf(
+        await Message.find({
+          booking: id,
+          ...afterCursor("createdAt", page.cursor),
+        })
+          .populate("sender", "name profileImage")
+          .sort({ createdAt: -1, _id: -1 })
+          .limit(page.limit + 1),
+        page.limit,
+        "createdAt",
+      );
+      return Response.json({ messages: items.reverse(), nextCursor });
     }
 
     const input = await request.json();

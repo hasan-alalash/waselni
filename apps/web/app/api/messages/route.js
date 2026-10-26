@@ -8,6 +8,16 @@ import { getAuthenticatedUserId } from "@/app/lib/auth";
 const CHAT_STATUSES = ["accepted", "completed"];
 const MAX_CONVERSATIONS = 50;
 
+function readConversationLimit(request) {
+  const limit = Number.parseInt(
+    new URL(request.url).searchParams.get("limit"),
+    10,
+  );
+  return Number.isInteger(limit) && limit > 0
+    ? Math.min(limit, MAX_CONVERSATIONS)
+    : MAX_CONVERSATIONS;
+}
+
 // قائمة محادثات المستخدم (كراكب أو كسائق)، أو عدد الرسائل غير المقروءة فقط.
 export async function GET(request) {
   try {
@@ -45,7 +55,9 @@ export async function GET(request) {
         populate: { path: "driver", select: "name profileImage" },
       })
       .sort({ updatedAt: -1 })
-      .limit(MAX_CONVERSATIONS);
+      // ترتيب المحادثات بآخر رسالة يُحسب بعد الجلب، فلا مؤشر هنا: أحدث 50
+      // محادثة تكفي، و?limit= يقلل العدد للجوال.
+      .limit(readConversationLimit(request));
 
     const bookingIds = bookings.map((booking) => booking._id);
     const [lastMessages, unreadCounts] = await Promise.all([
