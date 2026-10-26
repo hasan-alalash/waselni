@@ -134,7 +134,7 @@ function RouteCard({ ride }) {
       ))}
       <Row icon="location" color={colors.danger}>
         <AppText weight="semibold">{ride.to}</AppText>
-        {ride.expectedArrival && (
+        {Boolean(ride.expectedArrival) && (
           <AppText muted size={13}>
             {t("ride.arrival", { time: formatTime(ride.expectedArrival) })}
           </AppText>

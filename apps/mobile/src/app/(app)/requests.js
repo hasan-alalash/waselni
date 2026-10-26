@@ -102,7 +102,7 @@ export default function Requests() {
                 </AppText>
               )}
 
-              {(passenger.phone || passenger.email) && (
+              {Boolean(passenger.phone || passenger.email) && (
                 <View style={{ flexDirection: "row", gap: spacing.sm }}>
                   {passenger.phone ? <IconButton icon="call-outline" label={t("bookings.call")} onPress={() => Linking.openURL(`tel:${passenger.phone}`)} /> : null}
                   {passenger.email ? <IconButton icon="mail-outline" label={t("bookings.email")} onPress={() => Linking.openURL(`mailto:${passenger.email}`)} /> : null}

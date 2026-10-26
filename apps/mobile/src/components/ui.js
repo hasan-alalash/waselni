@@ -339,7 +339,7 @@ export function EmptyState({ icon = "search-outline", title, text, children }) {
       <AppText weight="semibold" size={17} center>
         {title}
       </AppText>
-      {text && (
+      {Boolean(text) && (
         <AppText muted center>
           {text}
         </AppText>

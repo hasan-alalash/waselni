@@ -1,13 +1,24 @@
 import { Platform } from "react-native";
 import Constants, { ExecutionEnvironment } from "expo-constants";
+import { isRunningInExpoGo } from "expo";
 import { api, APP_VERSION } from "./session";
 
 // إشعارات Push عبر Expo. لا تعمل في Expo Go على أندرويد (تحتاج نسخة تطوير)،
 // ولا بلا projectId من EAS (يُضاف إلى app.json بأمر eas init).
 
-const isExpoGo = Constants.executionEnvironment === ExecutionEnvironment.StoreClient;
-// المكتبة تطبع تحذيرات بمجرد استيرادها في Expo Go، فلا تُحمَّل هناك أصلاً.
-export const Notifications = isExpoGo ? null : require("expo-notifications");
+const isExpoGo = isRunningInExpoGo() || Constants.executionEnvironment === ExecutionEnvironment.StoreClient;
+
+// المكتبة ترمي خطأً بمجرد استيرادها في Expo Go (وحداتها الأصلية غير موجودة)،
+// فلا تُحمَّل هناك أصلاً، ويحمي try أي بيئة أخرى تنقصها الوحدات.
+function loadNotifications() {
+  if (isExpoGo) return null;
+  try {
+    return require("expo-notifications");
+  } catch {
+    return null;
+  }
+}
+export const Notifications = loadNotifications();
 const projectId =
   Constants.expoConfig?.extra?.eas?.projectId ?? Constants.easConfig?.projectId ?? null;
 
