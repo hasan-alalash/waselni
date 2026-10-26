@@ -15,6 +15,8 @@ import { STATUS_TONES } from "../../../lib/statusTone";
 import { radius, spacing, useTheme } from "../../../theme";
 
 const CANCELLABLE = ["pending", "accepted", "waitlisted"];
+// المحادثة متاحة بعد قبول الحجز (كما في الخادم).
+const CHAT_STATUSES = ["accepted", "completed"];
 
 export default function MyBookings() {
   const router = useRouter();
@@ -44,6 +46,17 @@ export default function MyBookings() {
             booking={item}
             onOpenRide={() => item.ride && router.push({ pathname: "/rides/[id]", params: { id: item.ride._id } })}
             onCancel={() => setCancelling(item)}
+            onChat={() =>
+              router.push({
+                pathname: "/chat/[bookingId]",
+                params: {
+                  bookingId: item._id,
+                  name: item.ride?.driver?.name || "",
+                  image: item.ride?.driver?.profileImage || "",
+                  route: item.ride ? `${item.ride.from} ← ${item.ride.to}` : "",
+                },
+              })
+            }
             onRate={() =>
               router.push({
                 pathname: "/review",
@@ -74,7 +87,7 @@ export default function MyBookings() {
   );
 }
 
-function BookingCard({ booking, onOpenRide, onCancel, onRate }) {
+function BookingCard({ booking, onOpenRide, onCancel, onRate, onChat }) {
   const { t } = useTranslation();
   const { colors } = useTheme();
   const ride = booking.ride;
@@ -119,6 +132,10 @@ function BookingCard({ booking, onOpenRide, onCancel, onRate }) {
 
       {booking.status === "pending" && <AppText muted size={13}>{t("bookings.pendingHint")}</AppText>}
       {booking.status === "waitlisted" && <AppText muted size={13}>{t("bookings.waitlistHint")}</AppText>}
+
+      {CHAT_STATUSES.includes(booking.status) && ride && (
+        <Button title={t("bookings.chat")} icon="chatbubbles-outline" variant="secondary" onPress={onChat} />
+      )}
 
       <View style={{ flexDirection: "row", gap: spacing.sm }}>
         {CANCELLABLE.includes(booking.status) && (

@@ -15,6 +15,7 @@ import { radius, spacing, useTheme } from "../../theme";
 
 const FILTERS = ["open", "accepted", "all"];
 const OPEN = ["pending", "waitlisted"];
+const CHAT_STATUSES = ["accepted", "completed"];
 
 // طلبات الحجز على رحلات السائق: قبول أو رفض، وبيانات التواصل بعد القبول.
 export default function Requests() {
@@ -102,8 +103,25 @@ export default function Requests() {
                 </AppText>
               )}
 
-              {Boolean(passenger.phone || passenger.email) && (
+              {Boolean(passenger.phone || passenger.email || CHAT_STATUSES.includes(item.status)) && (
                 <View style={{ flexDirection: "row", gap: spacing.sm }}>
+                  {CHAT_STATUSES.includes(item.status) ? (
+                    <IconButton
+                      icon="chatbubbles-outline"
+                      label={t("bookings.chat")}
+                      onPress={() =>
+                        router.push({
+                          pathname: "/chat/[bookingId]",
+                          params: {
+                            bookingId: item._id,
+                            name: passenger.name || "",
+                            image: passenger.profileImage || "",
+                            route: `${ride.from} ← ${ride.to}`,
+                          },
+                        })
+                      }
+                    />
+                  ) : null}
                   {passenger.phone ? <IconButton icon="call-outline" label={t("bookings.call")} onPress={() => Linking.openURL(`tel:${passenger.phone}`)} /> : null}
                   {passenger.email ? <IconButton icon="mail-outline" label={t("bookings.email")} onPress={() => Linking.openURL(`mailto:${passenger.email}`)} /> : null}
                 </View>

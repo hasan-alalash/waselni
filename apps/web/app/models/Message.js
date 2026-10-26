@@ -45,11 +45,22 @@ const messageSchema = new mongoose.Schema(
       type: Date,
       default: null,
     },
+
+    // معرّف يولّده التطبيق للرسالة: إعادة الإرسال بعد انقطاع الشبكة تعيد
+    // الرسالة المحفوظة نفسها بدل تكرارها.
+    clientId: {
+      type: String,
+      default: undefined,
+    },
   },
   { timestamps: true },
 );
 
 messageSchema.index({ booking: 1, createdAt: 1 });
+messageSchema.index(
+  { sender: 1, clientId: 1 },
+  { unique: true, partialFilterExpression: { clientId: { $type: "string" } } },
+);
 messageSchema.index({ recipient: 1, readAt: 1 });
 
 export default mongoose.models.Message ||

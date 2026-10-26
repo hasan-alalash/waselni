@@ -5,24 +5,17 @@ import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import * as SplashScreen from "expo-splash-screen";
 import { useFonts } from "expo-font";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
+import { KeyboardProvider } from "react-native-keyboard-controller";
 import { useTranslation } from "react-i18next";
+import "../lib/network";
+import { queryClient } from "../lib/queryClient";
 import { AuthProvider, useAuth } from "../lib/auth";
 import { useAppConfig } from "../lib/version";
 import { AppText, BrandMark, Button, Screen } from "../components/ui";
 import { fontFiles, spacing, useTheme } from "../theme";
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
-
-const queryClient = new QueryClient({
-  defaultOptions: {
-    queries: {
-      // لا إعادة محاولة لأخطاء الخادم (400/403/404)، فقط لانقطاع الشبكة.
-      retry: (count, error) => error?.status === 0 && count < 2,
-      staleTime: 30 * 1000,
-    },
-  },
-});
 
 export default function RootLayout() {
   const [fontsLoaded, fontError] = useFonts(fontFiles);
@@ -32,10 +25,12 @@ export default function RootLayout() {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <AuthProvider>
-        <StatusBar style="auto" />
-        <RootNavigator />
-      </AuthProvider>
+      <KeyboardProvider>
+        <AuthProvider>
+          <StatusBar style="auto" />
+          <RootNavigator />
+        </AuthProvider>
+      </KeyboardProvider>
     </QueryClientProvider>
   );
 }

@@ -2,6 +2,8 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import { useQueryClient } from "@tanstack/react-query";
 import { api, clientInfo, onSessionEnded } from "./session";
 import { unregisterPush } from "./push";
+import { closeRealtime } from "./realtime";
+import { outbox } from "./chat";
 
 const AuthContext = createContext(null);
 
@@ -69,6 +71,8 @@ export function AuthProvider({ children }) {
     () =>
       onSessionEnded((code) => {
         queryClient.clear();
+        outbox.clear();
+        closeRealtime();
         setState({
           status: "signedOut",
           user: null,
@@ -138,6 +142,8 @@ export function AuthProvider({ children }) {
         await unregisterPush();
         await api.signOut();
         queryClient.clear();
+        outbox.clear();
+        closeRealtime();
         setState({ status: "signedOut", user: null, notice: "" });
       },
     }),

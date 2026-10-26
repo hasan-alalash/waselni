@@ -2,11 +2,12 @@ import { Tabs } from "expo-router";
 import { useTranslation } from "react-i18next";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { fonts, useTheme } from "../../../theme";
-import { useUnreadCount } from "../../../lib/useNotifications";
+import { useUnreadCount, useUnreadMessages } from "../../../lib/useNotifications";
 
 const TABS = [
   ["index", "tabs.home", "search"],
   ["bookings", "tabs.bookings", "ticket"],
+  ["messages", "tabs.messages", "chatbubbles"],
   ["notifications", "tabs.notifications", "notifications"],
   ["profile", "tabs.profile", "person-circle"],
 ];
@@ -15,6 +16,8 @@ export default function TabsLayout() {
   const { t } = useTranslation();
   const { colors } = useTheme();
   const unread = useUnreadCount();
+  const unreadMessages = useUnreadMessages();
+  const badges = { notifications: unread, messages: unreadMessages };
 
   return (
     <Tabs
@@ -33,7 +36,7 @@ export default function TabsLayout() {
           name={name}
           options={{
             title: t(label),
-            tabBarBadge: name === "notifications" && unread > 0 ? (unread > 99 ? "99+" : unread) : undefined,
+            tabBarBadge: badges[name] > 0 ? (badges[name] > 99 ? "99+" : badges[name]) : undefined,
             tabBarIcon: ({ color, focused, size }) => (
               <Ionicons name={focused ? icon : `${icon}-outline`} size={size} color={color} />
             ),

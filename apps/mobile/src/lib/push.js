@@ -92,8 +92,9 @@ export function notificationHref({ type, rideId } = {}) {
     case "booking-created":
       return "/requests";
     case "booking-status":
-    case "new-message":
       return "/bookings";
+    case "new-message":
+      return "/messages";
     case "ride-updated":
     case "ride-cancelled":
     case "ride-tracking":

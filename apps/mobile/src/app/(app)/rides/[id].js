@@ -15,7 +15,7 @@ import {
   formatTime,
 } from "@waselni/shared/format";
 import { REVIEW_ASPECTS } from "@waselni/shared/validation";
-import { AppText, Avatar, Badge, Banner, Button, Card, EmptyState, Field, SectionTitle, Stepper } from "../../../components/ui";
+import { AppText, Avatar, Badge, Banner, Button, Card, EmptyState, Field, IconButton, SectionTitle, Stepper } from "../../../components/ui";
 import { useAuth } from "../../../lib/auth";
 import { mediaUrl } from "../../../lib/media";
 import { api } from "../../../lib/session";
@@ -413,6 +413,23 @@ function BookingBar({ ride, viewerBooking, isDriver, initialSeats }) {
       <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.sm }}>
         <AppText style={{ flex: 1 }}>{t("booking.youHave", { count: viewerBooking.seats })}</AppText>
         <Badge tone={STATUS_TONES[viewerBooking.status] || "neutral"} label={bookingStatusLabels[viewerBooking.status]} />
+        {viewerBooking.status === "accepted" && (
+          <IconButton
+            icon="chatbubbles-outline"
+            label={t("bookings.chat")}
+            onPress={() =>
+              router.push({
+                pathname: "/chat/[bookingId]",
+                params: {
+                  bookingId: viewerBooking._id,
+                  name: ride.driver?.name || "",
+                  image: ride.driver?.profileImage || "",
+                  route: `${ride.from} ← ${ride.to}`,
+                },
+              })
+            }
+          />
+        )}
       </View>
     );
   } else if (ride.status !== "active" || departed) {

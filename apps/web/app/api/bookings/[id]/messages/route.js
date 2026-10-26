@@ -11,6 +11,8 @@ import { normalizeMeetingPoint } from "@waselni/shared/validation";
 import { afterCursor, pageOf, readPagination } from "@/app/lib/queryBuilders";
 import { apiError } from "@/app/lib/apiError";
 
+const CLIENT_ID_PATTERN = /^[A-Za-z0-9_-]{8,64}$/;
+
 export async function GET(request, { params }) {
   return handleMessages(request, params, "read");
 }
@@ -125,15 +127,48 @@ async function handleMessages(request, params, mode) {
       return apiError("نص الرسالة غير صالح", "VALIDATION_FAILED", 400);
     }
 
+    const clientId = input.clientId;
+    if (
+      clientId !== undefined &&
+      (typeof clientId !== "string" || !CLIENT_ID_PATTERN.test(clientId))
+    ) {
+      return apiError("معرّف الرسالة غير صالح", "VALIDATION_FAILED", 400);
+    }
+
+    // إعادة إرسال رسالة وصلت فعلاً (ضاع الرد على شبكة ضعيفة): تُعاد كما هي.
+    if (clientId) {
+      const existing = await Message.findOne({
+        sender: userId,
+        booking: id,
+        clientId,
+      });
+      if (existing) return Response.json({ message: existing });
+    }
+
     const recipient = isPassenger ? booking.ride.driver : booking.passenger;
-    const message = await Message.create({
-      booking: id,
-      ride: booking.ride._id,
-      sender: userId,
-      recipient,
-      body: body.trim(),
-      location,
-    });
+    let message;
+    try {
+      message = await Message.create({
+        booking: id,
+        ride: booking.ride._id,
+        sender: userId,
+        recipient,
+        body: body.trim(),
+        location,
+        clientId: clientId || undefined,
+      });
+    } catch (createError) {
+      // طلبان متزامنان بالمعرّف نفسه: الثاني يعيد ما حفظه الأول.
+      if (createError?.code === 11000 && clientId) {
+        const existing = await Message.findOne({
+          sender: userId,
+          booking: id,
+          clientId,
+        });
+        if (existing) return Response.json({ message: existing });
+      }
+      throw createError;
+    }
 
     // إشعار واحد غير مقروء لكل رحلة يكفي داخل التطبيق، أما Push فيصل مع كل
     // رسالة. نصه ثابت ولا يحتوي نص الرسالة (قد يظهر على شاشة مقفلة).

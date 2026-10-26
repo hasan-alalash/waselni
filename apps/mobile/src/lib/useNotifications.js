@@ -2,6 +2,8 @@ import { useEffect } from "react";
 import { useRouter } from "expo-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "./session";
+import { useAuth } from "./auth";
+import { useRealtimeChannel } from "./realtime";
 import { Notifications, notificationHref, registerForPush } from "./push";
 
 // عدد الإشعارات غير المقروءة لشارة التبويب.
@@ -12,6 +14,42 @@ export function useUnreadCount() {
     refetchInterval: 60 * 1000,
   });
   return data?.unreadCount || 0;
+}
+
+// عدد الرسائل غير المقروءة لشارة تبويب المحادثات.
+export function useUnreadMessages() {
+  const { data } = useQuery({
+    queryKey: ["messages-count"],
+    queryFn: () => api.get("/api/messages?count=1"),
+    refetchInterval: 60 * 1000,
+  });
+  return data?.unreadCount || 0;
+}
+
+/**
+ * قناة user:<id>: كل إشعار جديد (ومنه أول رسالة في محادثة) يحدّث العدّادات
+ * والقوائم فوراً، دون انتظار الاستطلاع. يعمل في Expo Go أيضاً.
+ */
+export function useLiveUpdates() {
+  const { user } = useAuth();
+  const queryClient = useQueryClient();
+
+  useRealtimeChannel(
+    user ? `user:${user._id}` : null,
+    (event, data) => {
+      if (event !== "notification") return;
+      queryClient.invalidateQueries({ queryKey: ["notifications-count"] });
+      queryClient.invalidateQueries({ queryKey: ["notifications"] });
+      if (data?.type === "new-message") {
+        queryClient.invalidateQueries({ queryKey: ["messages-count"] });
+        queryClient.invalidateQueries({ queryKey: ["conversations"] });
+      } else {
+        queryClient.invalidateQueries({ queryKey: ["my-bookings"] });
+        queryClient.invalidateQueries({ queryKey: ["requests"] });
+      }
+    },
+    Boolean(user),
+  );
 }
 
 /**
@@ -46,6 +84,8 @@ export function useNotificationHandling() {
       queryClient.invalidateQueries({ queryKey: ["notifications"] });
       queryClient.invalidateQueries({ queryKey: ["my-bookings"] });
       queryClient.invalidateQueries({ queryKey: ["requests"] });
+      queryClient.invalidateQueries({ queryKey: ["messages-count"] });
+      queryClient.invalidateQueries({ queryKey: ["conversations"] });
     });
 
     return () => {
