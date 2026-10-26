@@ -1,7 +1,7 @@
 # See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
 
 # dependencies
-/node_modules
+node_modules/
 /.pnp
 .pnp.*
 .yarn/*
@@ -11,20 +11,20 @@
 !.yarn/versions
 
 # testing
-/coverage
-/test-results/
-/playwright-report/
+coverage/
+test-results/
+playwright-report/
 
 # user uploads
-/public/uploads/
-/storage/
+apps/web/public/uploads/
+apps/web/storage/
 
 # next.js
-/.next/
-/out/
+.next/
+out/
 
 # production
-/build
+build/
 
 # misc
 .DS_Store
