@@ -7,6 +7,7 @@ import {
   profileImagePattern,
   validateEmergencyContact,
 } from "@waselni/shared/validation";
+import { apiError } from "@/app/lib/apiError";
 
 // حقول داخلية لا تُرسل إلى المتصفح.
 const PRIVATE_USER_FIELDS =
@@ -32,14 +33,7 @@ export async function GET() {
     const user = await User.findById(userId).select(PRIVATE_USER_FIELDS);
 
     if (!user) {
-      return Response.json(
-        {
-          message: "المستخدم غير موجود",
-        },
-        {
-          status: 404,
-        },
-      );
+      return apiError("المستخدم غير موجود", "NOT_FOUND", 404);
     }
 
     return Response.json(
@@ -53,14 +47,7 @@ export async function GET() {
   } catch (error) {
     console.error(error);
 
-    return Response.json(
-      {
-        message: "التوكن غير صالح أو منتهي الصلاحية",
-      },
-      {
-        status: 401,
-      },
-    );
+    return apiError("التوكن غير صالح أو منتهي الصلاحية", "UNAUTHENTICATED", 401);
   }
 }
 
@@ -74,14 +61,7 @@ export async function PATCH(request) {
     const userId = await getAuthenticatedUserId();
 
     if (!userId) {
-      return Response.json(
-        {
-          message: "غير مصرح لك",
-        },
-        {
-          status: 401,
-        },
-      );
+      return apiError("غير مصرح لك", "UNAUTHENTICATED", 401);
     }
 
     const body = await request.json();
@@ -97,25 +77,11 @@ export async function PATCH(request) {
     const bio = typeof body.bio === "string" ? body.bio.trim() : "";
 
     if (!name) {
-      return Response.json(
-        {
-          message: "الاسم مطلوب",
-        },
-        {
-          status: 400,
-        },
-      );
+      return apiError("الاسم مطلوب", "VALIDATION_FAILED", 400);
     }
 
     if (bio && bio.length > 500) {
-      return Response.json(
-        {
-          message: "النبذة يجب ألا تتجاوز 500 حرف",
-        },
-        {
-          status: 400,
-        },
-      );
+      return apiError("النبذة يجب ألا تتجاوز 500 حرف", "VALIDATION_FAILED", 400);
     }
 
     const emergencyContact =
@@ -124,23 +90,13 @@ export async function PATCH(request) {
         : validateEmergencyContact(body.emergencyContact);
 
     if (emergencyContact?.error) {
-      return Response.json(
-        { message: emergencyContact.error },
-        { status: 400 },
-      );
+      return apiError(emergencyContact.error, "VALIDATION_FAILED", 400);
     }
 
     const user = await User.findById(userId);
 
     if (!user) {
-      return Response.json(
-        {
-          message: "المستخدم غير موجود",
-        },
-        {
-          status: 404,
-        },
-      );
+      return apiError("المستخدم غير موجود", "NOT_FOUND", 404);
     }
 
     // التوثيق يخص الرقم نفسه؛ رقم جديد يحتاج توثيقاً جديداً.
@@ -199,13 +155,6 @@ export async function PATCH(request) {
   } catch (error) {
     console.error(error);
 
-    return Response.json(
-      {
-        message: "حدث خطأ في الخادم",
-      },
-      {
-        status: 500,
-      },
-    );
+    return apiError("حدث خطأ في الخادم", "SERVER_ERROR", 500);
   }
 }

@@ -5,6 +5,7 @@ import connectDB from "@/app/lib/db";
 import { issueEmailVerification } from "@/app/lib/emailVerification";
 import { publicUser, registerAccount } from "@/app/lib/accounts";
 import { enforceRateLimit, validateSameOrigin } from "@/app/lib/security";
+import { apiError } from "@/app/lib/apiError";
 
 export async function POST(request) {
   try {
@@ -36,6 +37,6 @@ export async function POST(request) {
     return setSessionCookie(NextResponse.json(payload, { status: 201 }), user);
   } catch (error) {
     console.error(error);
-    return Response.json({ message: "حدث خطأ في الخادم" }, { status: 500 });
+    return apiError("حدث خطأ في الخادم", "SERVER_ERROR", 500);
   }
 }

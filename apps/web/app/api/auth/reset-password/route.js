@@ -9,6 +9,7 @@ import {
 } from "@/app/lib/emailCodes";
 import { normalizeEmail } from "@waselni/shared/validation";
 import { enforceRateLimit, validateSameOrigin } from "@/app/lib/security";
+import { apiError } from "@/app/lib/apiError";
 
 export async function POST(request) {
   try {
@@ -30,19 +31,10 @@ export async function POST(request) {
       typeof newPassword !== "string" ||
       newPassword.length < 8
     ) {
-      return Response.json(
-        {
-          message:
-            "أدخل البريد والرمز المكوّن من 6 أرقام وكلمة مرور من 8 أحرف على الأقل",
-        },
-        { status: 400 },
-      );
+      return apiError("أدخل البريد والرمز المكوّن من 6 أرقام وكلمة مرور من 8 أحرف على الأقل", "VALIDATION_FAILED", 400);
     }
 
-    const invalidResponse = Response.json(
-      { message: "الرمز غير صحيح أو منتهي. اطلب رمزاً جديداً." },
-      { status: 400 },
-    );
+    const invalidResponse = apiError("الرمز غير صحيح أو منتهي. اطلب رمزاً جديداً.", "INVALID_CODE", 400);
     const accountLimitError = await enforceRateLimit(request, "code-account", email);
     if (accountLimitError) return accountLimitError;
 
@@ -100,9 +92,6 @@ export async function POST(request) {
     return staysSignedIn ? setSessionCookie(response, updatedUser) : response;
   } catch (error) {
     console.error(error);
-    return Response.json(
-      { message: "تعذر استعادة كلمة المرور" },
-      { status: 500 },
-    );
+    return apiError("تعذر استعادة كلمة المرور", "SERVER_ERROR", 500);
   }
 }

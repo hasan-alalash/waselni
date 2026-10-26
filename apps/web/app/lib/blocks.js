@@ -1,4 +1,5 @@
 import Block from "@/app/models/Block";
+import { apiError } from "@/app/lib/apiError";
 
 // الحظر في الاتجاهين: لا يحجز المحظور ولا يراسل ولا يقيّم، ولا يفعل الحاظر
 // ذلك معه أيضاً حتى لا يُستغل الحظر للتحرش من طرف واحد.
@@ -14,8 +15,5 @@ export async function isBlockedBetween(userA, userB) {
 }
 
 export function blockedResponse() {
-  return Response.json(
-    { message: "لا يمكنك التفاعل مع هذا المستخدم" },
-    { status: 403 },
-  );
+  return apiError("لا يمكنك التفاعل مع هذا المستخدم", "BLOCKED", 403);
 }

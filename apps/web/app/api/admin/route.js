@@ -24,6 +24,7 @@ import {
   validateSameOrigin,
 } from "@/app/lib/security";
 import { countByPeriod, lastDays } from "@/app/lib/stats";
+import { apiError } from "@/app/lib/apiError";
 
 const CHART_DAYS = 30;
 
@@ -35,7 +36,7 @@ export async function GET() {
     const admin = await getAdminUser();
 
     if (!admin) {
-      return Response.json({ message: "غير مصرح لك" }, { status: 403 });
+      return apiError("غير مصرح لك", "FORBIDDEN", 403);
     }
 
     const [
@@ -201,10 +202,7 @@ export async function GET() {
     });
   } catch (error) {
     console.error(error);
-    return Response.json(
-      { message: "تعذر تحميل لوحة المدير" },
-      { status: 500 },
-    );
+    return apiError("تعذر تحميل لوحة المدير", "SERVER_ERROR", 500);
   }
 }
 
@@ -316,13 +314,13 @@ export async function PATCH(request) {
     const admin = await getAdminUser();
 
     if (!admin) {
-      return Response.json({ message: "غير مصرح لك" }, { status: 403 });
+      return apiError("غير مصرح لك", "FORBIDDEN", 403);
     }
 
     const { resource, id, action, note } = await request.json();
 
     if (!mongoose.Types.ObjectId.isValid(id)) {
-      return Response.json({ message: "المعرف غير صالح" }, { status: 400 });
+      return apiError("المعرف غير صالح", "INVALID_ID", 400);
     }
 
     let outcome;
@@ -408,10 +406,7 @@ export async function PATCH(request) {
     }
 
     if (!outcome.result) {
-      return Response.json(
-        { message: "العنصر غير موجود أو تغيّرت حالته" },
-        { status: 404 },
-      );
+      return apiError("العنصر غير موجود أو تغيّرت حالته", "NOT_FOUND", 404);
     }
 
     await ActivityLog.create({
@@ -433,9 +428,6 @@ export async function PATCH(request) {
     return Response.json({ message: "تم تنفيذ الإجراء بنجاح" });
   } catch (error) {
     console.error(error);
-    return Response.json(
-      { message: "تعذر تنفيذ إجراء المدير" },
-      { status: 500 },
-    );
+    return apiError("تعذر تنفيذ إجراء المدير", "SERVER_ERROR", 500);
   }
 }

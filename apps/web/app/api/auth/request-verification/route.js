@@ -2,6 +2,7 @@ import connectDB from "@/app/lib/db";
 import User from "@/app/models/User";
 import { getAuthenticatedUserId } from "@/app/lib/auth";
 import { enforceRateLimit, validateSameOrigin } from "@/app/lib/security";
+import { apiError } from "@/app/lib/apiError";
 
 // المستخدم يطلب من الإدارة تأكيد بريده يدوياً (بدون رمز).
 export async function POST(request) {
@@ -16,10 +17,7 @@ export async function POST(request) {
     const userId = await getAuthenticatedUserId();
 
     if (!userId) {
-      return Response.json(
-        { message: "يجب تسجيل الدخول أولاً" },
-        { status: 401 },
-      );
+      return apiError("يجب تسجيل الدخول أولاً", "UNAUTHENTICATED", 401);
     }
 
     await User.updateOne(
@@ -34,6 +32,6 @@ export async function POST(request) {
     return Response.json({ message: "أُرسل طلبك إلى الإدارة" });
   } catch (error) {
     console.error(error);
-    return Response.json({ message: "تعذر إرسال الطلب" }, { status: 500 });
+    return apiError("تعذر إرسال الطلب", "SERVER_ERROR", 500);
   }
 }

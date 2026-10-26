@@ -10,6 +10,7 @@ import {
 import { sendEmail } from "@/app/lib/mailer";
 import { normalizeEmail } from "@waselni/shared/validation";
 import { enforceRateLimit, validateSameOrigin } from "@/app/lib/security";
+import { apiError } from "@/app/lib/apiError";
 
 export async function POST(request) {
   try {
@@ -23,10 +24,7 @@ export async function POST(request) {
     const email = normalizeEmail((await request.json()).email);
 
     if (!email) {
-      return Response.json(
-        { message: "البريد الإلكتروني مطلوب" },
-        { status: 400 },
-      );
+      return apiError("البريد الإلكتروني مطلوب", "VALIDATION_FAILED", 400);
     }
 
     // حد لكل بريد يمنع إغراق صاحبه برسائل الاستعادة من عناوين IP مختلفة.
@@ -62,6 +60,6 @@ export async function POST(request) {
     });
   } catch (error) {
     console.error(error);
-    return Response.json({ message: "تعذر معالجة الطلب" }, { status: 500 });
+    return apiError("تعذر معالجة الطلب", "SERVER_ERROR", 500);
   }
 }

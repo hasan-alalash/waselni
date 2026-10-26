@@ -3,6 +3,7 @@ import Ride from "@/app/models/Ride";
 import TrackingLink from "@/app/models/TrackingLink";
 import { enforceRateLimit } from "@/app/lib/security";
 import { hashTrackingToken, isTrackingTokenFormat } from "@/app/lib/tracking";
+import { apiError } from "@/app/lib/apiError";
 
 // بعد هذه المدة بلا تحديث يُعتبر الموقع قديماً، كما في مسار تتبع الركاب.
 const STALE_AFTER_MS = 2 * 60 * 1000;
@@ -19,7 +20,7 @@ export async function GET(request, { params }) {
     const { token } = await params;
 
     if (!isTrackingTokenFormat(token)) {
-      return Response.json({ message: "رابط التتبع غير صالح" }, { status: 404 });
+      return apiError("رابط التتبع غير صالح", "NOT_FOUND", 404);
     }
 
     await connectDB();
@@ -29,14 +30,11 @@ export async function GET(request, { params }) {
     }).populate("user", "name");
 
     if (!link) {
-      return Response.json({ message: "رابط التتبع غير صالح" }, { status: 404 });
+      return apiError("رابط التتبع غير صالح", "NOT_FOUND", 404);
     }
 
     if (link.revokedAt || link.expiresAt < new Date()) {
-      return Response.json(
-        { message: "انتهت صلاحية رابط التتبع" },
-        { status: 410 },
-      );
+      return apiError("انتهت صلاحية رابط التتبع", "TRACKING_EXPIRED", 410);
     }
 
     const ride = await Ride.findById(link.ride)
@@ -46,7 +44,7 @@ export async function GET(request, { params }) {
       .populate("driver", "name profileImage isVerifiedDriver vehicle.plate");
 
     if (!ride) {
-      return Response.json({ message: "الرحلة غير موجودة" }, { status: 404 });
+      return apiError("الرحلة غير موجودة", "NOT_FOUND", 404);
     }
 
     const location = ride.status === "active" ? ride.liveLocation : null;
@@ -87,6 +85,6 @@ export async function GET(request, { params }) {
     );
   } catch (error) {
     console.error(error);
-    return Response.json({ message: "تعذر جلب الرحلة" }, { status: 500 });
+    return apiError("تعذر جلب الرحلة", "SERVER_ERROR", 500);
   }
 }

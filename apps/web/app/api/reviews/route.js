@@ -7,6 +7,7 @@ import User from "@/app/models/User";
 import { getAuthenticatedUserId } from "@/app/lib/auth";
 import { validateSameOrigin } from "@/app/lib/security";
 import { validateReviewDetails } from "@waselni/shared/validation";
+import { apiError } from "@/app/lib/apiError";
 
 export async function POST(request) {
   try {
@@ -19,10 +20,7 @@ export async function POST(request) {
     const userId = await getAuthenticatedUserId();
 
     if (!userId) {
-      return Response.json(
-        { message: "يجب تسجيل الدخول أولاً" },
-        { status: 401 },
-      );
+      return apiError("يجب تسجيل الدخول أولاً", "UNAUTHENTICATED", 401);
     }
 
     // 2. قراءة البيانات
@@ -32,15 +30,12 @@ export async function POST(request) {
     const details = validateReviewDetails(body.details);
 
     if (details.error) {
-      return Response.json({ message: details.error }, { status: 400 });
+      return apiError(details.error, "VALIDATION_FAILED", 400);
     }
 
     // 3. التحقق من البيانات المطلوبة
     if (!rideId || !reviewedUserId || rating === undefined) {
-      return Response.json(
-        { message: "البيانات المطلوبة ناقصة" },
-        { status: 400 },
-      );
+      return apiError("البيانات المطلوبة ناقصة", "VALIDATION_FAILED", 400);
     }
 
     const numericRating = Number(rating);
@@ -50,47 +45,33 @@ export async function POST(request) {
       numericRating < 1 ||
       numericRating > 5
     ) {
-      return Response.json(
-        { message: "التقييم يجب أن يكون بين 1 و5" },
-        { status: 400 },
-      );
+      return apiError("التقييم يجب أن يكون بين 1 و5", "VALIDATION_FAILED", 400);
     }
 
     // 4. منع المستخدم من تقييم نفسه
     if (userId === reviewedUserId.toString()) {
-      return Response.json({ message: "لا يمكنك تقييم نفسك" }, { status: 400 });
+      return apiError("لا يمكنك تقييم نفسك", "VALIDATION_FAILED", 400);
     }
 
     // 5. التحقق من صحة المعرفات
     if (!mongoose.Types.ObjectId.isValid(rideId)) {
-      return Response.json(
-        { message: "معرّف الرحلة غير صالح" },
-        { status: 400 },
-      );
+      return apiError("معرّف الرحلة غير صالح", "INVALID_ID", 400);
     }
 
     if (!mongoose.Types.ObjectId.isValid(reviewedUserId)) {
-      return Response.json(
-        { message: "معرّف المستخدم غير صالح" },
-        { status: 400 },
-      );
+      return apiError("معرّف المستخدم غير صالح", "INVALID_ID", 400);
     }
 
     // 6. التأكد من وجود الرحلة
     const ride = await Ride.findById(rideId);
 
     if (!ride) {
-      return Response.json({ message: "الرحلة غير موجودة" }, { status: 404 });
+      return apiError("الرحلة غير موجودة", "NOT_FOUND", 404);
     }
 
     // 7. التأكد أن الرحلة مكتملة
     if (ride.status !== "completed") {
-      return Response.json(
-        {
-          message: "لا يمكن تقييم المستخدم قبل إكمال الرحلة",
-        },
-        { status: 400 },
-      );
+      return apiError("لا يمكن تقييم المستخدم قبل إكمال الرحلة", "VALIDATION_FAILED", 400);
     }
 
     // 8. التأكد أن الشخص الآخر شارك فعليًا بالرحلة
@@ -105,12 +86,7 @@ export async function POST(request) {
       });
 
       if (!booking) {
-        return Response.json(
-          {
-            message: "لا يمكنك تقييم شخص لم يشارك في هذه الرحلة",
-          },
-          { status: 403 },
-        );
+        return apiError("لا يمكنك تقييم شخص لم يشارك في هذه الرحلة", "FORBIDDEN", 403);
       }
     } else {
       // الراكب يريد تقييم السائق
@@ -121,12 +97,7 @@ export async function POST(request) {
       });
 
       if (!booking || ride.driver.toString() !== reviewedUserId.toString()) {
-        return Response.json(
-          {
-            message: "لا يمكنك تقييم هذا المستخدم",
-          },
-          { status: 403 },
-        );
+        return apiError("لا يمكنك تقييم هذا المستخدم", "FORBIDDEN", 403);
       }
     }
 
@@ -138,12 +109,7 @@ export async function POST(request) {
     });
 
     if (existingReview) {
-      return Response.json(
-        {
-          message: "لقد قمت بتقييم هذا المستخدم لهذه الرحلة مسبقًا",
-        },
-        { status: 400 },
-      );
+      return apiError("لقد قمت بتقييم هذا المستخدم لهذه الرحلة مسبقًا", "ALREADY_REVIEWED", 400);
     }
 
     // 10. إنشاء التقييم
@@ -184,7 +150,7 @@ export async function POST(request) {
   } catch (error) {
     console.error(error);
 
-    return Response.json({ message: "حدث خطأ في الخادم" }, { status: 500 });
+    return apiError("حدث خطأ في الخادم", "SERVER_ERROR", 500);
   }
 }
 
@@ -206,10 +172,7 @@ export async function GET(request) {
 
     if (targetUserId) {
       if (!mongoose.Types.ObjectId.isValid(targetUserId)) {
-        return Response.json(
-          { message: "معرف المستخدم غير صالح" },
-          { status: 400 },
-        );
+        return apiError("معرف المستخدم غير صالح", "INVALID_ID", 400);
       }
 
       const reviews = await Review.find({
@@ -237,19 +200,13 @@ export async function GET(request) {
       // التحقق من صحة معرف الرحلة
 
       if (!mongoose.Types.ObjectId.isValid(rideId)) {
-        return Response.json(
-          { message: "معرف الرحلة غير صالح" },
-          { status: 400 },
-        );
+        return apiError("معرف الرحلة غير صالح", "INVALID_ID", 400);
       }
 
       // التحقق من صحة معرف المستخدم
 
       if (!mongoose.Types.ObjectId.isValid(reviewedUserId)) {
-        return Response.json(
-          { message: "معرف المستخدم غير صالح" },
-          { status: 400 },
-        );
+        return apiError("معرف المستخدم غير صالح", "INVALID_ID", 400);
       }
 
       // التحقق من تسجيل الدخول
@@ -257,10 +214,7 @@ export async function GET(request) {
       const userId = await getAuthenticatedUserId();
 
       if (!userId) {
-        return Response.json(
-          { message: "يجب تسجيل الدخول أولاً" },
-          { status: 401 },
-        );
+        return apiError("يجب تسجيل الدخول أولاً", "UNAUTHENTICATED", 401);
       }
 
       // البحث عن التقييم
@@ -283,15 +237,10 @@ export async function GET(request) {
     // لا توجد parameters صحيحة
     // ==========================================
 
-    return Response.json(
-      {
-        message: "يجب إرسال userId أو rideId و reviewedUserId",
-      },
-      { status: 400 },
-    );
+    return apiError("يجب إرسال userId أو rideId و reviewedUserId", "VALIDATION_FAILED", 400);
   } catch (error) {
     console.error(error);
 
-    return Response.json({ message: "حدث خطأ في الخادم" }, { status: 500 });
+    return apiError("حدث خطأ في الخادم", "SERVER_ERROR", 500);
   }
 }

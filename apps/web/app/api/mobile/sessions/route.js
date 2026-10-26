@@ -3,6 +3,7 @@ import MobileSession from "@/app/models/MobileSession";
 import { getAuthenticatedSession } from "@/app/lib/auth";
 import { revokeMobileSessions } from "@/app/lib/mobileAuth";
 import { validateSameOrigin } from "@/app/lib/security";
+import { apiError } from "@/app/lib/apiError";
 
 function unauthenticated() {
   return Response.json(
@@ -36,7 +37,7 @@ export async function GET() {
     });
   } catch (error) {
     console.error(error);
-    return Response.json({ message: "تعذر جلب الأجهزة" }, { status: 500 });
+    return apiError("تعذر جلب الأجهزة", "SERVER_ERROR", 500);
   }
 }
 
@@ -66,13 +67,13 @@ export async function DELETE(request) {
     }
 
     if (!/^[a-f\d]{24}$/i.test(id || "")) {
-      return Response.json({ message: "الجهاز غير موجود" }, { status: 404 });
+      return apiError("الجهاز غير موجود", "NOT_FOUND", 404);
     }
 
     await revokeMobileSessions({ _id: id, user: auth.userId }, "user");
     return Response.json({ message: "سُجّل الخروج من الجهاز" });
   } catch (error) {
     console.error(error);
-    return Response.json({ message: "تعذر تسجيل الخروج" }, { status: 500 });
+    return apiError("تعذر تسجيل الخروج", "SERVER_ERROR", 500);
   }
 }

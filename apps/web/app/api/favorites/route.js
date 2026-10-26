@@ -4,12 +4,13 @@ import Ride from "@/app/models/Ride";
 import User from "@/app/models/User";
 import { getAuthenticatedUserId } from "@/app/lib/auth";
 import { enforceRateLimit, validateSameOrigin } from "@/app/lib/security";
+import { apiError } from "@/app/lib/apiError";
 
 const OBJECT_ID_PATTERN = /^[a-f\d]{24}$/i;
 const MAX_FAVORITES = 200;
 
 function unauthenticated() {
-  return Response.json({ message: "يجب تسجيل الدخول أولاً" }, { status: 401 });
+  return apiError("يجب تسجيل الدخول أولاً", "UNAUTHENTICATED", 401);
 }
 
 function parseTarget(kind, id) {
@@ -79,7 +80,7 @@ export async function GET() {
     });
   } catch (error) {
     console.error(error);
-    return Response.json({ message: "تعذر جلب المفضلة" }, { status: 500 });
+    return apiError("تعذر جلب المفضلة", "SERVER_ERROR", 500);
   }
 }
 
@@ -102,14 +103,11 @@ export async function POST(request) {
     const target = parseTarget(kind, id);
 
     if (!target) {
-      return Response.json({ message: "العنصر غير صالح" }, { status: 400 });
+      return apiError("العنصر غير صالح", "VALIDATION_FAILED", 400);
     }
 
     if (kind === "driver" && id === userId) {
-      return Response.json(
-        { message: "لا يمكنك متابعة نفسك" },
-        { status: 400 },
-      );
+      return apiError("لا يمكنك متابعة نفسك", "VALIDATION_FAILED", 400);
     }
 
     const exists =
@@ -118,14 +116,11 @@ export async function POST(request) {
         : await User.exists({ _id: id, status: { $ne: "suspended" } });
 
     if (!exists) {
-      return Response.json({ message: "العنصر غير موجود" }, { status: 404 });
+      return apiError("العنصر غير موجود", "NOT_FOUND", 404);
     }
 
     if ((await Favorite.countDocuments({ user: userId })) >= MAX_FAVORITES) {
-      return Response.json(
-        { message: "وصلت إلى الحد الأقصى للمفضلة" },
-        { status: 400 },
-      );
+      return apiError("وصلت إلى الحد الأقصى للمفضلة", "LIMIT_REACHED", 400);
     }
 
     await Favorite.updateOne(
@@ -151,7 +146,7 @@ export async function POST(request) {
     }
 
     console.error(error);
-    return Response.json({ message: "تعذر الحفظ في المفضلة" }, { status: 500 });
+    return apiError("تعذر الحفظ في المفضلة", "SERVER_ERROR", 500);
   }
 }
 
@@ -172,7 +167,7 @@ export async function DELETE(request) {
     const target = parseTarget(kind, searchParams.get("id"));
 
     if (!target) {
-      return Response.json({ message: "العنصر غير صالح" }, { status: 400 });
+      return apiError("العنصر غير صالح", "VALIDATION_FAILED", 400);
     }
 
     await Favorite.deleteOne({ user: userId, ...target });
@@ -186,6 +181,6 @@ export async function DELETE(request) {
     });
   } catch (error) {
     console.error(error);
-    return Response.json({ message: "تعذر التحديث" }, { status: 500 });
+    return apiError("تعذر التحديث", "SERVER_ERROR", 500);
   }
 }

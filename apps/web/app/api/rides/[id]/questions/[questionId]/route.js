@@ -5,10 +5,11 @@ import { notify } from "@/app/lib/notify";
 import { getAuthenticatedUserId } from "@/app/lib/auth";
 import { validateSameOrigin } from "@/app/lib/security";
 import { validateQuestionText } from "@waselni/shared/validation";
+import { apiError } from "@/app/lib/apiError";
 
 const OBJECT_ID_PATTERN = /^[a-f\d]{24}$/i;
 const notFound = () =>
-  Response.json({ message: "السؤال غير موجود" }, { status: 404 });
+  apiError("السؤال غير موجود", "NOT_FOUND", 404);
 
 async function load(request, params) {
   const originError = validateSameOrigin(request);
@@ -19,10 +20,7 @@ async function load(request, params) {
 
   if (!userId) {
     return {
-      error: Response.json(
-        { message: "يجب تسجيل الدخول أولاً" },
-        { status: 401 },
-      ),
+      error: apiError("يجب تسجيل الدخول أولاً", "UNAUTHENTICATED", 401),
     };
   }
 
@@ -49,19 +47,13 @@ export async function PATCH(request, { params }) {
     if (error) return error;
 
     if (ride.driver.toString() !== userId) {
-      return Response.json(
-        { message: "الإجابة متاحة لسائق الرحلة فقط" },
-        { status: 403 },
-      );
+      return apiError("الإجابة متاحة لسائق الرحلة فقط", "FORBIDDEN", 403);
     }
 
     const validation = validateQuestionText((await request.json()).answer);
 
     if (validation.error) {
-      return Response.json(
-        { message: "اكتب إجابة من 3 أحرف على الأقل" },
-        { status: 400 },
-      );
+      return apiError("اكتب إجابة من 3 أحرف على الأقل", "VALIDATION_FAILED", 400);
     }
 
     const firstAnswer = !question.answeredAt;
@@ -80,7 +72,7 @@ export async function PATCH(request, { params }) {
     return Response.json({ message: "تم نشر الإجابة", question });
   } catch (error) {
     console.error(error);
-    return Response.json({ message: "تعذر حفظ الإجابة" }, { status: 500 });
+    return apiError("تعذر حفظ الإجابة", "SERVER_ERROR", 500);
   }
 }
 
@@ -94,10 +86,7 @@ export async function DELETE(request, { params }) {
       question.asker.toString() !== userId &&
       ride.driver.toString() !== userId
     ) {
-      return Response.json(
-        { message: "غير مصرح لك بحذف هذا السؤال" },
-        { status: 403 },
-      );
+      return apiError("غير مصرح لك بحذف هذا السؤال", "FORBIDDEN", 403);
     }
 
     await question.deleteOne();
@@ -105,6 +94,6 @@ export async function DELETE(request, { params }) {
     return Response.json({ message: "تم حذف السؤال" });
   } catch (error) {
     console.error(error);
-    return Response.json({ message: "تعذر حذف السؤال" }, { status: 500 });
+    return apiError("تعذر حذف السؤال", "SERVER_ERROR", 500);
   }
 }

@@ -12,6 +12,7 @@ import {
   rejectOversizedBody,
   validateSameOrigin,
 } from "@/app/lib/security";
+import { apiError } from "@/app/lib/apiError";
 
 export const runtime = "nodejs";
 
@@ -41,10 +42,7 @@ export async function POST(request) {
     const userId = await getAuthenticatedUserId();
 
     if (!userId) {
-      return Response.json(
-        { message: "يجب تسجيل الدخول أولاً" },
-        { status: 401 },
-      );
+      return apiError("يجب تسجيل الدخول أولاً", "UNAUTHENTICATED", 401);
     }
 
     const user = await User.findById(userId);
@@ -56,6 +54,7 @@ export async function POST(request) {
             user.driverVerification.status === "approved"
               ? "حسابك موثّق مسبقاً"
               : "طلبك قيد المراجعة حالياً",
+        code: "CONFLICT",
         },
         { status: 409 },
       );
@@ -81,33 +80,21 @@ export async function POST(request) {
       !vehicle.color ||
       !vehicle.plate
     ) {
-      return Response.json(
-        { message: "أدخل رقم الرخصة وبيانات السيارة ورقم اللوحة" },
-        { status: 400 },
-      );
+      return apiError("أدخل رقم الرخصة وبيانات السيارة ورقم اللوحة", "VALIDATION_FAILED", 400);
     }
 
     if (!file || typeof file.arrayBuffer !== "function") {
-      return Response.json(
-        { message: "صورة رخصة القيادة مطلوبة" },
-        { status: 400 },
-      );
+      return apiError("صورة رخصة القيادة مطلوبة", "VALIDATION_FAILED", 400);
     }
 
     if (!allowedTypes[file.type] || file.size > 5 * 1024 * 1024) {
-      return Response.json(
-        { message: "الصورة يجب أن تكون JPG أو PNG أو WEBP وبحجم أقصى 5MB" },
-        { status: 400 },
-      );
+      return apiError("الصورة يجب أن تكون JPG أو PNG أو WEBP وبحجم أقصى 5MB", "VALIDATION_FAILED", 400);
     }
 
     const buffer = Buffer.from(await file.arrayBuffer());
 
     if (!hasValidImageSignature(buffer, file.type)) {
-      return Response.json(
-        { message: "محتوى الصورة غير صالح" },
-        { status: 400 },
-      );
+      return apiError("محتوى الصورة غير صالح", "VALIDATION_FAILED", 400);
     }
 
     const fileName = `license-${userId}-${crypto.randomUUID()}${allowedTypes[file.type]}`;
@@ -133,9 +120,6 @@ export async function POST(request) {
     );
   } catch (error) {
     console.error(error);
-    return Response.json(
-      { message: "تعذر إرسال طلب التوثيق" },
-      { status: 500 },
-    );
+    return apiError("تعذر إرسال طلب التوثيق", "SERVER_ERROR", 500);
   }
 }

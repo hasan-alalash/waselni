@@ -10,6 +10,7 @@ import {
   rejectOversizedBody,
   validateSameOrigin,
 } from "@/app/lib/security";
+import { apiError } from "@/app/lib/apiError";
 
 export const runtime = "nodejs";
 
@@ -35,10 +36,7 @@ export async function POST(request) {
     const userId = await getAuthenticatedUserId();
 
     if (!userId) {
-      return Response.json(
-        { message: "يجب تسجيل الدخول أولاً" },
-        { status: 401 },
-      );
+      return apiError("يجب تسجيل الدخول أولاً", "UNAUTHENTICATED", 401);
     }
 
     const sizeError = rejectOversizedBody(request, MAX_UPLOAD_BODY_BYTES);
@@ -48,25 +46,16 @@ export async function POST(request) {
     const file = formData.get("file");
 
     if (!file || typeof file.arrayBuffer !== "function") {
-      return Response.json({ message: "ملف الصورة مطلوب" }, { status: 400 });
+      return apiError("ملف الصورة مطلوب", "VALIDATION_FAILED", 400);
     }
 
     if (!allowedTypes[file.type] || file.size > 5 * 1024 * 1024) {
-      return Response.json(
-        {
-          message:
-            "الصورة يجب أن تكون JPG أو PNG أو WEBP أو GIF وبحجم أقصى 5MB",
-        },
-        { status: 400 },
-      );
+      return apiError("الصورة يجب أن تكون JPG أو PNG أو WEBP أو GIF وبحجم أقصى 5MB", "VALIDATION_FAILED", 400);
     }
 
     const fileBuffer = Buffer.from(await file.arrayBuffer());
     if (!hasValidImageSignature(fileBuffer, file.type)) {
-      return Response.json(
-        { message: "محتوى الصورة غير صالح" },
-        { status: 400 },
-      );
+      return apiError("محتوى الصورة غير صالح", "VALIDATION_FAILED", 400);
     }
 
     const fileName = `profile-${userId}-${crypto.randomUUID()}${allowedTypes[file.type]}`;
@@ -91,6 +80,6 @@ export async function POST(request) {
     return Response.json({ message: "تم رفع الصورة بنجاح", profileImage });
   } catch (error) {
     console.error(error);
-    return Response.json({ message: "تعذر رفع الصورة" }, { status: 500 });
+    return apiError("تعذر رفع الصورة", "SERVER_ERROR", 500);
   }
 }

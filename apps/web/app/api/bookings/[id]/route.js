@@ -10,6 +10,7 @@ import { sendExternalNotification } from "@/app/lib/externalNotifications";
 import { validateSameOrigin } from "@/app/lib/security";
 import { validateCancelReason } from "@waselni/shared/validation";
 import { PASSENGER_CANCEL_REASONS } from "@waselni/shared/cancelReasons";
+import { apiError } from "@/app/lib/apiError";
 
 export async function PATCH(request, { params }) {
   try {
@@ -22,16 +23,13 @@ export async function PATCH(request, { params }) {
     const userId = await getAuthenticatedUserId();
 
     if (!userId) {
-      return Response.json(
-        { message: "يجب تسجيل الدخول أولاً" },
-        { status: 401 },
-      );
+      return apiError("يجب تسجيل الدخول أولاً", "UNAUTHENTICATED", 401);
     }
 
     const { id } = await params;
 
     if (!/^[a-f\d]{24}$/i.test(id)) {
-      return Response.json({ message: "الحجز غير موجود" }, { status: 404 });
+      return apiError("الحجز غير موجود", "NOT_FOUND", 404);
     }
 
     const body = await request.json();
@@ -39,24 +37,21 @@ export async function PATCH(request, { params }) {
 
     // التحقق من الحالة المطلوبة
     if (!["accepted", "rejected", "cancelled"].includes(status)) {
-      return Response.json(
-        { message: "حالة الحجز غير صحيحة" },
-        { status: 400 },
-      );
+      return apiError("حالة الحجز غير صحيحة", "VALIDATION_FAILED", 400);
     }
 
     // البحث عن الحجز
     const booking = await Booking.findById(id);
 
     if (!booking) {
-      return Response.json({ message: "الحجز غير موجود" }, { status: 404 });
+      return apiError("الحجز غير موجود", "NOT_FOUND", 404);
     }
 
     // البحث عن الرحلة
     const ride = await Ride.findById(booking.ride);
 
     if (!ride) {
-      return Response.json({ message: "الرحلة غير موجودة" }, { status: 404 });
+      return apiError("الرحلة غير موجودة", "NOT_FOUND", 404);
     }
 
     // ==========================================
@@ -66,10 +61,7 @@ export async function PATCH(request, { params }) {
     if (status === "accepted" || status === "rejected") {
       // يجب أن يكون الحجز ما زال pending
       if (!["pending", "waitlisted"].includes(booking.status)) {
-        return Response.json(
-          { message: "لا يمكن تعديل هذا الحجز" },
-          { status: 400 },
-        );
+        return apiError("لا يمكن تعديل هذا الحجز", "VALIDATION_FAILED", 400);
       }
 
       // لا يمكن تعديل حجز لرحلة غير نشطة
@@ -77,18 +69,12 @@ export async function PATCH(request, { params }) {
         ride.status !== "active" ||
         (status === "accepted" && ride.date <= new Date())
       ) {
-        return Response.json(
-          { message: "لا يمكن تعديل حجز لرحلة غير نشطة" },
-          { status: 400 },
-        );
+        return apiError("لا يمكن تعديل حجز لرحلة غير نشطة", "RIDE_NOT_ACTIVE", 400);
       }
 
       // التأكد أن المستخدم هو صاحب الرحلة
       if (ride.driver.toString() !== userId) {
-        return Response.json(
-          { message: "غير مصرح لك بتعديل هذا الحجز" },
-          { status: 403 },
-        );
+        return apiError("غير مصرح لك بتعديل هذا الحجز", "FORBIDDEN", 403);
       }
 
       // ==========================================
@@ -103,10 +89,7 @@ export async function PATCH(request, { params }) {
       );
 
       if (!claimedBooking) {
-        return Response.json(
-          { message: "لا يمكن تعديل هذا الحجز" },
-          { status: 409 },
-        );
+        return apiError("لا يمكن تعديل هذا الحجز", "CONFLICT", 409);
       }
 
       if (status === "accepted") {
@@ -126,10 +109,7 @@ export async function PATCH(request, { params }) {
             { $set: { status: previousStatus } },
           );
 
-          return Response.json(
-            { message: "لم تعد هناك مقاعد كافية" },
-            { status: 400 },
-          );
+          return apiError("لم تعد هناك مقاعد كافية", "RIDE_FULL", 400);
         }
       }
 
@@ -189,16 +169,13 @@ export async function PATCH(request, { params }) {
     if (status === "cancelled") {
       // التأكد أن المستخدم هو صاحب الحجز
       if (booking.passenger.toString() !== userId) {
-        return Response.json(
-          { message: "غير مصرح لك بإلغاء هذا الحجز" },
-          { status: 403 },
-        );
+        return apiError("غير مصرح لك بإلغاء هذا الحجز", "FORBIDDEN", 403);
       }
 
       const reason = validateCancelReason(body.cancelReason, "passenger");
 
       if (reason.error) {
-        return Response.json({ message: reason.error }, { status: 400 });
+        return apiError(reason.error, "VALIDATION_FAILED", 400);
       }
 
       // الإلغاء يُحجز ذرياً: طلبات إلغاء متزامنة كانت تعيد المقاعد عدة مرات،
@@ -217,10 +194,7 @@ export async function PATCH(request, { params }) {
       );
 
       if (!previousBooking) {
-        return Response.json(
-          { message: "لا يمكن إلغاء هذا الحجز" },
-          { status: 400 },
-        );
+        return apiError("لا يمكن إلغاء هذا الحجز", "VALIDATION_FAILED", 400);
       }
 
       // المقاعد تعود فقط إن كان الحجز مقبولاً لحظة الإلغاء فعلاً.
@@ -258,6 +232,6 @@ export async function PATCH(request, { params }) {
   } catch (error) {
     console.error(error);
 
-    return Response.json({ message: "حدث خطأ في الخادم" }, { status: 500 });
+    return apiError("حدث خطأ في الخادم", "SERVER_ERROR", 500);
   }
 }

@@ -6,6 +6,7 @@ import {
 } from "@/app/lib/emailCodes";
 import { normalizeEmail } from "@waselni/shared/validation";
 import { enforceRateLimit, validateSameOrigin } from "@/app/lib/security";
+import { apiError } from "@/app/lib/apiError";
 
 export async function POST(request) {
   try {
@@ -21,16 +22,10 @@ export async function POST(request) {
     const code = typeof body.code === "string" ? body.code.trim() : "";
 
     if (!email || !/^\d{6}$/.test(code)) {
-      return Response.json(
-        { message: "أدخل البريد الإلكتروني والرمز المكوّن من 6 أرقام" },
-        { status: 400 },
-      );
+      return apiError("أدخل البريد الإلكتروني والرمز المكوّن من 6 أرقام", "VALIDATION_FAILED", 400);
     }
 
-    const invalidResponse = Response.json(
-      { message: "الرمز غير صحيح أو منتهي. اطلب رمزاً جديداً." },
-      { status: 400 },
-    );
+    const invalidResponse = apiError("الرمز غير صحيح أو منتهي. اطلب رمزاً جديداً.", "INVALID_CODE", 400);
     const accountLimitError = await enforceRateLimit(request, "code-account", email);
     if (accountLimitError) return accountLimitError;
 
@@ -74,6 +69,6 @@ export async function POST(request) {
     return Response.json({ message: "تم تأكيد بريدك الإلكتروني بنجاح" });
   } catch (error) {
     console.error(error);
-    return Response.json({ message: "تعذر تأكيد البريد" }, { status: 500 });
+    return apiError("تعذر تأكيد البريد", "SERVER_ERROR", 500);
   }
 }

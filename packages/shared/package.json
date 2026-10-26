@@ -8,6 +8,7 @@
     "./validation": "./src/validation.js",
     "./cancelReasons": "./src/cancelReasons.js",
     "./format": "./src/format.js",
-    "./notificationPrefs": "./src/notificationPrefs.js"
+    "./notificationPrefs": "./src/notificationPrefs.js",
+    "./errorCodes": "./src/errorCodes.js"
   }
 }

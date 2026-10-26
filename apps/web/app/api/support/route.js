@@ -6,6 +6,7 @@ import { getAuthenticatedUserId } from "@/app/lib/auth";
 import { sendEmail } from "@/app/lib/mailer";
 import { enforceRateLimit, validateSameOrigin } from "@/app/lib/security";
 import { SUPPORT_CATEGORIES, validateSupportInput } from "@waselni/shared/validation";
+import { apiError } from "@/app/lib/apiError";
 
 // «تواصل مع الدعم» متاح للزائر أيضاً (مثلاً من لا يستطيع الدخول لحسابه).
 export async function POST(request) {
@@ -31,7 +32,7 @@ export async function POST(request) {
     });
 
     if (validation.error) {
-      return Response.json({ message: validation.error }, { status: 400 });
+      return apiError(validation.error, "VALIDATION_FAILED", 400);
     }
 
     const ticket = await SupportTicket.create({
@@ -57,6 +58,6 @@ export async function POST(request) {
     );
   } catch (error) {
     console.error(error);
-    return Response.json({ message: "تعذر إرسال الرسالة" }, { status: 500 });
+    return apiError("تعذر إرسال الرسالة", "SERVER_ERROR", 500);
   }
 }

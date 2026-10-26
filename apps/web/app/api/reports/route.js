@@ -5,6 +5,7 @@ import User from "@/app/models/User";
 import { getAuthenticatedUserId } from "@/app/lib/auth";
 import { enforceRateLimit, validateSameOrigin } from "@/app/lib/security";
 import { normalizeReportCategory } from "@waselni/shared/validation";
+import { apiError } from "@/app/lib/apiError";
 
 export async function POST(request) {
   try {
@@ -19,10 +20,7 @@ export async function POST(request) {
     const { reportedUserId, reason, category } = await request.json();
 
     if (!reporter) {
-      return Response.json(
-        { message: "يجب تسجيل الدخول أولاً" },
-        { status: 401 },
-      );
+      return apiError("يجب تسجيل الدخول أولاً", "UNAUTHENTICATED", 401);
     }
 
     if (
@@ -31,14 +29,11 @@ export async function POST(request) {
       typeof reason !== "string" ||
       !reason.trim()
     ) {
-      return Response.json(
-        { message: "بيانات البلاغ غير صالحة" },
-        { status: 400 },
-      );
+      return apiError("بيانات البلاغ غير صالحة", "VALIDATION_FAILED", 400);
     }
 
     if (!(await User.exists({ _id: reportedUserId }))) {
-      return Response.json({ message: "المستخدم غير موجود" }, { status: 404 });
+      return apiError("المستخدم غير موجود", "NOT_FOUND", 404);
     }
 
     // بلاغ مفتوح واحد لكل شخص ضد نفس المستخدم يكفي الإدارة، والتكرار إغراق.
@@ -49,10 +44,7 @@ export async function POST(request) {
         status: "open",
       })
     ) {
-      return Response.json(
-        { message: "لديك بلاغ قيد المراجعة ضد هذا المستخدم" },
-        { status: 409 },
-      );
+      return apiError("لديك بلاغ قيد المراجعة ضد هذا المستخدم", "CONFLICT", 409);
     }
 
     await Report.create({
@@ -65,6 +57,6 @@ export async function POST(request) {
     return Response.json({ message: "تم إرسال البلاغ" }, { status: 201 });
   } catch (error) {
     console.error(error);
-    return Response.json({ message: "تعذر إرسال البلاغ" }, { status: 500 });
+    return apiError("تعذر إرسال البلاغ", "SERVER_ERROR", 500);
   }
 }

@@ -1,5 +1,6 @@
 import crypto from "node:crypto";
 import jwt from "jsonwebtoken";
+import { apiError } from "./apiError.js";
 
 const buckets = new Map();
 
@@ -103,7 +104,7 @@ export function getClientAddress(request) {
 
 function tooManyRequests(retryAfterMs) {
   return Response.json(
-    { message: "محاولات كثيرة. حاول مرة أخرى لاحقاً." },
+    { message: "محاولات كثيرة. حاول مرة أخرى لاحقاً.", code: "RATE_LIMITED" },
     {
       status: 429,
       headers: {
@@ -258,11 +259,11 @@ export function validateSameOrigin(request) {
   const source = origin || (referer ? new URL(referer).origin : null);
 
   if (source && source !== expectedOrigin) {
-    return Response.json({ message: "مصدر الطلب غير صالح" }, { status: 403 });
+    return apiError("مصدر الطلب غير صالح", "INVALID_ORIGIN", 403);
   }
 
   if (!source && process.env.NODE_ENV === "production") {
-    return Response.json({ message: "رأس حماية الطلب مفقود" }, { status: 403 });
+    return apiError("رأس حماية الطلب مفقود", "INVALID_ORIGIN", 403);
   }
 
   return null;
@@ -274,14 +275,11 @@ export function rejectOversizedBody(request, maxBytes) {
   const length = Number(request.headers.get("content-length"));
 
   if (!Number.isFinite(length) || length <= 0) {
-    return Response.json({ message: "حجم الطلب مطلوب" }, { status: 411 });
+    return apiError("حجم الطلب مطلوب", "LENGTH_REQUIRED", 411);
   }
 
   if (length > maxBytes) {
-    return Response.json(
-      { message: "حجم الملف أكبر من المسموح" },
-      { status: 413 },
-    );
+    return apiError("حجم الملف أكبر من المسموح", "PAYLOAD_TOO_LARGE", 413);
   }
 
   return null;

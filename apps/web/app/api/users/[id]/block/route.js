@@ -4,6 +4,7 @@ import User from "@/app/models/User";
 import Block from "@/app/models/Block";
 import { getAuthenticatedUserId } from "@/app/lib/auth";
 import { validateSameOrigin } from "@/app/lib/security";
+import { apiError } from "@/app/lib/apiError";
 
 export async function POST(request, { params }) {
   const originError = validateSameOrigin(request);
@@ -26,20 +27,17 @@ async function updateBlock(request, params, action) {
     const { id: blockedId } = await params;
 
     if (!userId) {
-      return Response.json(
-        { message: "يجب تسجيل الدخول أولاً" },
-        { status: 401 },
-      );
+      return apiError("يجب تسجيل الدخول أولاً", "UNAUTHENTICATED", 401);
     }
 
     if (!mongoose.Types.ObjectId.isValid(blockedId) || userId === blockedId) {
-      return Response.json({ message: "المستخدم غير صالح" }, { status: 400 });
+      return apiError("المستخدم غير صالح", "VALIDATION_FAILED", 400);
     }
 
     const blockedUser = await User.exists({ _id: blockedId });
 
     if (!blockedUser) {
-      return Response.json({ message: "المستخدم غير موجود" }, { status: 404 });
+      return apiError("المستخدم غير موجود", "NOT_FOUND", 404);
     }
 
     if (action === "add") {
@@ -63,6 +61,6 @@ async function updateBlock(request, params, action) {
     });
   } catch (error) {
     console.error(error);
-    return Response.json({ message: "تعذر تحديث الحظر" }, { status: 500 });
+    return apiError("تعذر تحديث الحظر", "SERVER_ERROR", 500);
   }
 }

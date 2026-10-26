@@ -23,7 +23,7 @@ export function publicUser(user) {
 export function parseLogin(body) {
   const validation = validateLoginInput(body);
   return validation.error
-    ? fail(validation.error, 400, "INVALID_INPUT")
+    ? fail(validation.error, 400, "VALIDATION_FAILED")
     : { value: validation.value };
 }
 
@@ -58,7 +58,7 @@ export async function registerAccount(body) {
   const validation = validateRegisterInput(body);
 
   if (validation.error) {
-    return fail(validation.error, 400, "INVALID_INPUT");
+    return fail(validation.error, 400, "VALIDATION_FAILED");
   }
 
   const { name, email, password, phone, gender } = validation.value;

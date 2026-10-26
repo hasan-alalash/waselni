@@ -8,10 +8,11 @@ import {
   getRideParticipantRole,
   trackingUrl,
 } from "@/app/lib/tracking";
+import { apiError } from "@/app/lib/apiError";
 
 const OBJECT_ID_PATTERN = /^[a-f\d]{24}$/i;
 const notFound = () =>
-  Response.json({ message: "الرحلة غير موجودة" }, { status: 404 });
+  apiError("الرحلة غير موجودة", "NOT_FOUND", 404);
 
 async function authorize(request, params) {
   const originError = validateSameOrigin(request);
@@ -22,10 +23,7 @@ async function authorize(request, params) {
 
   if (!userId) {
     return {
-      error: Response.json(
-        { message: "يجب تسجيل الدخول أولاً" },
-        { status: 401 },
-      ),
+      error: apiError("يجب تسجيل الدخول أولاً", "UNAUTHENTICATED", 401),
     };
   }
 
@@ -51,17 +49,11 @@ export async function POST(request, { params }) {
     if (!ride) return notFound();
 
     if (!(await getRideParticipantRole(ride, userId))) {
-      return Response.json(
-        { message: "المشاركة متاحة للسائق والركاب المقبولين فقط" },
-        { status: 403 },
-      );
+      return apiError("المشاركة متاحة للسائق والركاب المقبولين فقط", "FORBIDDEN", 403);
     }
 
     if (ride.status !== "active") {
-      return Response.json(
-        { message: "الرحلة لم تعد نشطة" },
-        { status: 409 },
-      );
+      return apiError("الرحلة لم تعد نشطة", "RIDE_NOT_ACTIVE", 409);
     }
 
     const token = await createTrackingLink(ride, userId);
@@ -69,7 +61,7 @@ export async function POST(request, { params }) {
     return Response.json({ url: trackingUrl(token) }, { status: 201 });
   } catch (error) {
     console.error(error);
-    return Response.json({ message: "تعذر إنشاء الرابط" }, { status: 500 });
+    return apiError("تعذر إنشاء الرابط", "SERVER_ERROR", 500);
   }
 }
 
@@ -92,6 +84,6 @@ export async function DELETE(request, { params }) {
     });
   } catch (error) {
     console.error(error);
-    return Response.json({ message: "تعذر إيقاف الروابط" }, { status: 500 });
+    return apiError("تعذر إيقاف الروابط", "SERVER_ERROR", 500);
   }
 }

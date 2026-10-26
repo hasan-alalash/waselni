@@ -9,6 +9,7 @@ import { enforceRateLimit, validateSameOrigin } from "@/app/lib/security";
 import { blockedResponse, isBlockedBetween } from "@/app/lib/blocks";
 import { normalizeMeetingPoint } from "@waselni/shared/validation";
 import { afterCursor, pageOf, readPagination } from "@/app/lib/queryBuilders";
+import { apiError } from "@/app/lib/apiError";
 
 export async function GET(request, { params }) {
   return handleMessages(request, params, "read");
@@ -31,37 +32,28 @@ async function handleMessages(request, params, mode) {
     const { id } = await params;
 
     if (!userId) {
-      return Response.json(
-        { message: "يجب تسجيل الدخول أولاً" },
-        { status: 401 },
-      );
+      return apiError("يجب تسجيل الدخول أولاً", "UNAUTHENTICATED", 401);
     }
 
     if (!/^[a-f\d]{24}$/i.test(id)) {
-      return Response.json({ message: "الحجز غير موجود" }, { status: 404 });
+      return apiError("الحجز غير موجود", "NOT_FOUND", 404);
     }
 
     const booking = await Booking.findById(id).populate("ride", "driver");
 
     if (!booking || !booking.ride) {
-      return Response.json({ message: "الحجز غير موجود" }, { status: 404 });
+      return apiError("الحجز غير موجود", "NOT_FOUND", 404);
     }
 
     const isPassenger = booking.passenger.toString() === userId;
     const isDriver = booking.ride.driver.toString() === userId;
 
     if (!isPassenger && !isDriver) {
-      return Response.json(
-        { message: "غير مصرح لك بالمحادثة" },
-        { status: 403 },
-      );
+      return apiError("غير مصرح لك بالمحادثة", "FORBIDDEN", 403);
     }
 
     if (!["accepted", "completed"].includes(booking.status)) {
-      return Response.json(
-        { message: "تتاح المحادثة بعد قبول الحجز" },
-        { status: 400 },
-      );
+      return apiError("تتاح المحادثة بعد قبول الحجز", "CHAT_NOT_AVAILABLE", 400);
     }
 
     // سجل المحادثة يبقى مقروءاً، لكن الحظر يمنع إرسال رسائل جديدة.
@@ -121,10 +113,7 @@ async function handleMessages(request, params, mode) {
         : normalizeMeetingPoint(input.location);
 
     if (location === null) {
-      return Response.json(
-        { message: "موقع نقطة الالتقاء غير صالح" },
-        { status: 400 },
-      );
+      return apiError("موقع نقطة الالتقاء غير صالح", "VALIDATION_FAILED", 400);
     }
 
     // رسالة الموقع تحمل وصفاً نصياً حتى تظهر مفهومة في قائمة المحادثات.
@@ -133,7 +122,7 @@ async function handleMessages(request, params, mode) {
       : input.body;
 
     if (typeof body !== "string" || !body.trim() || body.trim().length > 2000) {
-      return Response.json({ message: "نص الرسالة غير صالح" }, { status: 400 });
+      return apiError("نص الرسالة غير صالح", "VALIDATION_FAILED", 400);
     }
 
     const recipient = isPassenger ? booking.ride.driver : booking.passenger;
@@ -170,6 +159,6 @@ async function handleMessages(request, params, mode) {
     return Response.json({ message }, { status: 201 });
   } catch (error) {
     console.error(error);
-    return Response.json({ message: "تعذر معالجة المحادثة" }, { status: 500 });
+    return apiError("تعذر معالجة المحادثة", "SERVER_ERROR", 500);
   }
 }

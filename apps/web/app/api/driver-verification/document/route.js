@@ -2,6 +2,7 @@ import connectDB from "@/app/lib/db";
 import User from "@/app/models/User";
 import { getAuthenticatedUserId } from "@/app/lib/auth";
 import { readDriverDocument } from "@/app/lib/driverDocuments";
+import { apiError } from "@/app/lib/apiError";
 
 export const runtime = "nodejs";
 
@@ -12,17 +13,14 @@ export async function GET(request) {
     const viewerId = await getAuthenticatedUserId();
 
     if (!viewerId) {
-      return Response.json(
-        { message: "يجب تسجيل الدخول أولاً" },
-        { status: 401 },
-      );
+      return apiError("يجب تسجيل الدخول أولاً", "UNAUTHENTICATED", 401);
     }
 
     const requestedId = new URL(request.url).searchParams.get("userId");
     const ownerId = requestedId || viewerId;
 
     if (!/^[a-f\d]{24}$/i.test(ownerId)) {
-      return Response.json({ message: "المعرف غير صالح" }, { status: 400 });
+      return apiError("المعرف غير صالح", "INVALID_ID", 400);
     }
 
     if (ownerId !== viewerId) {
@@ -33,7 +31,7 @@ export async function GET(request) {
       });
 
       if (!isAdmin) {
-        return Response.json({ message: "غير مصرح لك" }, { status: 403 });
+        return apiError("غير مصرح لك", "FORBIDDEN", 403);
       }
     }
 
@@ -45,7 +43,7 @@ export async function GET(request) {
       : null;
 
     if (!document) {
-      return Response.json({ message: "الملف غير موجود" }, { status: 404 });
+      return apiError("الملف غير موجود", "NOT_FOUND", 404);
     }
 
     return new Response(document.buffer, {
@@ -57,6 +55,6 @@ export async function GET(request) {
     });
   } catch (error) {
     console.error(error);
-    return Response.json({ message: "تعذر جلب الملف" }, { status: 500 });
+    return apiError("تعذر جلب الملف", "SERVER_ERROR", 500);
   }
 }

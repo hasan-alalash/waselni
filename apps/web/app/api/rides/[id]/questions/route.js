@@ -6,11 +6,12 @@ import { getAuthenticatedUserId } from "@/app/lib/auth";
 import { enforceRateLimit, validateSameOrigin } from "@/app/lib/security";
 import { blockedResponse, isBlockedBetween } from "@/app/lib/blocks";
 import { validateQuestionText } from "@waselni/shared/validation";
+import { apiError } from "@/app/lib/apiError";
 
 const OBJECT_ID_PATTERN = /^[a-f\d]{24}$/i;
 const MAX_OPEN_QUESTIONS = 3;
 const notFound = () =>
-  Response.json({ message: "الرحلة غير موجودة" }, { status: 404 });
+  apiError("الرحلة غير موجودة", "NOT_FOUND", 404);
 
 // الأسئلة المُجابة للجميع، وغير المُجابة للسائل نفسه وللسائق.
 export async function GET(request, { params }) {
@@ -52,7 +53,7 @@ export async function GET(request, { params }) {
     });
   } catch (error) {
     console.error(error);
-    return Response.json({ message: "تعذر جلب الأسئلة" }, { status: 500 });
+    return apiError("تعذر جلب الأسئلة", "SERVER_ERROR", 500);
   }
 }
 
@@ -68,10 +69,7 @@ export async function POST(request, { params }) {
     const userId = await getAuthenticatedUserId();
 
     if (!userId) {
-      return Response.json(
-        { message: "يجب تسجيل الدخول أولاً" },
-        { status: 401 },
-      );
+      return apiError("يجب تسجيل الدخول أولاً", "UNAUTHENTICATED", 401);
     }
 
     const { id } = await params;
@@ -82,17 +80,11 @@ export async function POST(request, { params }) {
     if (!ride) return notFound();
 
     if (ride.driver.toString() === userId) {
-      return Response.json(
-        { message: "لا يمكنك سؤال نفسك" },
-        { status: 400 },
-      );
+      return apiError("لا يمكنك سؤال نفسك", "VALIDATION_FAILED", 400);
     }
 
     if (ride.status !== "active" || ride.date <= new Date()) {
-      return Response.json(
-        { message: "هذه الرحلة لم تعد تستقبل أسئلة" },
-        { status: 400 },
-      );
+      return apiError("هذه الرحلة لم تعد تستقبل أسئلة", "VALIDATION_FAILED", 400);
     }
 
     if (await isBlockedBetween(userId, ride.driver)) {
@@ -102,7 +94,7 @@ export async function POST(request, { params }) {
     const validation = validateQuestionText((await request.json()).question);
 
     if (validation.error) {
-      return Response.json({ message: validation.error }, { status: 400 });
+      return apiError(validation.error, "VALIDATION_FAILED", 400);
     }
 
     const openQuestions = await RideQuestion.countDocuments({
@@ -112,10 +104,7 @@ export async function POST(request, { params }) {
     });
 
     if (openQuestions >= MAX_OPEN_QUESTIONS) {
-      return Response.json(
-        { message: "انتظر رد السائق على أسئلتك السابقة" },
-        { status: 429 },
-      );
+      return apiError("انتظر رد السائق على أسئلتك السابقة", "RATE_LIMITED", 429);
     }
 
     const question = await RideQuestion.create({
@@ -136,6 +125,6 @@ export async function POST(request, { params }) {
     );
   } catch (error) {
     console.error(error);
-    return Response.json({ message: "تعذر إرسال السؤال" }, { status: 500 });
+    return apiError("تعذر إرسال السؤال", "SERVER_ERROR", 500);
   }
 }

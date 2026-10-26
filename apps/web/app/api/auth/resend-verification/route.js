@@ -6,6 +6,7 @@ import { isWithinResendCooldown } from "@/app/lib/emailCodes";
 import { issueEmailVerification } from "@/app/lib/emailVerification";
 import { normalizeEmail } from "@waselni/shared/validation";
 import { enforceRateLimit, validateSameOrigin } from "@/app/lib/security";
+import { apiError } from "@/app/lib/apiError";
 
 export async function POST(request) {
   try {
@@ -28,10 +29,7 @@ export async function POST(request) {
         : null;
 
     if (!userId && !email) {
-      return Response.json(
-        { message: "البريد الإلكتروني مطلوب" },
-        { status: 400 },
-      );
+      return apiError("البريد الإلكتروني مطلوب", "VALIDATION_FAILED", 400);
     }
 
     // الرد نفسه سواء وُجد الحساب أم لا حتى لا يُكشف وجود البريد.
@@ -56,10 +54,7 @@ export async function POST(request) {
       // للزائر يُرد بالرد العام؛ رسالة "انتظر" كانت تكشف أن البريد مسجل.
       if (!userId) return Response.json(responseBody);
 
-      return Response.json(
-        { message: "انتظر دقيقة قبل طلب رمز جديد" },
-        { status: 429 },
-      );
+      return apiError("انتظر دقيقة قبل طلب رمز جديد", "RATE_LIMITED", 429);
     }
 
     const verification = await issueEmailVerification(user);
@@ -68,9 +63,6 @@ export async function POST(request) {
     return Response.json(responseBody);
   } catch (error) {
     console.error(error);
-    return Response.json(
-      { message: "تعذر إرسال رمز التأكيد" },
-      { status: 500 },
-    );
+    return apiError("تعذر إرسال رمز التأكيد", "SERVER_ERROR", 500);
   }
 }

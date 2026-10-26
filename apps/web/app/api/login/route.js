@@ -3,6 +3,7 @@ import connectDB from "@/app/lib/db";
 import { setSessionCookie } from "@/app/lib/auth";
 import { checkPassword, parseLogin, publicUser } from "@/app/lib/accounts";
 import { enforceRateLimit, validateSameOrigin } from "@/app/lib/security";
+import { apiError } from "@/app/lib/apiError";
 
 export async function POST(request) {
   try {
@@ -36,6 +37,6 @@ export async function POST(request) {
     );
   } catch (error) {
     console.error(error);
-    return Response.json({ message: "حدث خطأ في الخادم" }, { status: 500 });
+    return apiError("حدث خطأ في الخادم", "SERVER_ERROR", 500);
   }
 }

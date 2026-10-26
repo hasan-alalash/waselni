@@ -18,6 +18,7 @@ import {
   isEmailCodeMatch,
   isWithinResendCooldown,
 } from "@/app/lib/emailCodes";
+import { apiError } from "@/app/lib/apiError";
 
 const PURPOSE = "delete-account";
 
@@ -30,10 +31,7 @@ async function authorize(request) {
 
   if (!userId) {
     return {
-      error: Response.json(
-        { message: "يجب تسجيل الدخول أولاً" },
-        { status: 401 },
-      ),
+      error: apiError("يجب تسجيل الدخول أولاً", "UNAUTHENTICATED", 401),
     };
   }
 
@@ -58,10 +56,7 @@ export async function POST(request) {
     );
 
     if (isWithinResendCooldown(user.accountDeletionExpires)) {
-      return Response.json(
-        { message: "انتظر دقيقة قبل طلب رمز جديد" },
-        { status: 429 },
-      );
+      return apiError("انتظر دقيقة قبل طلب رمز جديد", "RATE_LIMITED", 429);
     }
 
     const code = generateEmailCode();
@@ -81,7 +76,7 @@ export async function POST(request) {
     return Response.json({ message: "أرسلنا رمز التأكيد إلى بريدك" });
   } catch (error) {
     console.error(error);
-    return Response.json({ message: "تعذر إرسال الرمز" }, { status: 500 });
+    return apiError("تعذر إرسال الرمز", "SERVER_ERROR", 500);
   }
 }
 
@@ -97,10 +92,7 @@ export async function DELETE(request) {
     const { confirmation, password, code } = await request.json();
 
     if (!isDeleteConfirmation(confirmation)) {
-      return Response.json(
-        { message: `اكتب «${DELETE_ACCOUNT_PHRASE}» للتأكيد` },
-        { status: 400 },
-      );
+      return apiError(`اكتب «${DELETE_ACCOUNT_PHRASE}» للتأكيد`, "VALIDATION_FAILED", 400);
     }
 
     const user = await User.findById(userId).select(
@@ -136,17 +128,11 @@ export async function DELETE(request) {
     }
 
     if (!verified) {
-      return Response.json(
-        { message: "كلمة المرور أو الرمز غير صحيح" },
-        { status: 400 },
-      );
+      return apiError("كلمة المرور أو الرمز غير صحيح", "INVALID_CODE", 400);
     }
 
     if (user.role === "admin" && (await isLastActiveAdmin(userId))) {
-      return Response.json(
-        { message: "أنت المدير الوحيد. عيّن مديراً آخر قبل حذف حسابك" },
-        { status: 409 },
-      );
+      return apiError("أنت المدير الوحيد. عيّن مديراً آخر قبل حذف حسابك", "LAST_ADMIN", 409);
     }
 
     await deleteUserAccount(userId);
@@ -156,6 +142,6 @@ export async function DELETE(request) {
     );
   } catch (error) {
     console.error(error);
-    return Response.json({ message: "تعذر حذف الحساب" }, { status: 500 });
+    return apiError("تعذر حذف الحساب", "SERVER_ERROR", 500);
   }
 }

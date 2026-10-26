@@ -7,6 +7,7 @@ import {
   isRealtimeEnabled,
   parseRequestedChannels,
 } from "@/app/lib/realtime";
+import { apiError } from "@/app/lib/apiError";
 
 /**
  * طلب توكن Ably للاستماع إلى القنوات المسموحة فقط.
@@ -50,9 +51,6 @@ export async function GET(request) {
     );
   } catch (error) {
     console.error(error);
-    return Response.json(
-      { message: "تعذر تجهيز الاتصال الفوري" },
-      { status: 500 },
-    );
+    return apiError("تعذر تجهيز الاتصال الفوري", "SERVER_ERROR", 500);
   }
 }

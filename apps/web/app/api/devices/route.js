@@ -3,6 +3,7 @@ import DeviceToken from "@/app/models/DeviceToken";
 import { getAuthenticatedSession } from "@/app/lib/auth";
 import { isExpoPushToken } from "@/app/lib/push";
 import { enforceRateLimit, validateSameOrigin } from "@/app/lib/security";
+import { apiError } from "@/app/lib/apiError";
 
 const PLATFORMS = ["android", "ios", "other"];
 
@@ -80,10 +81,7 @@ export async function POST(request) {
       return Response.json({ message: "تم تفعيل الإشعارات على هذا الجهاز" });
     }
     console.error(err);
-    return Response.json(
-      { message: "تعذر تسجيل الجهاز للإشعارات" },
-      { status: 500 },
-    );
+    return apiError("تعذر تسجيل الجهاز للإشعارات", "SERVER_ERROR", 500);
   }
 }
 
@@ -114,9 +112,6 @@ export async function DELETE(request) {
     return Response.json({ message: "تم إيقاف الإشعارات على هذا الجهاز" });
   } catch (err) {
     console.error(err);
-    return Response.json(
-      { message: "تعذر إيقاف إشعارات الجهاز" },
-      { status: 500 },
-    );
+    return apiError("تعذر إيقاف إشعارات الجهاز", "SERVER_ERROR", 500);
   }
 }

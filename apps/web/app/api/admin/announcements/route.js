@@ -12,6 +12,7 @@ import {
   validateSameOrigin,
 } from "@/app/lib/security";
 import { validateAnnouncementInput } from "@waselni/shared/validation";
+import { apiError } from "@/app/lib/apiError";
 
 // إشعار الإعلان يُرسل لكل المستخدمين على دفعات حتى لا يُحمَّل كل شيء في الذاكرة.
 const NOTIFY_BATCH_SIZE = 1000;
@@ -30,7 +31,7 @@ async function guard(request, { write = false } = {}) {
 
   return admin
     ? { admin }
-    : { error: Response.json({ message: "غير مصرح لك" }, { status: 403 }) };
+    : { error: apiError("غير مصرح لك", "FORBIDDEN", 403) };
 }
 
 function log(request, admin, action, announcement) {
@@ -82,7 +83,7 @@ export async function GET(request) {
     return Response.json({ announcements });
   } catch (error) {
     console.error(error);
-    return Response.json({ message: "تعذر جلب الإعلانات" }, { status: 500 });
+    return apiError("تعذر جلب الإعلانات", "SERVER_ERROR", 500);
   }
 }
 
@@ -94,7 +95,7 @@ export async function POST(request) {
     const validation = validateAnnouncementInput(await request.json());
 
     if (validation.error) {
-      return Response.json({ message: validation.error }, { status: 400 });
+      return apiError(validation.error, "VALIDATION_FAILED", 400);
     }
 
     const { notify, ...fields } = validation.value;
@@ -124,7 +125,7 @@ export async function POST(request) {
     );
   } catch (error) {
     console.error(error);
-    return Response.json({ message: "تعذر نشر الإعلان" }, { status: 500 });
+    return apiError("تعذر نشر الإعلان", "SERVER_ERROR", 500);
   }
 }
 
@@ -137,7 +138,7 @@ export async function PATCH(request) {
     const { id } = await request.json();
 
     if (!mongoose.Types.ObjectId.isValid(id)) {
-      return Response.json({ message: "المعرف غير صالح" }, { status: 400 });
+      return apiError("المعرف غير صالح", "INVALID_ID", 400);
     }
 
     const announcement = await Announcement.findOneAndUpdate(
@@ -147,10 +148,7 @@ export async function PATCH(request) {
     );
 
     if (!announcement) {
-      return Response.json(
-        { message: "الإعلان غير موجود أو موقوف" },
-        { status: 404 },
-      );
+      return apiError("الإعلان غير موجود أو موقوف", "NOT_FOUND", 404);
     }
 
     await log(request, admin, "end-announcement", announcement);
@@ -158,6 +156,6 @@ export async function PATCH(request) {
     return Response.json({ message: "أُوقف الإعلان", announcement });
   } catch (error) {
     console.error(error);
-    return Response.json({ message: "تعذر إيقاف الإعلان" }, { status: 500 });
+    return apiError("تعذر إيقاف الإعلان", "SERVER_ERROR", 500);
   }
 }

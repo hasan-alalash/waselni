@@ -4,6 +4,7 @@ import Booking from "@/app/models/Booking";
 import Message from "@/app/models/Message";
 import Ride from "@/app/models/Ride";
 import { getAuthenticatedUserId } from "@/app/lib/auth";
+import { apiError } from "@/app/lib/apiError";
 
 const CHAT_STATUSES = ["accepted", "completed"];
 const MAX_CONVERSATIONS = 50;
@@ -25,10 +26,7 @@ export async function GET(request) {
     const userId = await getAuthenticatedUserId();
 
     if (!userId) {
-      return Response.json(
-        { message: "يجب تسجيل الدخول أولاً" },
-        { status: 401 },
-      );
+      return apiError("يجب تسجيل الدخول أولاً", "UNAUTHENTICATED", 401);
     }
 
     const userObjectId = new mongoose.Types.ObjectId(userId);
@@ -124,6 +122,6 @@ export async function GET(request) {
     return Response.json({ conversations });
   } catch (error) {
     console.error(error);
-    return Response.json({ message: "تعذر جلب المحادثات" }, { status: 500 });
+    return apiError("تعذر جلب المحادثات", "SERVER_ERROR", 500);
   }
 }

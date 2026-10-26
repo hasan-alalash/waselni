@@ -3,6 +3,7 @@ import Ride from "@/app/models/Ride";
 import { getAuthenticatedUserId } from "@/app/lib/auth";
 import User from "@/app/models/User";
 import { afterCursor, pageOf, readPagination } from "@/app/lib/queryBuilders";
+import { apiError } from "@/app/lib/apiError";
 
 export async function GET(request) {
   try {
@@ -11,10 +12,7 @@ export async function GET(request) {
     const userId = await getAuthenticatedUserId();
 
     if (!userId) {
-      return Response.json(
-        { message: "يجب تسجيل الدخول أولاً" },
-        { status: 401 },
-      );
+      return apiError("يجب تسجيل الدخول أولاً", "UNAUTHENTICATED", 401);
     }
 
     const page = readPagination(new URL(request.url).searchParams);
@@ -46,6 +44,6 @@ export async function GET(request) {
   } catch (error) {
     console.error(error);
 
-    return Response.json({ message: "حدث خطأ في الخادم" }, { status: 500 });
+    return apiError("حدث خطأ في الخادم", "SERVER_ERROR", 500);
   }
 }

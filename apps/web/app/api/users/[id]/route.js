@@ -5,6 +5,7 @@ import Booking from "@/app/models/Booking";
 import Favorite from "@/app/models/Favorite";
 import { getAuthenticatedUserId } from "@/app/lib/auth";
 import { getDriverReliability, getReviewBreakdown } from "@/app/lib/driverStats";
+import { apiError } from "@/app/lib/apiError";
 
 export async function GET(request, { params }) {
   try {
@@ -13,7 +14,7 @@ export async function GET(request, { params }) {
     const { id } = await params;
 
     if (!/^[a-f\d]{24}$/i.test(id)) {
-      return Response.json({ message: "المستخدم غير موجود" }, { status: 404 });
+      return apiError("المستخدم غير موجود", "NOT_FOUND", 404);
     }
 
     const user = await User.findById(id).select(
@@ -21,7 +22,7 @@ export async function GET(request, { params }) {
     );
 
     if (!user) {
-      return Response.json({ message: "المستخدم غير موجود" }, { status: 404 });
+      return apiError("المستخدم غير موجود", "NOT_FOUND", 404);
     }
 
     const [
@@ -63,6 +64,6 @@ export async function GET(request, { params }) {
   } catch (error) {
     console.error(error);
 
-    return Response.json({ message: "حدث خطأ في الخادم" }, { status: 500 });
+    return apiError("حدث خطأ في الخادم", "SERVER_ERROR", 500);
   }
 }

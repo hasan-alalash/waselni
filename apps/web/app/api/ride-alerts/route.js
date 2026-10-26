@@ -5,11 +5,12 @@ import { getAuthenticatedUserId } from "@/app/lib/auth";
 import { enforceRateLimit, validateSameOrigin } from "@/app/lib/security";
 import { escapeRegex, validateRideAlertInput } from "@waselni/shared/validation";
 import { alertDayRange } from "@/app/lib/rideAlerts";
+import { apiError } from "@/app/lib/apiError";
 
 const MAX_ALERTS_PER_USER = 10;
 
 function unauthenticated() {
-  return Response.json({ message: "يجب تسجيل الدخول أولاً" }, { status: 401 });
+  return apiError("يجب تسجيل الدخول أولاً", "UNAUTHENTICATED", 401);
 }
 
 function placeFilter(field, value) {
@@ -60,7 +61,7 @@ export async function GET() {
     });
   } catch (error) {
     console.error(error);
-    return Response.json({ message: "تعذر جلب التنبيهات" }, { status: 500 });
+    return apiError("تعذر جلب التنبيهات", "SERVER_ERROR", 500);
   }
 }
 
@@ -82,28 +83,20 @@ export async function POST(request) {
     const validation = validateRideAlertInput(await request.json());
 
     if (validation.error) {
-      return Response.json({ message: validation.error }, { status: 400 });
+      return apiError(validation.error, "VALIDATION_FAILED", 400);
     }
 
     const { from, to, fromKey, toKey, date, womenOnly } = validation.value;
     const range = alertDayRange(date);
 
     if (!range || (range.dateEnd && range.dateEnd < new Date())) {
-      return Response.json(
-        { message: "اختر تاريخاً قادماً أو اترك التاريخ فارغاً" },
-        { status: 400 },
-      );
+      return apiError("اختر تاريخاً قادماً أو اترك التاريخ فارغاً", "VALIDATION_FAILED", 400);
     }
 
     const count = await RideAlert.countDocuments({ user: userId, active: true });
 
     if (count >= MAX_ALERTS_PER_USER) {
-      return Response.json(
-        {
-          message: `لديك ${MAX_ALERTS_PER_USER} تنبيهات فعّالة. احذف أحدها أولاً`,
-        },
-        { status: 400 },
-      );
+      return apiError(`لديك ${MAX_ALERTS_PER_USER} تنبيهات فعّالة. احذف أحدها أولاً`, "LIMIT_REACHED", 400);
     }
 
     // نفس المسار واليوم مرة ثانية يعيد تفعيل التنبيه القديم بدل تكراره.
@@ -125,6 +118,6 @@ export async function POST(request) {
     );
   } catch (error) {
     console.error(error);
-    return Response.json({ message: "تعذر حفظ التنبيه" }, { status: 500 });
+    return apiError("تعذر حفظ التنبيه", "SERVER_ERROR", 500);
   }
 }

@@ -3,6 +3,7 @@ import Notification from "@/app/models/Notification";
 import { getAuthenticatedUserId } from "@/app/lib/auth";
 import { validateSameOrigin } from "@/app/lib/security";
 import { afterCursor, pageOf, readPagination } from "@/app/lib/queryBuilders";
+import { apiError } from "@/app/lib/apiError";
 
 export async function GET(request) {
   try {
@@ -10,10 +11,7 @@ export async function GET(request) {
     const userId = await getAuthenticatedUserId();
 
     if (!userId) {
-      return Response.json(
-        { message: "يجب تسجيل الدخول أولاً" },
-        { status: 401 },
-      );
+      return apiError("يجب تسجيل الدخول أولاً", "UNAUTHENTICATED", 401);
     }
 
     const unreadCount = await Notification.countDocuments({
@@ -52,7 +50,7 @@ export async function GET(request) {
     return Response.json({ notifications: items, unreadCount, nextCursor });
   } catch (error) {
     console.error(error);
-    return Response.json({ message: "تعذر جلب الإشعارات" }, { status: 500 });
+    return apiError("تعذر جلب الإشعارات", "SERVER_ERROR", 500);
   }
 }
 
@@ -66,10 +64,7 @@ export async function PATCH(request) {
     const userId = await getAuthenticatedUserId();
 
     if (!userId) {
-      return Response.json(
-        { message: "يجب تسجيل الدخول أولاً" },
-        { status: 401 },
-      );
+      return apiError("يجب تسجيل الدخول أولاً", "UNAUTHENTICATED", 401);
     }
 
     await Notification.updateMany(
@@ -80,6 +75,6 @@ export async function PATCH(request) {
     return Response.json({ unreadCount: 0 });
   } catch (error) {
     console.error(error);
-    return Response.json({ message: "تعذر تحديث الإشعارات" }, { status: 500 });
+    return apiError("تعذر تحديث الإشعارات", "SERVER_ERROR", 500);
   }
 }

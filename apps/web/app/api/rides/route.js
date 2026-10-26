@@ -13,6 +13,7 @@ import {
 import { enforceRateLimit, validateSameOrigin } from "@/app/lib/security";
 import { notifyNewRides } from "@/app/lib/rideAlerts";
 import { STATS_TIMEZONE } from "@/app/lib/stats";
+import { apiError } from "@/app/lib/apiError";
 
 const DEFAULT_PAGE_SIZE = 20;
 const MAX_PAGE_SIZE = 50;
@@ -30,14 +31,7 @@ export async function POST(request) {
     const userId = await getAuthenticatedUserId();
 
     if (!userId) {
-      return Response.json(
-        {
-          message: "يجب تسجيل الدخول أولاً",
-        },
-        {
-          status: 401,
-        },
-      );
+      return apiError("يجب تسجيل الدخول أولاً", "UNAUTHENTICATED", 401);
     }
 
     const verificationError = await requireVerifiedEmail(userId);
@@ -47,14 +41,7 @@ export async function POST(request) {
     const validation = validateRideInput(await request.json());
 
     if (validation.error) {
-      return Response.json(
-        {
-          message: validation.error,
-        },
-        {
-          status: 400,
-        },
-      );
+      return apiError(validation.error, "VALIDATION_FAILED", 400);
     }
 
     const {
@@ -88,10 +75,7 @@ export async function POST(request) {
       const driver = await User.findById(userId).select("gender").lean();
 
       if (driver?.gender !== "female") {
-        return Response.json(
-          { message: "الرحلات النسائية تنشرها السائقات فقط" },
-          { status: 403 },
-        );
+        return apiError("الرحلات النسائية تنشرها السائقات فقط", "WOMEN_ONLY", 403);
       }
     }
 
@@ -156,14 +140,7 @@ export async function POST(request) {
   } catch (error) {
     console.error(error);
 
-    return Response.json(
-      {
-        message: "حدث خطأ في الخادم",
-      },
-      {
-        status: 500,
-      },
-    );
+    return apiError("حدث خطأ في الخادم", "SERVER_ERROR", 500);
   }
 }
 
@@ -217,7 +194,7 @@ export async function GET(request) {
 
     if (date) {
       if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
-        return Response.json({ message: "التاريخ غير صالح" }, { status: 400 });
+        return apiError("التاريخ غير صالح", "VALIDATION_FAILED", 400);
       }
 
       const startOfDay = new Date(`${date}T00:00:00`);
@@ -225,7 +202,7 @@ export async function GET(request) {
       const endOfDay = new Date(`${date}T23:59:59.999`);
 
       if (Number.isNaN(startOfDay.getTime())) {
-        return Response.json({ message: "التاريخ غير صالح" }, { status: 400 });
+        return apiError("التاريخ غير صالح", "VALIDATION_FAILED", 400);
       }
 
       filter.date = {
@@ -347,7 +324,7 @@ export async function GET(request) {
   } catch (error) {
     console.error(error);
 
-    return Response.json({ message: "حدث خطأ في الخادم" }, { status: 500 });
+    return apiError("حدث خطأ في الخادم", "SERVER_ERROR", 500);
   }
 }
 

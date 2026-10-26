@@ -5,6 +5,7 @@ import { authOptions } from "../../../../authOptions";
 import { setSessionCookie } from "@/app/lib/auth";
 import { findOrCreateOAuthUser, publicUser } from "@/app/lib/accounts";
 import { validateSameOrigin } from "@/app/lib/security";
+import { apiError } from "@/app/lib/apiError";
 
 export async function POST(request) {
   try {
@@ -15,10 +16,7 @@ export async function POST(request) {
     const email = session?.user?.email?.trim().toLowerCase();
 
     if (!email) {
-      return Response.json(
-        { message: "جلسة OAuth غير صالحة أو منتهية" },
-        { status: 401 },
-      );
+      return apiError("جلسة OAuth غير صالحة أو منتهية", "UNAUTHENTICATED", 401);
     }
 
     await connectDB();
@@ -39,9 +37,6 @@ export async function POST(request) {
     );
   } catch (error) {
     console.error(error);
-    return Response.json(
-      { message: "تعذر إكمال تسجيل الدخول الاجتماعي" },
-      { status: 500 },
-    );
+    return apiError("تعذر إكمال تسجيل الدخول الاجتماعي", "SERVER_ERROR", 500);
   }
 }

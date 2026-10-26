@@ -11,6 +11,7 @@ import { sendExternalNotification } from "@/app/lib/externalNotifications";
 import { enforceRateLimit, validateSameOrigin } from "@/app/lib/security";
 import { blockedResponse, isBlockedBetween } from "@/app/lib/blocks";
 import { afterCursor, pageOf, readPagination } from "@/app/lib/queryBuilders";
+import { apiError } from "@/app/lib/apiError";
 
 export async function POST(request) {
   try {
@@ -25,10 +26,7 @@ export async function POST(request) {
     const userId = await getAuthenticatedUserId();
 
     if (!userId) {
-      return Response.json(
-        { message: "يجب تسجيل الدخول أولاً" },
-        { status: 401 },
-      );
+      return apiError("يجب تسجيل الدخول أولاً", "UNAUTHENTICATED", 401);
     }
 
     const verificationError = await requireVerifiedEmail(userId);
@@ -39,7 +37,7 @@ export async function POST(request) {
     const validation = validateBookingInput(body);
 
     if (validation.error) {
-      return Response.json({ message: validation.error }, { status: 400 });
+      return apiError(validation.error, "VALIDATION_FAILED", 400);
     }
 
     const { rideId, seats } = validation.value;
@@ -47,22 +45,16 @@ export async function POST(request) {
     const ride = await Ride.findById(rideId);
 
     if (!ride) {
-      return Response.json({ message: "الرحلة غير موجودة" }, { status: 404 });
+      return apiError("الرحلة غير موجودة", "NOT_FOUND", 404);
     }
 
     // الرحلة تبقى "active" حتى يكملها السائق، فيجب منع حجز رحلة انطلقت.
     if (ride.status !== "active" || ride.date <= new Date()) {
-      return Response.json(
-        { message: "هذه الرحلة غير متاحة للحجز" },
-        { status: 400 },
-      );
+      return apiError("هذه الرحلة غير متاحة للحجز", "RIDE_NOT_BOOKABLE", 400);
     }
 
     if (ride.driver.toString() === userId) {
-      return Response.json(
-        { message: "لا يمكنك حجز رحلتك الخاصة" },
-        { status: 400 },
-      );
+      return apiError("لا يمكنك حجز رحلتك الخاصة", "OWN_RIDE", 400);
     }
 
     if (await isBlockedBetween(userId, ride.driver)) {
@@ -79,6 +71,7 @@ export async function POST(request) {
               passenger?.gender === ""
                 ? "هذه رحلة نسائية. حدّد الجنس في ملفك الشخصي أولاً"
                 : "هذه الرحلة مخصصة للنساء فقط",
+            code: "WOMEN_ONLY",
           },
           { status: 403 },
         );
@@ -92,10 +85,7 @@ export async function POST(request) {
     });
 
     if (existingBooking) {
-      return Response.json(
-        { message: "لديك حجز قائم لهذه الرحلة" },
-        { status: 409 },
-      );
+      return apiError("لديك حجز قائم لهذه الرحلة", "BOOKING_EXISTS", 409);
     }
 
     let bookingStatus = "pending";
@@ -118,10 +108,7 @@ export async function POST(request) {
 
     if (bookingStatus === "pending" && ride.availableSeats < seats) {
       if (!ride.waitlistEnabled) {
-        return Response.json(
-          { message: "عدد المقاعد المطلوبة غير متوفر" },
-          { status: 400 },
-        );
+        return apiError("عدد المقاعد المطلوبة غير متوفر", "RIDE_FULL", 400);
       }
       bookingStatus = "waitlisted";
     }
@@ -146,10 +133,7 @@ export async function POST(request) {
       }
 
       if (error?.code === 11000) {
-        return Response.json(
-          { message: "لديك حجز قائم لهذه الرحلة" },
-          { status: 409 },
-        );
+        return apiError("لديك حجز قائم لهذه الرحلة", "BOOKING_EXISTS", 409);
       }
 
       throw error;
@@ -196,7 +180,7 @@ export async function POST(request) {
   } catch (error) {
     console.error(error);
 
-    return Response.json({ message: "حدث خطأ في الخادم" }, { status: 500 });
+    return apiError("حدث خطأ في الخادم", "SERVER_ERROR", 500);
   }
 }
 
@@ -207,10 +191,7 @@ export async function GET(request) {
     const userId = await getAuthenticatedUserId();
 
     if (!userId) {
-      return Response.json(
-        { message: "يجب تسجيل الدخول أولاً" },
-        { status: 401 },
-      );
+      return apiError("يجب تسجيل الدخول أولاً", "UNAUTHENTICATED", 401);
     }
 
     const page = readPagination(new URL(request.url).searchParams);
@@ -263,6 +244,6 @@ export async function GET(request) {
   } catch (error) {
     console.error(error);
 
-    return Response.json({ message: "حدث خطأ في الخادم" }, { status: 500 });
+    return apiError("حدث خطأ في الخادم", "SERVER_ERROR", 500);
   }
 }

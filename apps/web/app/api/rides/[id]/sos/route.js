@@ -12,6 +12,7 @@ import {
   getRideParticipantRole,
   trackingUrl,
 } from "@/app/lib/tracking";
+import { apiError } from "@/app/lib/apiError";
 
 const OBJECT_ID_PATTERN = /^[a-f\d]{24}$/i;
 
@@ -52,16 +53,13 @@ export async function POST(request, { params }) {
     const userId = await getAuthenticatedUserId();
 
     if (!userId) {
-      return Response.json(
-        { message: "يجب تسجيل الدخول أولاً" },
-        { status: 401 },
-      );
+      return apiError("يجب تسجيل الدخول أولاً", "UNAUTHENTICATED", 401);
     }
 
     const { id } = await params;
 
     if (!OBJECT_ID_PATTERN.test(id)) {
-      return Response.json({ message: "الرحلة غير موجودة" }, { status: 404 });
+      return apiError("الرحلة غير موجودة", "NOT_FOUND", 404);
     }
 
     const ride = await Ride.findById(id).select(
@@ -69,16 +67,13 @@ export async function POST(request, { params }) {
     );
 
     if (!ride) {
-      return Response.json({ message: "الرحلة غير موجودة" }, { status: 404 });
+      return apiError("الرحلة غير موجودة", "NOT_FOUND", 404);
     }
 
     const role = await getRideParticipantRole(ride, userId);
 
     if (!role) {
-      return Response.json(
-        { message: "زر الطوارئ متاح لسائق الرحلة وركابها المقبولين" },
-        { status: 403 },
-      );
+      return apiError("زر الطوارئ متاح لسائق الرحلة وركابها المقبولين", "FORBIDDEN", 403);
     }
 
     const body = await request.json().catch(() => ({}));
@@ -157,9 +152,6 @@ export async function POST(request, { params }) {
     );
   } catch (error) {
     console.error(error);
-    return Response.json(
-      { message: "تعذر إرسال طلب الطوارئ. اتصل بالطوارئ مباشرة" },
-      { status: 500 },
-    );
+    return apiError("تعذر إرسال طلب الطوارئ. اتصل بالطوارئ مباشرة", "SERVER_ERROR", 500);
   }
 }

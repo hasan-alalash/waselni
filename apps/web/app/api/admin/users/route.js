@@ -9,6 +9,7 @@ import {
   validateSameOrigin,
 } from "@/app/lib/security";
 import { escapeRegex, normalizeEmail } from "@waselni/shared/validation";
+import { apiError } from "@/app/lib/apiError";
 
 const PAGE_SIZE = 20;
 
@@ -17,7 +18,7 @@ export async function GET(request) {
     await connectDB();
 
     if (!(await getAdminUser())) {
-      return Response.json({ message: "غير مصرح لك" }, { status: 403 });
+      return apiError("غير مصرح لك", "FORBIDDEN", 403);
     }
 
     const { searchParams } = new URL(request.url);
@@ -63,7 +64,7 @@ export async function GET(request) {
     });
   } catch (error) {
     console.error(error);
-    return Response.json({ message: "تعذر جلب المستخدمين" }, { status: 500 });
+    return apiError("تعذر جلب المستخدمين", "SERVER_ERROR", 500);
   }
 }
 
@@ -80,7 +81,7 @@ export async function POST(request) {
     const admin = await getAdminUser();
 
     if (!admin) {
-      return Response.json({ message: "غير مصرح لك" }, { status: 403 });
+      return apiError("غير مصرح لك", "FORBIDDEN", 403);
     }
 
     const body = await request.json();
@@ -89,28 +90,16 @@ export async function POST(request) {
     const password = typeof body.password === "string" ? body.password : "";
 
     if (!name || !email.includes("@") || email.length > 254) {
-      return Response.json(
-        { message: "أدخل الاسم وبريداً إلكترونياً صالحاً" },
-        { status: 400 },
-      );
+      return apiError("أدخل الاسم وبريداً إلكترونياً صالحاً", "VALIDATION_FAILED", 400);
     }
 
     // حساب بصلاحيات كاملة، لذلك تُشترط كلمة مرور أطول من الحسابات العادية.
     if (password.length < 12) {
-      return Response.json(
-        { message: "كلمة مرور المدير يجب أن تكون 12 حرفاً على الأقل" },
-        { status: 400 },
-      );
+      return apiError("كلمة مرور المدير يجب أن تكون 12 حرفاً على الأقل", "VALIDATION_FAILED", 400);
     }
 
     if (await User.exists({ email })) {
-      return Response.json(
-        {
-          message:
-            "هذا البريد مسجّل مسبقاً. رقِّ الحساب الموجود إلى مدير من قائمة المستخدمين.",
-        },
-        { status: 409 },
-      );
+      return apiError("هذا البريد مسجّل مسبقاً. رقِّ الحساب الموجود إلى مدير من قائمة المستخدمين.", "EMAIL_TAKEN", 409);
     }
 
     const user = await User.create({
@@ -141,15 +130,9 @@ export async function POST(request) {
     console.error(error);
 
     if (error?.code === 11000) {
-      return Response.json(
-        { message: "هذا البريد مسجّل مسبقاً" },
-        { status: 409 },
-      );
+      return apiError("هذا البريد مسجّل مسبقاً", "EMAIL_TAKEN", 409);
     }
 
-    return Response.json(
-      { message: "تعذر إنشاء حساب المدير" },
-      { status: 500 },
-    );
+    return apiError("تعذر إنشاء حساب المدير", "SERVER_ERROR", 500);
   }
 }

@@ -7,6 +7,7 @@ import { enforceRateLimit, validateSameOrigin } from "@/app/lib/security";
 import { notifyRidePassengers } from "@/app/lib/rideNotifications";
 import { isRealtimeEnabled } from "@/app/lib/realtime";
 import { channels, publishAfter } from "@/app/lib/realtimePublish";
+import { apiError } from "@/app/lib/apiError";
 
 // السائق يستطيع بدء المشاركة قبل موعد الانطلاق بهذه المدة لا أكثر.
 const SHARING_LEAD_MS = 3 * 60 * 60 * 1000;
@@ -17,7 +18,7 @@ const STALE_AFTER_MS = 2 * 60 * 1000;
 const REALTIME_SAVE_INTERVAL_MS = 15 * 1000;
 
 function unauthenticated() {
-  return Response.json({ message: "يجب تسجيل الدخول أولاً" }, { status: 401 });
+  return apiError("يجب تسجيل الدخول أولاً", "UNAUTHENTICATED", 401);
 }
 
 async function findRide(id) {
@@ -48,7 +49,7 @@ export async function GET(request, { params }) {
     const ride = await findRide(id);
 
     if (!ride) {
-      return Response.json({ message: "الرحلة غير موجودة" }, { status: 404 });
+      return apiError("الرحلة غير موجودة", "NOT_FOUND", 404);
     }
 
     const isDriver = ride.driver.toString() === userId;
@@ -61,10 +62,7 @@ export async function GET(request, { params }) {
       });
 
       if (!accepted) {
-        return Response.json(
-          { message: "التتبع متاح بعد قبول حجزك" },
-          { status: 403 },
-        );
+        return apiError("التتبع متاح بعد قبول حجزك", "FORBIDDEN", 403);
       }
     }
 
@@ -88,7 +86,7 @@ export async function GET(request, { params }) {
     });
   } catch (error) {
     console.error(error);
-    return Response.json({ message: "تعذر جلب موقع السائق" }, { status: 500 });
+    return apiError("تعذر جلب موقع السائق", "SERVER_ERROR", 500);
   }
 }
 
@@ -111,25 +109,19 @@ export async function POST(request, { params }) {
     const ride = await findRide(id);
 
     if (!ride) {
-      return Response.json({ message: "الرحلة غير موجودة" }, { status: 404 });
+      return apiError("الرحلة غير موجودة", "NOT_FOUND", 404);
     }
 
     if (ride.driver.toString() !== userId) {
-      return Response.json(
-        { message: "مشاركة الموقع متاحة لسائق الرحلة فقط" },
-        { status: 403 },
-      );
+      return apiError("مشاركة الموقع متاحة لسائق الرحلة فقط", "FORBIDDEN", 403);
     }
 
     if (ride.status !== "active") {
-      return Response.json({ message: "الرحلة لم تعد نشطة" }, { status: 409 });
+      return apiError("الرحلة لم تعد نشطة", "RIDE_NOT_ACTIVE", 409);
     }
 
     if (ride.date.getTime() - Date.now() > SHARING_LEAD_MS) {
-      return Response.json(
-        { message: "يمكنك مشاركة موقعك قبل موعد الانطلاق بثلاث ساعات" },
-        { status: 409 },
-      );
+      return apiError("يمكنك مشاركة موقعك قبل موعد الانطلاق بثلاث ساعات", "TOO_EARLY", 409);
     }
 
     const body = await request.json();
@@ -137,7 +129,7 @@ export async function POST(request, { params }) {
     const lng = optionalNumber(body.lng, -180, 180);
 
     if (lat === null || lng === null) {
-      return Response.json({ message: "إحداثيات غير صالحة" }, { status: 400 });
+      return apiError("إحداثيات غير صالحة", "VALIDATION_FAILED", 400);
     }
 
     const now = new Date();
@@ -187,7 +179,7 @@ export async function POST(request, { params }) {
     return Response.json({ active: true, updatedAt: now });
   } catch (error) {
     console.error(error);
-    return Response.json({ message: "تعذر تحديث الموقع" }, { status: 500 });
+    return apiError("تعذر تحديث الموقع", "SERVER_ERROR", 500);
   }
 }
 
@@ -206,7 +198,7 @@ export async function DELETE(request, { params }) {
     const { id } = await params;
 
     if (!mongoose.Types.ObjectId.isValid(id)) {
-      return Response.json({ message: "الرحلة غير موجودة" }, { status: 404 });
+      return apiError("الرحلة غير موجودة", "NOT_FOUND", 404);
     }
 
     const result = await Ride.updateOne(
@@ -215,7 +207,7 @@ export async function DELETE(request, { params }) {
     );
 
     if (result.matchedCount === 0) {
-      return Response.json({ message: "الرحلة غير موجودة" }, { status: 404 });
+      return apiError("الرحلة غير موجودة", "NOT_FOUND", 404);
     }
 
     publishAfter(channels.rideLocation(id), "location", { active: false });
@@ -223,6 +215,6 @@ export async function DELETE(request, { params }) {
     return Response.json({ active: false });
   } catch (error) {
     console.error(error);
-    return Response.json({ message: "تعذر إيقاف المشاركة" }, { status: 500 });
+    return apiError("تعذر إيقاف المشاركة", "SERVER_ERROR", 500);
   }
 }

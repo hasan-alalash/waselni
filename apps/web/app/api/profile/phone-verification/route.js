@@ -12,6 +12,7 @@ import {
   isEmailCodeMatch,
   isWithinResendCooldown,
 } from "@/app/lib/emailCodes";
+import { apiError } from "@/app/lib/apiError";
 
 // الرمز مربوط بالمستخدم وبالرقم نفسه: تغيير الرقم بعد إرسال الرمز يبطله.
 const purposeFor = (phone) => `phone:${phone}`;
@@ -33,10 +34,7 @@ async function authorize(request) {
 
   if (!userId) {
     return {
-      error: Response.json(
-        { message: "يجب تسجيل الدخول أولاً" },
-        { status: 401 },
-      ),
+      error: apiError("يجب تسجيل الدخول أولاً", "UNAUTHENTICATED", 401),
     };
   }
 
@@ -60,10 +58,7 @@ export async function POST(request) {
     const phone = normalizePhoneNumber(user?.phone);
 
     if (!phone) {
-      return Response.json(
-        { message: "احفظ رقم هاتف صحيحاً في ملفك أولاً، مثل 09xxxxxxxx" },
-        { status: 400 },
-      );
+      return apiError("احفظ رقم هاتف صحيحاً في ملفك أولاً، مثل 09xxxxxxxx", "VALIDATION_FAILED", 400);
     }
 
     if (user.phoneVerified) {
@@ -71,17 +66,11 @@ export async function POST(request) {
     }
 
     if (isWithinResendCooldown(user.phoneVerificationExpires)) {
-      return Response.json(
-        { message: "انتظر دقيقة قبل طلب رمز جديد" },
-        { status: 429 },
-      );
+      return apiError("انتظر دقيقة قبل طلب رمز جديد", "RATE_LIMITED", 429);
     }
 
     if (!smsConfigured() && process.env.NODE_ENV === "production") {
-      return Response.json(
-        { message: "توثيق الهاتف غير متاح حالياً" },
-        { status: 503 },
-      );
+      return apiError("توثيق الهاتف غير متاح حالياً", "SERVICE_UNAVAILABLE", 503);
     }
 
     const code = generateEmailCode();
@@ -100,10 +89,7 @@ export async function POST(request) {
       const delivered = await sendExternalNotification({ phone, message });
 
       if (!delivered) {
-        return Response.json(
-          { message: "تعذر إرسال الرسالة. تأكد من الرقم وحاول لاحقاً" },
-          { status: 502 },
-        );
+        return apiError("تعذر إرسال الرسالة. تأكد من الرقم وحاول لاحقاً", "SERVER_ERROR", 502);
       }
     } else {
       // في التطوير بلا Twilio يُطبع الرمز في طرفية الخادم، كما يفعل البريد.
@@ -113,7 +99,7 @@ export async function POST(request) {
     return Response.json({ message: "أرسلنا رمزاً إلى هاتفك" });
   } catch (error) {
     console.error(error);
-    return Response.json({ message: "تعذر إرسال الرمز" }, { status: 500 });
+    return apiError("تعذر إرسال الرمز", "SERVER_ERROR", 500);
   }
 }
 
@@ -145,10 +131,7 @@ export async function PUT(request) {
     ).select("phone phoneVerificationTokenHash");
 
     if (!user) {
-      return Response.json(
-        { message: "الرمز منتهي أو استُنفدت المحاولات. اطلب رمزاً جديداً" },
-        { status: 400 },
-      );
+      return apiError("الرمز منتهي أو استُنفدت المحاولات. اطلب رمزاً جديداً", "INVALID_CODE", 400);
     }
 
     const phone = normalizePhoneNumber(user.phone);
@@ -160,7 +143,7 @@ export async function PUT(request) {
     );
 
     if (!matches) {
-      return Response.json({ message: "الرمز غير صحيح" }, { status: 400 });
+      return apiError("الرمز غير صحيح", "INVALID_CODE", 400);
     }
 
     await User.updateOne(
@@ -178,6 +161,6 @@ export async function PUT(request) {
     return Response.json({ message: "تم توثيق رقم هاتفك" });
   } catch (error) {
     console.error(error);
-    return Response.json({ message: "تعذر توثيق الرقم" }, { status: 500 });
+    return apiError("تعذر توثيق الرقم", "SERVER_ERROR", 500);
   }
 }

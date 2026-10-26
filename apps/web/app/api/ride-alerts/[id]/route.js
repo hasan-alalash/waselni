@@ -2,9 +2,10 @@ import connectDB from "@/app/lib/db";
 import RideAlert from "@/app/models/RideAlert";
 import { getAuthenticatedUserId } from "@/app/lib/auth";
 import { validateSameOrigin } from "@/app/lib/security";
+import { apiError } from "@/app/lib/apiError";
 
 const notFound = () =>
-  Response.json({ message: "التنبيه غير موجود" }, { status: 404 });
+  apiError("التنبيه غير موجود", "NOT_FOUND", 404);
 
 async function authorize(request, params) {
   const originError = validateSameOrigin(request);
@@ -15,10 +16,7 @@ async function authorize(request, params) {
 
   if (!userId) {
     return {
-      error: Response.json(
-        { message: "يجب تسجيل الدخول أولاً" },
-        { status: 401 },
-      ),
+      error: apiError("يجب تسجيل الدخول أولاً", "UNAUTHENTICATED", 401),
     };
   }
 
@@ -49,7 +47,7 @@ export async function PATCH(request, { params }) {
     });
   } catch (error) {
     console.error(error);
-    return Response.json({ message: "تعذر تحديث التنبيه" }, { status: 500 });
+    return apiError("تعذر تحديث التنبيه", "SERVER_ERROR", 500);
   }
 }
 
@@ -65,6 +63,6 @@ export async function DELETE(request, { params }) {
     return Response.json({ message: "تم حذف التنبيه" });
   } catch (error) {
     console.error(error);
-    return Response.json({ message: "تعذر حذف التنبيه" }, { status: 500 });
+    return apiError("تعذر حذف التنبيه", "SERVER_ERROR", 500);
   }
 }

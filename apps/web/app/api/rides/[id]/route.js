@@ -10,11 +10,12 @@ import { getDriverReliability, getReviewBreakdown } from "@/app/lib/driverStats"
 import { DRIVER_CANCEL_REASONS } from "@waselni/shared/cancelReasons";
 import Favorite from "@/app/models/Favorite";
 import Review from "@/app/models/Review";
+import { apiError } from "@/app/lib/apiError";
 
 const OPEN_BOOKING_STATUSES = ["pending", "accepted", "waitlisted"];
 const OBJECT_ID_PATTERN = /^[a-f\d]{24}$/i;
 const notFound = () =>
-  Response.json({ message: "الرحلة غير موجودة" }, { status: 404 });
+  apiError("الرحلة غير موجودة", "NOT_FOUND", 404);
 
 export async function GET(request, { params }) {
   try {
@@ -29,7 +30,7 @@ export async function GET(request, { params }) {
     );
 
     if (!ride) {
-      return Response.json({ message: "الرحلة غير موجودة" }, { status: 404 });
+      return apiError("الرحلة غير موجودة", "NOT_FOUND", 404);
     }
 
     const [
@@ -90,7 +91,7 @@ export async function GET(request, { params }) {
   } catch (error) {
     console.error(error);
 
-    return Response.json({ message: "حدث خطأ في الخادم" }, { status: 500 });
+    return apiError("حدث خطأ في الخادم", "SERVER_ERROR", 500);
   }
 }
 
@@ -105,10 +106,7 @@ export async function PATCH(request, { params }) {
     const userId = await getAuthenticatedUserId();
 
     if (!userId) {
-      return Response.json(
-        { message: "يجب تسجيل الدخول أولاً" },
-        { status: 401 },
-      );
+      return apiError("يجب تسجيل الدخول أولاً", "UNAUTHENTICATED", 401);
     }
 
     const { id } = await params;
@@ -118,23 +116,17 @@ export async function PATCH(request, { params }) {
     const ride = await Ride.findById(id);
 
     if (!ride) {
-      return Response.json({ message: "الرحلة غير موجودة" }, { status: 404 });
+      return apiError("الرحلة غير موجودة", "NOT_FOUND", 404);
     }
 
     // التأكد أن المستخدم هو صاحب الرحلة
     if (ride.driver.toString() !== userId) {
-      return Response.json(
-        { message: "غير مصرح لك بتعديل هذه الرحلة" },
-        { status: 403 },
-      );
+      return apiError("غير مصرح لك بتعديل هذه الرحلة", "FORBIDDEN", 403);
     }
 
     // الرحلة الملغاة أو المكتملة سجل ثابت؛ تعديلها بعد التقييم يضلل الآخرين.
     if (ride.status !== "active") {
-      return Response.json(
-        { message: "لا يمكن تعديل رحلة ملغاة أو مكتملة" },
-        { status: 400 },
-      );
+      return apiError("لا يمكن تعديل رحلة ملغاة أو مكتملة", "VALIDATION_FAILED", 400);
     }
 
     const body = await request.json();
@@ -143,7 +135,7 @@ export async function PATCH(request, { params }) {
       const reason = validateCancelReason(body.cancelReason, "driver");
 
       if (reason.error) {
-        return Response.json({ message: reason.error }, { status: 400 });
+        return apiError(reason.error, "VALIDATION_FAILED", 400);
       }
 
       // ذرياً: إلغاءان متزامنان كانا يرسلان إشعارين لكل راكب.
@@ -161,10 +153,7 @@ export async function PATCH(request, { params }) {
       );
 
       if (!cancelledRide) {
-        return Response.json(
-          { message: "لا يمكن إلغاء هذه الرحلة" },
-          { status: 400 },
-        );
+        return apiError("لا يمكن إلغاء هذه الرحلة", "VALIDATION_FAILED", 400);
       }
 
       const reasonText =
@@ -190,18 +179,12 @@ export async function PATCH(request, { params }) {
 
     if (body.status === "completed") {
       if (ride.status !== "active") {
-        return Response.json(
-          { message: "لا يمكن إكمال هذه الرحلة" },
-          { status: 400 },
-        );
+        return apiError("لا يمكن إكمال هذه الرحلة", "VALIDATION_FAILED", 400);
       }
 
       // إكمال رحلة لم يحن موعدها يفتح باب التقييمات وعدّاد الرحلات للتلاعب.
       if (ride.date > new Date()) {
-        return Response.json(
-          { message: "لا يمكن إكمال الرحلة قبل موعد انطلاقها" },
-          { status: 400 },
-        );
+        return apiError("لا يمكن إكمال الرحلة قبل موعد انطلاقها", "VALIDATION_FAILED", 400);
       }
 
       // تغيير حالة الرحلة
@@ -260,12 +243,7 @@ export async function PATCH(request, { params }) {
     const validation = validateRideInput(body);
 
     if (validation.error) {
-      return Response.json(
-        {
-          message: validation.error,
-        },
-        { status: 400 },
-      );
+      return apiError(validation.error, "VALIDATION_FAILED", 400);
     }
 
     const {
@@ -294,12 +272,7 @@ export async function PATCH(request, { params }) {
 
     // لا يمكن جعل إجمالي المقاعد أقل من المقاعد المحجوزة
     if (newSeats < bookedSeats) {
-      return Response.json(
-        {
-          message: `لا يمكن أن يكون عدد المقاعد أقل من المقاعد المحجوزة حالياً (${bookedSeats})`,
-        },
-        { status: 400 },
-      );
+      return apiError(`لا يمكن أن يكون عدد المقاعد أقل من المقاعد المحجوزة حالياً (${bookedSeats})`, "VALIDATION_FAILED", 400);
     }
 
     // حساب المقاعد المتاحة الجديدة
@@ -356,10 +329,7 @@ export async function PATCH(request, { params }) {
         const driver = await User.findById(userId).select("gender").lean();
 
         if (driver?.gender !== "female") {
-          return Response.json(
-            { message: "الرحلات النسائية تنشرها السائقات فقط" },
-            { status: 403 },
-          );
+          return apiError("الرحلات النسائية تنشرها السائقات فقط", "WOMEN_ONLY", 403);
         }
 
         const openBookings = await Booking.find({
@@ -371,12 +341,7 @@ export async function PATCH(request, { params }) {
           .lean();
 
         if (openBookings.some((b) => b.passenger?.gender !== "female")) {
-          return Response.json(
-            {
-              message: "لا يمكن جعل الرحلة نسائية وفيها حجوزات لركاب غير إناث",
-            },
-            { status: 400 },
-          );
+          return apiError("لا يمكن جعل الرحلة نسائية وفيها حجوزات لركاب غير إناث", "WOMEN_ONLY", 400);
         }
       }
 
@@ -410,7 +375,7 @@ export async function PATCH(request, { params }) {
   } catch (error) {
     console.error(error);
 
-    return Response.json({ message: "حدث خطأ في الخادم" }, { status: 500 });
+    return apiError("حدث خطأ في الخادم", "SERVER_ERROR", 500);
   }
 }
 
@@ -424,10 +389,7 @@ export async function DELETE(request, { params }) {
     const userId = await getAuthenticatedUserId();
 
     if (!userId) {
-      return Response.json(
-        { message: "يجب تسجيل الدخول أولاً" },
-        { status: 401 },
-      );
+      return apiError("يجب تسجيل الدخول أولاً", "UNAUTHENTICATED", 401);
     }
 
     const { id } = await params;
@@ -436,21 +398,15 @@ export async function DELETE(request, { params }) {
     const ride = await Ride.findById(id);
 
     if (!ride) {
-      return Response.json({ message: "الرحلة غير موجودة" }, { status: 404 });
+      return apiError("الرحلة غير موجودة", "NOT_FOUND", 404);
     }
 
     if (ride.driver.toString() !== userId) {
-      return Response.json(
-        { message: "غير مصرح لك بحذف هذه الرحلة" },
-        { status: 403 },
-      );
+      return apiError("غير مصرح لك بحذف هذه الرحلة", "FORBIDDEN", 403);
     }
 
     if (ride.status === "completed") {
-      return Response.json(
-        { message: "لا يمكن حذف رحلة مكتملة" },
-        { status: 400 },
-      );
+      return apiError("لا يمكن حذف رحلة مكتملة", "VALIDATION_FAILED", 400);
     }
 
     const bookingsCount = await Booking.countDocuments({
@@ -461,12 +417,7 @@ export async function DELETE(request, { params }) {
     });
 
     if (bookingsCount > 0) {
-      return Response.json(
-        {
-          message: "لا يمكن حذف الرحلة لأنها تحتوي على حجوزات أو طلبات حجز",
-        },
-        { status: 400 },
-      );
+      return apiError("لا يمكن حذف الرحلة لأنها تحتوي على حجوزات أو طلبات حجز", "RIDE_HAS_BOOKINGS", 400);
     }
 
     await Ride.findByIdAndDelete(id);
@@ -475,6 +426,6 @@ export async function DELETE(request, { params }) {
   } catch (error) {
     console.error(error);
 
-    return Response.json({ message: "حدث خطأ في الخادم" }, { status: 500 });
+    return apiError("حدث خطأ في الخادم", "SERVER_ERROR", 500);
   }
 }

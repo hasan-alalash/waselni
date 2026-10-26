@@ -3,6 +3,7 @@ import Ride from "@/app/models/Ride";
 import User from "@/app/models/User";
 import { getAdminUser } from "@/app/lib/admin";
 import { escapeRegex } from "@waselni/shared/validation";
+import { apiError } from "@/app/lib/apiError";
 
 const PAGE_SIZE = 20;
 
@@ -11,7 +12,7 @@ export async function GET(request) {
     await connectDB();
 
     if (!(await getAdminUser())) {
-      return Response.json({ message: "غير مصرح لك" }, { status: 403 });
+      return apiError("غير مصرح لك", "FORBIDDEN", 403);
     }
 
     const { searchParams } = new URL(request.url);
@@ -58,6 +59,6 @@ export async function GET(request) {
     });
   } catch (error) {
     console.error(error);
-    return Response.json({ message: "تعذر جلب الرحلات" }, { status: 500 });
+    return apiError("تعذر جلب الرحلات", "SERVER_ERROR", 500);
   }
 }

@@ -6,6 +6,7 @@ import {
   NOTIFICATION_CATEGORIES,
   normalizeNotificationPrefs,
 } from "@waselni/shared/notificationPrefs";
+import { apiError } from "@/app/lib/apiError";
 
 function unauthenticated() {
   return Response.json(
@@ -28,10 +29,7 @@ export async function GET() {
     });
   } catch (error) {
     console.error(error);
-    return Response.json(
-      { message: "تعذر جلب إعدادات الإشعارات" },
-      { status: 500 },
-    );
+    return apiError("تعذر جلب إعدادات الإشعارات", "SERVER_ERROR", 500);
   }
 }
 
@@ -83,9 +81,6 @@ export async function PATCH(request) {
     });
   } catch (error) {
     console.error(error);
-    return Response.json(
-      { message: "تعذر حفظ إعدادات الإشعارات" },
-      { status: 500 },
-    );
+    return apiError("تعذر حفظ إعدادات الإشعارات", "SERVER_ERROR", 500);
   }
 }

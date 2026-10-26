@@ -5,6 +5,7 @@ import Booking from "@/app/models/Booking";
 
 import { getAuthenticatedUserId } from "@/app/lib/auth";
 import { countByPeriod, lastMonths } from "@/app/lib/stats";
+import { apiError } from "@/app/lib/apiError";
 
 const CHART_MONTHS = 6;
 
@@ -15,16 +16,13 @@ export async function GET() {
     const userId = await getAuthenticatedUserId();
 
     if (!userId) {
-      return Response.json(
-        { message: "يجب تسجيل الدخول أولاً" },
-        { status: 401 },
-      );
+      return apiError("يجب تسجيل الدخول أولاً", "UNAUTHENTICATED", 401);
     }
 
     const user = await User.findById(userId).select("name rating totalRides");
 
     if (!user) {
-      return Response.json({ message: "المستخدم غير موجود" }, { status: 404 });
+      return apiError("المستخدم غير موجود", "NOT_FOUND", 404);
     }
 
     const ridesCount = await Ride.countDocuments({
@@ -140,6 +138,6 @@ export async function GET() {
   } catch (error) {
     console.error(error);
 
-    return Response.json({ message: "حدث خطأ في الخادم" }, { status: 500 });
+    return apiError("حدث خطأ في الخادم", "SERVER_ERROR", 500);
   }
 }

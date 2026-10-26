@@ -10,6 +10,7 @@ import {
 import MobileSession from "@/app/models/MobileSession";
 import DeviceToken from "@/app/models/DeviceToken";
 import { enforceRateLimit, validateSameOrigin } from "@/app/lib/security";
+import { apiError } from "@/app/lib/apiError";
 
 export async function POST(request) {
   try {
@@ -24,10 +25,7 @@ export async function POST(request) {
     const userId = auth?.userId;
 
     if (!userId) {
-      return Response.json(
-        { message: "يجب تسجيل الدخول أولاً" },
-        { status: 401 },
-      );
+      return apiError("يجب تسجيل الدخول أولاً", "UNAUTHENTICATED", 401);
     }
 
     const { currentPassword, newPassword } = await request.json();
@@ -38,10 +36,7 @@ export async function POST(request) {
       !currentPassword ||
       newPassword.length < 8
     ) {
-      return Response.json(
-        { message: "كلمة المرور الحالية مطلوبة والجديدة 8 أحرف على الأقل" },
-        { status: 400 },
-      );
+      return apiError("كلمة المرور الحالية مطلوبة والجديدة 8 أحرف على الأقل", "VALIDATION_FAILED", 400);
     }
 
     const user = await User.findById(userId);
@@ -49,10 +44,7 @@ export async function POST(request) {
       user && (await bcrypt.compare(currentPassword, user.password));
 
     if (!validPassword) {
-      return Response.json(
-        { message: "كلمة المرور الحالية غير صحيحة" },
-        { status: 400 },
-      );
+      return apiError("كلمة المرور الحالية غير صحيحة", "WRONG_PASSWORD", 400);
     }
 
     user.password = await bcrypt.hash(newPassword, 10);
@@ -88,9 +80,6 @@ export async function POST(request) {
     );
   } catch (error) {
     console.error(error);
-    return Response.json(
-      { message: "تعذر تغيير كلمة المرور" },
-      { status: 500 },
-    );
+    return apiError("تعذر تغيير كلمة المرور", "SERVER_ERROR", 500);
   }
 }
