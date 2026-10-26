@@ -6,7 +6,7 @@ import Booking from "@/app/models/Booking";
 import User from "@/app/models/User";
 import { getAuthenticatedUserId } from "@/app/lib/auth";
 import { validateSameOrigin } from "@/app/lib/security";
-import { validateReviewDetails } from "@/app/lib/validation";
+import { validateReviewDetails } from "@waselni/shared/validation";
 
 export async function POST(request) {
   try {

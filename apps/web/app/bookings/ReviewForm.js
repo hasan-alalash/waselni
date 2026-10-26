@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Icon from "@/app/components/Icon";
-import { REVIEW_ASPECTS } from "@/app/lib/validation";
+import { REVIEW_ASPECTS } from "@waselni/shared/validation";
 
 const ratingLabels = ["", "سيئ", "مقبول", "جيد", "جيد جداً", "ممتاز"];
 

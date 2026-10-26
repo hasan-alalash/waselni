@@ -4,7 +4,7 @@ import User from "@/app/models/User";
 import { getAuthenticatedUserId } from "@/app/lib/auth";
 import { isWithinResendCooldown } from "@/app/lib/emailCodes";
 import { issueEmailVerification } from "@/app/lib/emailVerification";
-import { normalizeEmail } from "@/app/lib/validation";
+import { normalizeEmail } from "@waselni/shared/validation";
 import { enforceRateLimit, validateSameOrigin } from "@/app/lib/security";
 
 export async function POST(request) {

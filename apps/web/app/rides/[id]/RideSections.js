@@ -6,9 +6,9 @@ import TrustBadges, {
   ReviewDetailsLine,
 } from "@/app/components/TrustBadges";
 import { Avatar, Rating, VerifiedBadge } from "@/app/components/ui";
-import { formatDate, formatDay, formatTime } from "@/app/lib/format";
+import { formatDate, formatDay, formatTime } from "@waselni/shared/format";
 import { distanceBetween, formatDistance, formatDuration } from "@/app/lib/geo";
-import { DRIVER_CANCEL_REASONS } from "@/app/lib/cancelReasons";
+import { DRIVER_CANCEL_REASONS } from "@waselni/shared/cancelReasons";
 import { EMERGENCY_NUMBER, FamilyShare, SosButton } from "./SafetyTools";
 
 export function DriverCard({

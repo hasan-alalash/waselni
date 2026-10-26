@@ -3,7 +3,7 @@ import User from "@/app/models/User";
 import { getAuthenticatedUserId } from "@/app/lib/auth";
 import { enforceRateLimit, validateSameOrigin } from "@/app/lib/security";
 import { sendExternalNotification } from "@/app/lib/externalNotifications";
-import { normalizePhoneNumber } from "@/app/lib/validation";
+import { normalizePhoneNumber } from "@waselni/shared/validation";
 import {
   EMAIL_CODE_MAX_ATTEMPTS,
   EMAIL_CODE_TTL_MS,

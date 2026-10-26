@@ -5,7 +5,7 @@ import Link from "next/link";
 import Icon from "@/app/components/Icon";
 import PageSkeleton from "@/app/components/PageSkeleton";
 import { EmptyState, ErrorState, PageHeader } from "@/app/components/ui";
-import { formatDateTime } from "@/app/lib/format";
+import { formatDateTime } from "@waselni/shared/format";
 import { useApi } from "@/app/lib/useApi";
 
 const typeMeta = {

@@ -6,7 +6,7 @@ import {
   normalizeGender,
   profileImagePattern,
   validateEmergencyContact,
-} from "@/app/lib/validation";
+} from "@waselni/shared/validation";
 
 // حقول داخلية لا تُرسل إلى المتصفح.
 const PRIVATE_USER_FIELDS =

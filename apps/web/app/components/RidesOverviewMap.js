@@ -6,7 +6,7 @@ import { MapContainer, Marker, Polyline, Popup, useMap } from "react-leaflet";
 import "leaflet/dist/leaflet.css";
 import Icon from "./Icon";
 import { hasCoordinates } from "@/app/lib/geo";
-import { formatDateTime, formatPrice } from "@/app/lib/format";
+import { formatDateTime, formatPrice } from "@waselni/shared/format";
 import { BaseTiles } from "./MapParts";
 import { fromIcon, toIcon } from "./mapIcons";
 

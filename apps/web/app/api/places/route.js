@@ -1,6 +1,6 @@
 import connectDB from "@/app/lib/db";
 import Ride from "@/app/models/Ride";
-import { escapeRegex } from "@/app/lib/validation";
+import { escapeRegex } from "@waselni/shared/validation";
 
 const MAX_SUGGESTIONS = 8;
 

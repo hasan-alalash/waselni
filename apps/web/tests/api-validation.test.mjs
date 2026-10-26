@@ -6,7 +6,7 @@ import {
   validateLoginInput,
   validateRegisterInput,
   validateRideInput,
-} from "../app/lib/validation.js";
+} from "@waselni/shared/validation";
 
 const validRide = {
   from: "حلب",

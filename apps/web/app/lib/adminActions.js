@@ -15,7 +15,7 @@ import SupportTicket from "@/app/models/SupportTicket";
 import TrackingLink from "@/app/models/TrackingLink";
 import { deleteDriverDocument } from "@/app/lib/driverDocuments";
 import { deleteObject } from "@/app/lib/storage";
-import { profileImagePattern } from "@/app/lib/validation";
+import { profileImagePattern } from "@waselni/shared/validation";
 import { notifyRidePassengers } from "@/app/lib/rideNotifications";
 
 const OPEN_BOOKING_STATUSES = ["pending", "accepted", "waitlisted"];

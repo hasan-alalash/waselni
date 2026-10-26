@@ -3,7 +3,7 @@
 import {
   DRIVER_CANCEL_REASONS,
   PASSENGER_CANCEL_REASONS,
-} from "@/app/lib/cancelReasons";
+} from "@waselni/shared/cancelReasons";
 
 /**
  * اختيار سبب الإلغاء داخل نافذة التأكيد. value: { code, note }.

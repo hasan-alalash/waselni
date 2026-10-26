@@ -6,7 +6,7 @@ import {
   bookingStatusLabels,
   formatDateTime,
   formatPrice,
-} from "@/app/lib/format";
+} from "@waselni/shared/format";
 import { useApi } from "@/app/lib/useApi";
 import { Action, Empty, FilterBar, Pager, Row } from "./adminUi";
 

@@ -9,8 +9,8 @@ import {
   validateQuestionText,
   validateReviewDetails,
   validateRideAlertInput,
-} from "../app/lib/validation.js";
-import { cancelReasonLabel } from "../app/lib/cancelReasons.js";
+} from "@waselni/shared/validation";
+import { cancelReasonLabel } from "@waselni/shared/cancelReasons";
 
 test("cancel reason must be a known code, and 'other' needs a note", () => {
   assert.equal(validateCancelReason(undefined).error, "اختر سبب الإلغاء");

@@ -127,15 +127,20 @@
 
 ## التثبيت والتشغيل
 
+المشروع monorepo بـ npm workspaces: الموقع في `apps/web`، والكود المشترك مع تطبيق
+الجوال في `packages/shared`. كل الأوامر تُشغَّل من جذر المشروع كالمعتاد، وملف
+`.env.local` مكانه `apps/web/.env.local`.
+
+
 المتطلبات: Node.js 20 أو أحدث، npm، وMongoDB محلي أو MongoDB Atlas.
 
 ```bash
 npm install
-cp .env.example .env.local
+cp apps/web/.env.example apps/web/.env.local
 npm run dev
 ```
 
-على Windows انسخ `.env.example` يدوياً إلى `.env.local`، ثم افتح
+على Windows انسخ `apps/web/.env.example` يدوياً إلى `apps/web/.env.local`، ثم افتح
 `http://localhost:3000`.
 
 إذا كان المنفذ مستخدماً:
@@ -146,7 +151,7 @@ npm run dev -- --port 3001
 
 وغيّر عندها `NEXTAUTH_URL` و`APP_ORIGIN` إلى المنفذ نفسه.
 
-أعد تشغيل `npm run dev` بعد تعديل `.env.local` أو أي ملف في `app/models`.
+أعد تشغيل `npm run dev` بعد تعديل `.env.local` أو أي ملف في `apps/web/app/models`.
 
 للإنتاج:
 

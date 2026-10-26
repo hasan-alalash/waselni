@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import Icon from "@/app/components/Icon";
 import { Avatar } from "@/app/components/ui";
-import { formatDate } from "@/app/lib/format";
+import { formatDate } from "@waselni/shared/format";
 import { useApi } from "@/app/lib/useApi";
 import { Action, Empty, FilterBar, Pager } from "./adminUi";
 

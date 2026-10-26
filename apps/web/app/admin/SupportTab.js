@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { formatDateTime } from "@/app/lib/format";
-import { SUPPORT_CATEGORIES } from "@/app/lib/validation";
+import { formatDateTime } from "@waselni/shared/format";
+import { SUPPORT_CATEGORIES } from "@waselni/shared/validation";
 import { Action, Empty } from "./adminUi";
 
 // رسائل «تواصل مع الدعم» المفتوحة. الرد يتم بالبريد، ثم تُغلق الرسالة بملاحظة.

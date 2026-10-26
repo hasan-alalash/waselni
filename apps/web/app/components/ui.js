@@ -5,7 +5,7 @@ import {
   formatRating,
   rideStatusLabels,
   statusBadgeClass,
-} from "@/app/lib/format";
+} from "@waselni/shared/format";
 
 export function PageHeader({ eyebrow, title, subtitle, children }) {
   return (

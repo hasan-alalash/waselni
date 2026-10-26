@@ -12,7 +12,7 @@ import {
   formatDate,
   formatDateTime,
   formatPrice,
-} from "@/app/lib/format";
+} from "@waselni/shared/format";
 import { useApi } from "@/app/lib/useApi";
 import AdminSkeleton from "./AdminSkeleton";
 import BookingsTab from "./BookingsTab";
@@ -20,7 +20,7 @@ import RidesTab from "./RidesTab";
 import UsersTab from "./UsersTab";
 import SupportTab from "./SupportTab";
 import AnnouncementsTab from "./AnnouncementsTab";
-import { REPORT_CATEGORIES } from "@/app/lib/validation";
+import { REPORT_CATEGORIES } from "@waselni/shared/validation";
 import { Action, Empty, Row } from "./adminUi";
 
 const tabs = [

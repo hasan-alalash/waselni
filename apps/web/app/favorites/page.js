@@ -14,7 +14,7 @@ import {
   StatusBadge,
   VerifiedBadge,
 } from "@/app/components/ui";
-import { formatRideCount } from "@/app/lib/format";
+import { formatRideCount } from "@waselni/shared/format";
 import { useApi } from "@/app/lib/useApi";
 
 const tabs = [

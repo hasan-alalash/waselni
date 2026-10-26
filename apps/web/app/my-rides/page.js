@@ -19,7 +19,7 @@ import {
   RouteLine,
   StatusBadge,
 } from "@/app/components/ui";
-import { formatDateTime, formatPrice } from "@/app/lib/format";
+import { formatDateTime, formatPrice } from "@waselni/shared/format";
 import { useApi } from "@/app/lib/useApi";
 
 const tabs = [

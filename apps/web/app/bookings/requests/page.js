@@ -15,9 +15,9 @@ import {
   Rating,
   StatusBadge,
 } from "@/app/components/ui";
-import { formatDateTime, formatPrice } from "@/app/lib/format";
+import { formatDateTime, formatPrice } from "@waselni/shared/format";
 import { useApi } from "@/app/lib/useApi";
-import { cancelReasonLabel } from "@/app/lib/cancelReasons";
+import { cancelReasonLabel } from "@waselni/shared/cancelReasons";
 import ReviewForm from "../ReviewForm";
 
 const tabs = [

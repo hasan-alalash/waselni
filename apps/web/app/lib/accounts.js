@@ -1,7 +1,7 @@
 import bcrypt from "bcryptjs";
 import crypto from "node:crypto";
 import User from "@/app/models/User";
-import { validateLoginInput, validateRegisterInput } from "@/app/lib/validation";
+import { validateLoginInput, validateRegisterInput } from "@waselni/shared/validation";
 
 // منطق الحساب المشترك بين الموقع (ملف ارتباط) وتطبيق الجوال (توكنات).
 // كل دالة تعيد { user } عند النجاح أو { error: Response } عند الرفض.

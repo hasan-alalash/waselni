@@ -11,7 +11,7 @@ import {
   getRequestId,
   validateSameOrigin,
 } from "@/app/lib/security";
-import { validateAnnouncementInput } from "@/app/lib/validation";
+import { validateAnnouncementInput } from "@waselni/shared/validation";
 
 // إشعار الإعلان يُرسل لكل المستخدمين على دفعات حتى لا يُحمَّل كل شيء في الذاكرة.
 const NOTIFY_BATCH_SIZE = 1000;

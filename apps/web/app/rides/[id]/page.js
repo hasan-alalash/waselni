@@ -11,7 +11,7 @@ import { useUser } from "@/app/components/UserProvider";
 import { ErrorState, StatusBadge } from "@/app/components/ui";
 import ConfirmDialog from "@/app/components/ConfirmDialog";
 import FavoriteButton from "@/app/components/FavoriteButton";
-import { formatDay, formatPrice, formatTime } from "@/app/lib/format";
+import { formatDay, formatPrice, formatTime } from "@waselni/shared/format";
 import { fetchRoute, hasCoordinates } from "@/app/lib/geo";
 import { useApi } from "@/app/lib/useApi";
 import { track } from "@/app/lib/analytics";

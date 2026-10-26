@@ -8,7 +8,7 @@ import {
   ErrorState,
   PageHeader,
 } from "@/app/components/ui";
-import { formatDateTime } from "@/app/lib/format";
+import { formatDateTime } from "@waselni/shared/format";
 import { useApi } from "@/app/lib/useApi";
 
 export default function MessagesPage() {

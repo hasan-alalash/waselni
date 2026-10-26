@@ -5,7 +5,7 @@ import {
   normalizeReportCategory,
   validateAnnouncementInput,
   validateSupportInput,
-} from "../app/lib/validation.js";
+} from "@waselni/shared/validation";
 import { decodePolyline6 } from "../app/lib/geo.js";
 import { deleteObject, getObject, putObject } from "../app/lib/storage.js";
 

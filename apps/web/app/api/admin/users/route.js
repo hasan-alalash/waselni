@@ -8,7 +8,7 @@ import {
   getRequestId,
   validateSameOrigin,
 } from "@/app/lib/security";
-import { escapeRegex, normalizeEmail } from "@/app/lib/validation";
+import { escapeRegex, normalizeEmail } from "@waselni/shared/validation";
 
 const PAGE_SIZE = 20;
 

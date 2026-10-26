@@ -6,7 +6,7 @@ import Icon from "@/app/components/Icon";
 import PageSkeleton from "@/app/components/PageSkeleton";
 import { useToast } from "@/app/components/ToastProvider";
 import { EmptyState, ErrorState, PageHeader } from "@/app/components/ui";
-import { formatDate, formatDateTime } from "@/app/lib/format";
+import { formatDate, formatDateTime } from "@waselni/shared/format";
 import { useApi } from "@/app/lib/useApi";
 
 function searchHref(alert) {

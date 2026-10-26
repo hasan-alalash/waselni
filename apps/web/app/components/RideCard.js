@@ -1,7 +1,7 @@
 import Link from "next/link";
 import Icon from "./Icon";
 import { Avatar, Rating, RouteLine, VerifiedBadge } from "./ui";
-import { formatDay, formatPrice, formatTime } from "@/app/lib/format";
+import { formatDay, formatPrice, formatTime } from "@waselni/shared/format";
 import {
   distanceBetween,
   formatDistance,

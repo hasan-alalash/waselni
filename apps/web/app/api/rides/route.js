@@ -9,7 +9,7 @@ import {
   escapeRegex,
   timeOfDayCondition,
   validateRideInput,
-} from "@/app/lib/validation";
+} from "@waselni/shared/validation";
 import { enforceRateLimit, validateSameOrigin } from "@/app/lib/security";
 import { notifyNewRides } from "@/app/lib/rideAlerts";
 import { STATS_TIMEZONE } from "@/app/lib/stats";

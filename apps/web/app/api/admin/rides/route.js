@@ -2,7 +2,7 @@ import connectDB from "@/app/lib/db";
 import Ride from "@/app/models/Ride";
 import User from "@/app/models/User";
 import { getAdminUser } from "@/app/lib/admin";
-import { escapeRegex } from "@/app/lib/validation";
+import { escapeRegex } from "@waselni/shared/validation";
 
 const PAGE_SIZE = 20;
 

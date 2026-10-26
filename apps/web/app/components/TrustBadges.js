@@ -1,6 +1,6 @@
 import Icon from "./Icon";
-import { REVIEW_ASPECTS } from "@/app/lib/validation";
-import { formatRideCount } from "@/app/lib/format";
+import { REVIEW_ASPECTS } from "@waselni/shared/validation";
+import { formatRideCount } from "@waselni/shared/format";
 
 function joinedLabel(createdAt) {
   return `عضو منذ ${new Date(createdAt).toLocaleDateString("ar-u-nu-latn", {

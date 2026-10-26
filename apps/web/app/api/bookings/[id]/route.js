@@ -7,8 +7,8 @@ import Notification from "@/app/models/Notification";
 import User from "@/app/models/User";
 import { sendExternalNotification } from "@/app/lib/externalNotifications";
 import { validateSameOrigin } from "@/app/lib/security";
-import { validateCancelReason } from "@/app/lib/validation";
-import { PASSENGER_CANCEL_REASONS } from "@/app/lib/cancelReasons";
+import { validateCancelReason } from "@waselni/shared/validation";
+import { PASSENGER_CANCEL_REASONS } from "@waselni/shared/cancelReasons";
 
 export async function PATCH(request, { params }) {
   try {

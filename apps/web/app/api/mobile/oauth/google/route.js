@@ -3,7 +3,7 @@ import { findOrCreateOAuthUser, publicUser } from "@/app/lib/accounts";
 import { verifyGoogleIdToken } from "@/app/lib/googleIdToken";
 import { createMobileSession } from "@/app/lib/mobileAuth";
 import { enforceRateLimit } from "@/app/lib/security";
-import { normalizeClientInfo } from "@/app/lib/validation";
+import { normalizeClientInfo } from "@waselni/shared/validation";
 
 // الدخول بـ Google من التطبيق: التطبيق يحصل على idToken من Google مباشرة،
 // ونحن نتحقق من توقيعه وجمهوره قبل إصدار توكناتنا.

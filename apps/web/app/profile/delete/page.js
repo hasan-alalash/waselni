@@ -8,7 +8,7 @@ import PasswordField from "@/app/components/PasswordField";
 import PageSkeleton from "@/app/components/PageSkeleton";
 import { useUser } from "@/app/components/UserProvider";
 import { ErrorState } from "@/app/components/ui";
-import { DELETE_ACCOUNT_PHRASE } from "@/app/lib/validation";
+import { DELETE_ACCOUNT_PHRASE } from "@waselni/shared/validation";
 
 export default function DeleteAccountPage() {
   const router = useRouter();

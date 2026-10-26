@@ -8,7 +8,7 @@ import {
   isWithinResendCooldown,
 } from "@/app/lib/emailCodes";
 import { sendEmail } from "@/app/lib/mailer";
-import { normalizeEmail } from "@/app/lib/validation";
+import { normalizeEmail } from "@waselni/shared/validation";
 import { enforceRateLimit, validateSameOrigin } from "@/app/lib/security";
 
 export async function POST(request) {

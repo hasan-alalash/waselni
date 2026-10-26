@@ -14,7 +14,7 @@ async function setup() {
   const Ride = (await import("../../app/models/Ride.js")).default;
   const RideAlert = (await import("../../app/models/RideAlert.js")).default;
   const queries = await import("../../app/lib/queryBuilders.js");
-  const validation = await import("../../app/lib/validation.js");
+  const validation = await import("@waselni/shared/validation");
 
   if (mongoose.connection.readyState !== 1) {
     await mongoose.connect(process.env.TEST_DATABASE_URI);

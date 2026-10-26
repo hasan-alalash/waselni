@@ -5,7 +5,7 @@ import { issueEmailVerification } from "@/app/lib/emailVerification";
 import { publicUser, registerAccount } from "@/app/lib/accounts";
 import { createMobileSession } from "@/app/lib/mobileAuth";
 import { enforceRateLimit } from "@/app/lib/security";
-import { normalizeClientInfo } from "@/app/lib/validation";
+import { normalizeClientInfo } from "@waselni/shared/validation";
 
 export async function POST(request) {
   try {

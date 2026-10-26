@@ -6,7 +6,7 @@ import {
   getSignedUserId,
   validateSameOrigin,
 } from "../app/lib/security.js";
-import { compareVersions, normalizeClientInfo } from "../app/lib/validation.js";
+import { compareVersions, normalizeClientInfo } from "@waselni/shared/validation";
 
 const SECRET = "phase6-test-secret-0123456789abcdefghijklmnop";
 const userA = "64b7f0c2a1b2c3d4e5f60718";

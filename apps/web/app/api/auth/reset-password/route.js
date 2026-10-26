@@ -7,7 +7,7 @@ import {
   EMAIL_CODE_MAX_ATTEMPTS,
   isEmailCodeMatch,
 } from "@/app/lib/emailCodes";
-import { normalizeEmail } from "@/app/lib/validation";
+import { normalizeEmail } from "@waselni/shared/validation";
 import { enforceRateLimit, validateSameOrigin } from "@/app/lib/security";
 
 export async function POST(request) {

@@ -7,7 +7,7 @@ import {
   rejectOversizedBody,
   validateSameOrigin,
 } from "../app/lib/security.js";
-import { profileImagePattern } from "../app/lib/validation.js";
+import { profileImagePattern } from "@waselni/shared/validation";
 import {
   generateEmailCode,
   hashEmailCode,

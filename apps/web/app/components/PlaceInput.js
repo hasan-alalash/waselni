@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import Icon from "./Icon";
-import { formatRideCount } from "@/app/lib/format";
+import { formatRideCount } from "@waselni/shared/format";
 
 const DEBOUNCE_MS = 200;
 

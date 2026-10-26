@@ -5,7 +5,7 @@ import User from "@/app/models/User";
 import { getAuthenticatedUserId } from "@/app/lib/auth";
 import { sendEmail } from "@/app/lib/mailer";
 import { enforceRateLimit, validateSameOrigin } from "@/app/lib/security";
-import { SUPPORT_CATEGORIES, validateSupportInput } from "@/app/lib/validation";
+import { SUPPORT_CATEGORIES, validateSupportInput } from "@waselni/shared/validation";
 
 // «تواصل مع الدعم» متاح للزائر أيضاً (مثلاً من لا يستطيع الدخول لحسابه).
 export async function POST(request) {

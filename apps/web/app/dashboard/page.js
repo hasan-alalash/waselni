@@ -6,7 +6,7 @@ import Icon from "@/app/components/Icon";
 import { useUser } from "@/app/components/UserProvider";
 import { ErrorState } from "@/app/components/ui";
 import { BarChart, toSeries } from "@/app/components/charts";
-import { formatPrice, formatRating } from "@/app/lib/format";
+import { formatPrice, formatRating } from "@waselni/shared/format";
 import { useApi } from "@/app/lib/useApi";
 import DashboardSkeleton from "./DashboardSkeleton";
 

@@ -5,7 +5,7 @@ import Notification from "@/app/models/Notification";
 import { getAuthenticatedUserId } from "@/app/lib/auth";
 import { enforceRateLimit, validateSameOrigin } from "@/app/lib/security";
 import { blockedResponse, isBlockedBetween } from "@/app/lib/blocks";
-import { validateQuestionText } from "@/app/lib/validation";
+import { validateQuestionText } from "@waselni/shared/validation";
 
 const OBJECT_ID_PATTERN = /^[a-f\d]{24}$/i;
 const MAX_OPEN_QUESTIONS = 3;

@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { StatusBadge } from "@/app/components/ui";
-import { formatDateTime, formatPrice } from "@/app/lib/format";
+import { formatDateTime, formatPrice } from "@waselni/shared/format";
 import { useApi } from "@/app/lib/useApi";
 import { Action, Empty, FilterBar, Pager, Row } from "./adminUi";
 

@@ -13,9 +13,9 @@ import PageSkeleton from "@/app/components/PageSkeleton";
 import Toast from "@/app/components/Toast";
 import { useUser } from "@/app/components/UserProvider";
 import { Avatar, ErrorState, Rating, VerifiedBadge } from "@/app/components/ui";
-import { formatDate } from "@/app/lib/format";
+import { formatDate } from "@waselni/shared/format";
 import { useApi } from "@/app/lib/useApi";
-import { REPORT_CATEGORIES } from "@/app/lib/validation";
+import { REPORT_CATEGORIES } from "@waselni/shared/validation";
 
 export default function PublicProfilePage({ params }) {
   const { id: userId } = use(params);

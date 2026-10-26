@@ -5,7 +5,7 @@ import Link from "next/link";
 import Icon from "@/app/components/Icon";
 import { useToast } from "@/app/components/ToastProvider";
 import { Avatar } from "@/app/components/ui";
-import { formatDateTime } from "@/app/lib/format";
+import { formatDateTime } from "@waselni/shared/format";
 import { useApi } from "@/app/lib/useApi";
 
 // «اسأل السائق» قبل الحجز. الإجابات تظهر لكل الزوار فتفيد غيرهم أيضاً.

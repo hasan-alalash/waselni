@@ -4,7 +4,7 @@ import RideQuestion from "@/app/models/RideQuestion";
 import Notification from "@/app/models/Notification";
 import { getAuthenticatedUserId } from "@/app/lib/auth";
 import { validateSameOrigin } from "@/app/lib/security";
-import { validateQuestionText } from "@/app/lib/validation";
+import { validateQuestionText } from "@waselni/shared/validation";
 
 const OBJECT_ID_PATTERN = /^[a-f\d]{24}$/i;
 const notFound = () =>

@@ -9,7 +9,7 @@ import { enforceRateLimit, validateSameOrigin } from "@/app/lib/security";
 import {
   DELETE_ACCOUNT_PHRASE,
   isDeleteConfirmation,
-} from "@/app/lib/validation";
+} from "@waselni/shared/validation";
 import {
   EMAIL_CODE_MAX_ATTEMPTS,
   EMAIL_CODE_TTL_MS,

@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import Icon from "@/app/components/Icon";
 import { useUser } from "@/app/components/UserProvider";
-import { formatTime } from "@/app/lib/format";
+import { formatTime } from "@waselni/shared/format";
 
 const MeetingPointMap = dynamic(
   () => import("@/app/components/MeetingPointMap"),

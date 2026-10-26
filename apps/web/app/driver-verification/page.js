@@ -7,7 +7,7 @@ import PageSkeleton from "@/app/components/PageSkeleton";
 import Toast from "@/app/components/Toast";
 import { useUser } from "@/app/components/UserProvider";
 import { ErrorState, PageHeader } from "@/app/components/ui";
-import { formatDate } from "@/app/lib/format";
+import { formatDate } from "@waselni/shared/format";
 
 export default function DriverVerificationPage() {
   const { user, loading } = useUser();

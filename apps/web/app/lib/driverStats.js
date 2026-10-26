@@ -1,7 +1,7 @@
 import mongoose from "mongoose";
 import Review from "@/app/models/Review";
 import Ride from "@/app/models/Ride";
-import { REVIEW_ASPECTS } from "@/app/lib/validation";
+import { REVIEW_ASPECTS } from "@waselni/shared/validation";
 import { driverReliabilityMatch } from "@/app/lib/queryBuilders";
 
 // النسبة لا تُعرض قبل هذا العدد من الرحلات؛ إلغاء واحد من رحلتين ليس مؤشراً.

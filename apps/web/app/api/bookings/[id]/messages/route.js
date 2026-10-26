@@ -5,7 +5,7 @@ import Notification from "@/app/models/Notification";
 import { getAuthenticatedUserId } from "@/app/lib/auth";
 import { enforceRateLimit, validateSameOrigin } from "@/app/lib/security";
 import { blockedResponse, isBlockedBetween } from "@/app/lib/blocks";
-import { normalizeMeetingPoint } from "@/app/lib/validation";
+import { normalizeMeetingPoint } from "@waselni/shared/validation";
 
 export async function GET(request, { params }) {
   return handleMessages(request, params, "read");

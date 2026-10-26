@@ -1,7 +1,7 @@
 import crypto from "node:crypto";
 import connectDB from "@/app/lib/db";
 import User from "@/app/models/User";
-import { profileImagePattern } from "@/app/lib/validation";
+import { profileImagePattern } from "@waselni/shared/validation";
 import { getAuthenticatedUserId } from "@/app/lib/auth";
 import { deleteObject, putObject } from "@/app/lib/storage";
 import {

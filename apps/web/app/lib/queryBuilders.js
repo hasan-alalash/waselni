@@ -1,6 +1,6 @@
 // شروط استعلامات MongoDB المستخدمة في أكثر من مكان. الملف لا يستورد عبر
 // الاسم المستعار @/ حتى تختبره اختبارات التكامل مباشرة.
-import { normalizePlaceKey } from "./validation.js";
+import { normalizePlaceKey } from "@waselni/shared/validation";
 
 // هل اسم المكان المحفوظ في التنبيه (حقل key) جزء من أحد أسماء الرحلة؟
 // $literal يمنع تفسير اسم مكان يبدأ بـ $ كمسار حقل.

@@ -5,7 +5,7 @@ import dynamic from "next/dynamic";
 import Icon from "@/app/components/Icon";
 import PageSkeleton from "@/app/components/PageSkeleton";
 import { Avatar, ErrorState, RouteLine, VerifiedBadge } from "@/app/components/ui";
-import { formatDay, formatTime } from "@/app/lib/format";
+import { formatDay, formatTime } from "@waselni/shared/format";
 import {
   distanceBetween,
   fetchRoute,

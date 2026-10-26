@@ -2,7 +2,7 @@ import connectDB from "@/app/lib/db";
 import { checkPassword, parseLogin, publicUser } from "@/app/lib/accounts";
 import { createMobileSession } from "@/app/lib/mobileAuth";
 import { enforceRateLimit } from "@/app/lib/security";
-import { normalizeClientInfo } from "@/app/lib/validation";
+import { normalizeClientInfo } from "@waselni/shared/validation";
 
 // دخول تطبيق الجوال: يعيد توكن وصول قصير وتوكن تجديد بدل ملف الارتباط.
 export async function POST(request) {

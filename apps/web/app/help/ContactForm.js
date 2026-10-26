@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useUser } from "@/app/components/UserProvider";
-import { SUPPORT_CATEGORIES } from "@/app/lib/validation";
+import { SUPPORT_CATEGORIES } from "@waselni/shared/validation";
 
 export default function ContactForm() {
   const { user } = useUser();

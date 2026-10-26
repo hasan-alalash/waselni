@@ -25,9 +25,9 @@ import {
   bookingStatusLabels,
   formatDateTime,
   formatPrice,
-} from "@/app/lib/format";
+} from "@waselni/shared/format";
 import { useApi } from "@/app/lib/useApi";
-import { cancelReasonLabel } from "@/app/lib/cancelReasons";
+import { cancelReasonLabel } from "@waselni/shared/cancelReasons";
 import ReviewForm from "./ReviewForm";
 
 export default function BookingsPage() {

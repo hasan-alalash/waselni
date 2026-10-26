@@ -4,7 +4,7 @@ import Report from "@/app/models/Report";
 import User from "@/app/models/User";
 import { getAuthenticatedUserId } from "@/app/lib/auth";
 import { enforceRateLimit, validateSameOrigin } from "@/app/lib/security";
-import { normalizeReportCategory } from "@/app/lib/validation";
+import { normalizeReportCategory } from "@waselni/shared/validation";
 
 export async function POST(request) {
   try {

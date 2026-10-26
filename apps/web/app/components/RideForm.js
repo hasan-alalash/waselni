@@ -15,7 +15,7 @@ import {
   formatPrice,
   formatRideCount,
   toLocalInputValue,
-} from "@/app/lib/format";
+} from "@waselni/shared/format";
 import {
   distanceBetween,
   formatDistance,

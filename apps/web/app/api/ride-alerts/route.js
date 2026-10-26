@@ -3,7 +3,7 @@ import RideAlert from "@/app/models/RideAlert";
 import Ride from "@/app/models/Ride";
 import { getAuthenticatedUserId } from "@/app/lib/auth";
 import { enforceRateLimit, validateSameOrigin } from "@/app/lib/security";
-import { escapeRegex, validateRideAlertInput } from "@/app/lib/validation";
+import { escapeRegex, validateRideAlertInput } from "@waselni/shared/validation";
 import { alertDayRange } from "@/app/lib/rideAlerts";
 
 const MAX_ALERTS_PER_USER = 10;

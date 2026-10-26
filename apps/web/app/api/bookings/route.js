@@ -5,7 +5,7 @@ import Booking from "@/app/models/Booking";
 import Ride from "@/app/models/Ride";
 import { getAuthenticatedUserId } from "@/app/lib/auth";
 import { requireVerifiedEmail } from "@/app/lib/emailVerification";
-import { validateBookingInput } from "@/app/lib/validation";
+import { validateBookingInput } from "@waselni/shared/validation";
 import Notification from "@/app/models/Notification";
 import { sendExternalNotification } from "@/app/lib/externalNotifications";
 import { enforceRateLimit, validateSameOrigin } from "@/app/lib/security";

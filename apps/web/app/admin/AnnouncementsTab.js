@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { formatDateTime, toLocalInputValue } from "@/app/lib/format";
+import { formatDateTime, toLocalInputValue } from "@waselni/shared/format";
 import { useApi } from "@/app/lib/useApi";
 import { Action, Empty } from "./adminUi";
 
