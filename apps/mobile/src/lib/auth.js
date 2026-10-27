@@ -3,6 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { api, clientInfo, onSessionEnded } from "./session";
 import { unregisterPush } from "./push";
 import { closeRealtime } from "./realtime";
+import { stopTracking } from "./tracking";
 import { outbox } from "./chat";
 
 const AuthContext = createContext(null);
@@ -73,6 +74,7 @@ export function AuthProvider({ children }) {
         queryClient.clear();
         outbox.clear();
         closeRealtime();
+        stopTracking({ silent: true });
         setState({
           status: "signedOut",
           user: null,
@@ -138,7 +140,9 @@ export function AuthProvider({ children }) {
       startSession,
 
       async signOut() {
-        // قبل إنهاء الجلسة: الخادم يحتاج التوكن ليعرف أي جهاز يوقف إشعاراته.
+        // قبل إنهاء الجلسة: الخادم يحتاج التوكن ليعرف أي جهاز يوقف إشعاراته
+        // وأي رحلة يوقف مشاركة موقعها.
+        await stopTracking();
         await unregisterPush();
         await api.signOut();
         queryClient.clear();

@@ -17,9 +17,11 @@ import {
 import { REVIEW_ASPECTS } from "@waselni/shared/validation";
 import { AppText, Avatar, Badge, Banner, Button, Card, EmptyState, Field, IconButton, SectionTitle, Stepper } from "../../../components/ui";
 import RouteMap from "../../../components/RouteMap";
+import { FamilyShare, LiveLocationCard, SharingCard, SosButton } from "../../../components/RideSafety";
 import { useAuth } from "../../../lib/auth";
 import { fetchRoute, hasCoordinates } from "../../../lib/geo";
 import { mapsAvailable } from "../../../lib/maps";
+import { useNow } from "../../../lib/useNow";
 import { mediaUrl } from "../../../lib/media";
 import { api } from "../../../lib/session";
 import { spacing, useTheme } from "../../../theme";
@@ -61,6 +63,11 @@ function Details({ data, initialSeats }) {
   const { ride, reviews, reviewsCount, reliability, ratingBreakdown, viewerBooking, viewerFavorites } = data;
   const driver = ride.driver || {};
   const isDriver = user?._id === driver._id;
+  const active = ride.status === "active";
+  const accepted = viewerBooking?.status === "accepted";
+  // زر الطوارئ يظهر قبل الانطلاق بساعة وطوال الرحلة، كما في الموقع.
+  const now = useNow(60 * 1000);
+  const inProgress = active && now >= new Date(ride.date).getTime() - SOS_LEAD_MS;
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
@@ -72,7 +79,16 @@ function Details({ data, initialSeats }) {
       />
       <ScrollView contentContainerStyle={{ padding: spacing.lg, gap: spacing.lg }}>
         <RouteCard ride={ride} />
+        {isDriver && active && <SharingCard ride={ride} />}
+        {!isDriver && accepted && active && <LiveLocationCard ride={ride} />}
         <RideRouteMap ride={ride} />
+        {(isDriver || accepted) && active && (
+          <Card>
+            <SectionTitle>{t("safety.title")}</SectionTitle>
+            {inProgress && <SosButton ride={ride} />}
+            <FamilyShare ride={ride} />
+          </Card>
+        )}
         <DriverCard
           driver={driver}
           reviewsCount={reviewsCount}
@@ -90,6 +106,8 @@ function Details({ data, initialSeats }) {
     </View>
   );
 }
+
+const SOS_LEAD_MS = 60 * 60 * 1000;
 
 // خريطة المسار إن كانت للرحلة إحداثيات (نسخة التطوير فقط، لا شيء في Expo Go).
 function RideRouteMap({ ride }) {
