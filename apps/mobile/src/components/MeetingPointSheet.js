@@ -5,6 +5,8 @@ import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { useTranslation } from "react-i18next";
 import * as Location from "expo-location";
 import { AppText, Banner, Button, Field } from "./ui";
+import PointPicker from "./PointPicker";
+import { mapsAvailable } from "../lib/maps";
 import { radius, spacing, useTheme } from "../theme";
 
 const LOCATION_TIMEOUT_MS = 15000;
@@ -17,8 +19,8 @@ function withTimeout(promise, ms) {
 }
 
 /**
- * مشاركة نقطة الالتقاء من موقع الهاتف الحالي مع وصف اختياري.
- * اختيار النقطة على الخريطة يأتي مع خرائط التطبيق (الأسبوع 19).
+ * مشاركة نقطة الالتقاء: موقع الهاتف الحالي مع وصف اختياري، أو نقطة على
+ * الخريطة (نسخة التطوير فقط؛ في Expo Go يبقى الموقع الحالي).
  * onSend({ lat, lng, label })
  */
 export default function MeetingPointSheet({ visible, onClose, onSend }) {
@@ -28,6 +30,7 @@ export default function MeetingPointSheet({ visible, onClose, onSend }) {
   const [label, setLabel] = useState("");
   const [locating, setLocating] = useState(false);
   const [error, setError] = useState("");
+  const [mapOpen, setMapOpen] = useState(false);
 
   function close() {
     if (locating) return;
@@ -65,6 +68,22 @@ export default function MeetingPointSheet({ visible, onClose, onSend }) {
     }
   }
 
+  if (mapOpen) {
+    return (
+      <PointPicker
+        title={t("chat.pointTitle")}
+        initial={{ name: label.trim() }}
+        nameRequired={false}
+        onClose={() => setMapOpen(false)}
+        onPick={(place) => {
+          setMapOpen(false);
+          setLabel("");
+          onSend({ lat: place.lat, lng: place.lng, label: place.name.slice(0, 120) });
+        }}
+      />
+    );
+  }
+
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={close} statusBarTranslucent navigationBarTranslucent>
       <KeyboardAvoidingView behavior="padding" style={{ flex: 1, justifyContent: "flex-end" }}>
@@ -94,6 +113,9 @@ export default function MeetingPointSheet({ visible, onClose, onSend }) {
           />
           <Banner message={error} />
           <Button title={t("chat.shareLocation")} icon="navigate-outline" loading={locating} onPress={shareLocation} />
+          {mapsAvailable && (
+            <Button title={t("chat.pickOnMap")} icon="map-outline" variant="secondary" onPress={() => setMapOpen(true)} disabled={locating} />
+          )}
           <Button title={t("common.cancel")} variant="ghost" onPress={close} disabled={locating} />
         </View>
       </KeyboardAvoidingView>

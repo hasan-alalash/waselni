@@ -16,7 +16,10 @@ import {
 } from "@waselni/shared/format";
 import { REVIEW_ASPECTS } from "@waselni/shared/validation";
 import { AppText, Avatar, Badge, Banner, Button, Card, EmptyState, Field, IconButton, SectionTitle, Stepper } from "../../../components/ui";
+import RouteMap from "../../../components/RouteMap";
 import { useAuth } from "../../../lib/auth";
+import { fetchRoute, hasCoordinates } from "../../../lib/geo";
+import { mapsAvailable } from "../../../lib/maps";
 import { mediaUrl } from "../../../lib/media";
 import { api } from "../../../lib/session";
 import { spacing, useTheme } from "../../../theme";
@@ -69,6 +72,7 @@ function Details({ data, initialSeats }) {
       />
       <ScrollView contentContainerStyle={{ padding: spacing.lg, gap: spacing.lg }}>
         <RouteCard ride={ride} />
+        <RideRouteMap ride={ride} />
         <DriverCard
           driver={driver}
           reviewsCount={reviewsCount}
@@ -85,6 +89,25 @@ function Details({ data, initialSeats }) {
       <BookingBar ride={ride} viewerBooking={viewerBooking} isDriver={isDriver} initialSeats={initialSeats} />
     </View>
   );
+}
+
+// خريطة المسار إن كانت للرحلة إحداثيات (نسخة التطوير فقط، لا شيء في Expo Go).
+function RideRouteMap({ ride }) {
+  const points = hasCoordinates(ride.fromLocation) && hasCoordinates(ride.toLocation)
+    ? [
+        { ...ride.fromLocation, kind: "from" },
+        ...(ride.stopPoints || []).filter(hasCoordinates).map((stop) => ({ ...stop, kind: "stop" })),
+        { ...ride.toLocation, kind: "to" },
+      ]
+    : [];
+  const { data: route } = useQuery({
+    queryKey: ["route", ride._id, points.map((point) => `${point.lat},${point.lng}`).join("|")],
+    queryFn: () => fetchRoute(points),
+    enabled: mapsAvailable && points.length >= 2,
+    staleTime: Infinity,
+  });
+  if (!mapsAvailable || points.length < 2) return null;
+  return <RouteMap points={points} positions={route?.positions} />;
 }
 
 function Row({ icon, children, color }) {

@@ -2,13 +2,14 @@
   "name": "@waselni/shared",
   "version": "0.1.0",
   "private": true,
-  "description": "Pure JavaScript shared by the website and the mobile app: validation rules, cancel reasons, formatting.",
+  "description": "Pure JavaScript shared by the website and the mobile app: validation rules, cancel reasons, formatting, place search and routing.",
   "type": "module",
   "exports": {
     "./validation": "./src/validation.js",
     "./cancelReasons": "./src/cancelReasons.js",
     "./format": "./src/format.js",
     "./notificationPrefs": "./src/notificationPrefs.js",
-    "./errorCodes": "./src/errorCodes.js"
+    "./errorCodes": "./src/errorCodes.js",
+    "./geo": "./src/geo.js"
   }
 }

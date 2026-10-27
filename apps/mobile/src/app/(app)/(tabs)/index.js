@@ -86,6 +86,33 @@ export default function Search() {
           <Banner message={error} />
           <Button title={t("search.button")} icon="search" onPress={search} />
         </Card>
+
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => router.push("/rides/new")}
+          style={({ pressed }) => ({
+            flexDirection: "row",
+            alignItems: "center",
+            gap: spacing.md,
+            padding: spacing.lg,
+            borderRadius: 16,
+            borderWidth: 1,
+            borderColor: colors.line,
+            backgroundColor: colors.surface,
+            opacity: pressed ? 0.85 : 1,
+          })}
+        >
+          <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: colors.softBrand, alignItems: "center", justifyContent: "center" }}>
+            <Ionicons name="car-outline" size={24} color={colors.brand} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <AppText weight="bold">{t("create.newRide")}</AppText>
+            <AppText muted size={13}>
+              {t("create.newRideText")}
+            </AppText>
+          </View>
+          <Ionicons name="chevron-back" size={20} color={colors.muted} />
+        </Pressable>
       </View>
     </Screen>
   );

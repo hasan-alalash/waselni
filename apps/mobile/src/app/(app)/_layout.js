@@ -23,6 +23,7 @@ export default function AppLayout() {
       <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
       <Stack.Screen name="confirm-email" options={{ title: t("auth.verifyTitle") }} />
       <Stack.Screen name="rides/results" options={{ title: t("results.title") }} />
+      <Stack.Screen name="rides/new" options={{ title: t("create.title") }} />
       <Stack.Screen name="rides/[id]" options={{ title: t("ride.title") }} />
       <Stack.Screen name="chat/[bookingId]" options={{ headerShown: false }} />
       <Stack.Screen name="requests" options={{ title: t("requests.title") }} />
