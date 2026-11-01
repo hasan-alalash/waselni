@@ -29,14 +29,15 @@ export default function DriverVerification() {
   const [image, setImage] = useState(null);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState(null);
+  const [photoError, setPhotoError] = useState("");
 
   async function capture(source) {
-    setNotice(null);
+    setPhotoError("");
     try {
       const picked = await pickImage(source, "license", { cameraPermission: t("account.cameraPermission") });
       if (picked) setImage(picked);
     } catch (error) {
-      setNotice({ type: "error", message: error.message });
+      setPhotoError(error.message);
     }
   }
 
@@ -140,6 +141,7 @@ export default function DriverVerification() {
                 </AppText>
               </Pressable>
             )}
+            <Banner message={photoError} />
             {!image && <Button title={t("driver.fromLibrary")} variant="ghost" icon="images-outline" onPress={() => capture("library")} />}
           </Card>
 

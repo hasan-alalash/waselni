@@ -27,6 +27,7 @@ export default function EditProfile() {
   const [saving, setSaving] = useState(false);
   const [photoBusy, setPhotoBusy] = useState(false);
   const [notice, setNotice] = useState(null);
+  const [photoError, setPhotoError] = useState("");
   const genderLocked = Boolean(user?.gender);
 
   async function save() {
@@ -64,7 +65,7 @@ export default function EditProfile() {
   }
 
   async function changePhoto(source) {
-    setNotice(null);
+    setPhotoError("");
     setPhotoBusy(true);
     try {
       const image = await pickImage(source, "profile", { cameraPermission: t("account.cameraPermission") });
@@ -72,13 +73,14 @@ export default function EditProfile() {
       await api.post("/api/profile/image", imageForm(image, "file"));
       await refreshUser();
     } catch (error) {
-      setNotice({ type: "error", message: error.message });
+      setPhotoError(error.message);
     } finally {
       setPhotoBusy(false);
     }
   }
 
   async function removePhoto() {
+    setPhotoError("");
     setPhotoBusy(true);
     try {
       const data = await api.patch("/api/profile", {
@@ -90,19 +92,26 @@ export default function EditProfile() {
       });
       setUser(data.user);
     } catch (error) {
-      setNotice({ type: "error", message: error.message });
+      setPhotoError(error.message);
     } finally {
       setPhotoBusy(false);
     }
   }
 
+  // أندرويد يعرض 3 أزرار كحد أقصى في التنبيه: الإلغاء بلمس خارجه.
   function photoOptions() {
-    Alert.alert(t("account.photo"), undefined, [
-      { text: t("account.takePhoto"), onPress: () => changePhoto("camera") },
-      { text: t("account.choosePhoto"), onPress: () => changePhoto("library") },
-      ...(user?.profileImage ? [{ text: t("account.removePhoto"), style: "destructive", onPress: removePhoto }] : []),
-      { text: t("common.cancel"), style: "cancel" },
-    ]);
+    Alert.alert(
+      t("account.photo"),
+      undefined,
+      [
+        { text: t("account.takePhoto"), onPress: () => changePhoto("camera") },
+        { text: t("account.choosePhoto"), onPress: () => changePhoto("library") },
+        user?.profileImage
+          ? { text: t("account.removePhoto"), style: "destructive", onPress: removePhoto }
+          : { text: t("common.cancel"), style: "cancel" },
+      ],
+      { cancelable: true },
+    );
   }
 
   return (
@@ -135,6 +144,7 @@ export default function EditProfile() {
         <AppText muted size={13}>
           {t("account.photoHint")}
         </AppText>
+        {Boolean(photoError) && <Banner message={photoError} />}
       </View>
 
       <Card>

@@ -2,6 +2,7 @@ import * as SecureStore from "expo-secure-store";
 import Constants from "expo-constants";
 import { Platform } from "react-native";
 import { createApiClient } from "./apiClient";
+import { xhrFetch } from "./xhrFetch";
 
 // عنوان الخادم من apps/mobile/.env.local (EXPO_PUBLIC_API_URL). في التطوير
 // يكون عنوان الحاسوب على الشبكة المحلية، مثل http://192.168.1.10:3000.
@@ -26,6 +27,7 @@ export function onSessionEnded(listener) {
 export const api = createApiClient({
   baseUrl: API_URL,
   tokenStore,
+  formFetchImpl: xhrFetch,
   onSessionEnded: (code) => sessionEndedListeners.forEach((listener) => listener(code)),
 });
 

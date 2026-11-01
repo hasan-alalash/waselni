@@ -29,11 +29,14 @@ async function readJson(response) {
 /**
  * tokenStore: { getRefreshToken(), setRefreshToken(token), clear() } (async)
  * onSessionEnded(code): تُستدعى حين يرفض الخادم توكن التجديد (يُعاد المستخدم للدخول).
+ * formFetchImpl: بديل fetch لطلبات FormData (رفع الصور). Expo يستبدل fetch العام
+ * بنسخة لا تقبل ملفات { uri, name, type }، فيمرَّر هنا إرسال بـ XMLHttpRequest.
  */
 export function createApiClient({
   baseUrl,
   tokenStore,
   fetchImpl = (...args) => fetch(...args),
+  formFetchImpl = null,
   onSessionEnded = () => {},
   now = () => Date.now(),
 }) {
@@ -58,7 +61,8 @@ export function createApiClient({
     };
 
     try {
-      return await fetchImpl(`${baseUrl}${path}`, init);
+      const impl = isForm && formFetchImpl ? formFetchImpl : fetchImpl;
+      return await impl(`${baseUrl}${path}`, init);
     } catch (error) {
       if (error?.name === "AbortError") throw error;
       throw new ApiError(0, "NETWORK_ERROR", NETWORK_ERROR_MESSAGE);

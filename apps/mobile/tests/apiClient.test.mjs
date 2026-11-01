@@ -208,3 +208,37 @@ test("public requests send no token and sign-out clears the device", async () =>
   assert.equal(await client.hasSession(), false);
   assert.deepEqual(server.calls.at(-1).body, { refreshToken: "R1" });
 });
+
+test("FormData requests go through formFetchImpl, JSON requests through fetchImpl", async () => {
+  const calls = [];
+  const response = () => ({ ok: true, status: 200, json: async () => ({ ok: true }) });
+  const api = createApiClient({
+    baseUrl: "https://x.test",
+    tokenStore: {
+      getRefreshToken: async () => "r",
+      setRefreshToken: async () => {},
+      clear: async () => {},
+    },
+    fetchImpl: async (url) => {
+      calls.push(["json", url]);
+      if (url.endsWith("/api/mobile/refresh")) {
+        return { ok: true, status: 200, json: async () => ({ accessToken: "a", refreshToken: "r2", expiresIn: 900 }) };
+      }
+      return response();
+    },
+    formFetchImpl: async (url, init) => {
+      calls.push(["form", url, init.headers.Authorization, init.headers["Content-Type"]]);
+      return response();
+    },
+  });
+
+  await api.post("/api/profile/image", new FormData());
+  await api.get("/api/profile");
+
+  const form = calls.find((call) => call[0] === "form");
+  assert.equal(form[1], "https://x.test/api/profile/image");
+  assert.equal(form[2], "Bearer a");
+  // الحد الفاصل يضعه النظام؛ لا Content-Type يدوي.
+  assert.equal(form[3], undefined);
+  assert.ok(calls.some((call) => call[0] === "json" && call[1].endsWith("/api/profile")));
+});
