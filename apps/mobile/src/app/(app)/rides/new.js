@@ -614,7 +614,6 @@ export default function NewRide() {
                 placeholder={t("create.notesPlaceholder")}
                 multiline
                 maxLength={1000}
-                style={{ minHeight: 90 }}
               />
             </Card>
           </>

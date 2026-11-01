@@ -9,6 +9,7 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { formatDay, formatTime } from "@waselni/shared/format";
 import { AppText, Avatar, Banner, Button, Chip, EmptyState } from "../../../components/ui";
 import MeetingPointSheet from "../../../components/MeetingPointSheet";
+import UserSafetyMenu from "../../../components/UserSafetyMenu";
 import { useAuth } from "../../../lib/auth";
 import { chatKey, outbox, useOutbox } from "../../../lib/chat";
 import { localDateKey } from "../../../lib/dates";
@@ -33,7 +34,7 @@ function mapLink({ lat, lng }) {
 // محادثة الحجز بنفس سلوك الموقع (apps/web/app/bookings/ChatBox.js): الرسالة
 // تظهر فوراً من صندوق الإرسال، ✓✓ من readAt، ردود سريعة، ونقطة الالتقاء.
 export default function Chat() {
-  const { bookingId, name, image, route } = useLocalSearchParams();
+  const { bookingId, name, image, route, userId } = useLocalSearchParams();
   const router = useRouter();
   const { t } = useTranslation();
   const { colors } = useTheme();
@@ -189,6 +190,7 @@ export default function Chat() {
             </AppText>
           )}
         </View>
+        <UserSafetyMenu userId={userId} name={name} />
       </View>
 
       {!online && (

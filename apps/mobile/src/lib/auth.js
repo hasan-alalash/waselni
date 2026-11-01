@@ -139,6 +139,16 @@ export function AuthProvider({ children }) {
       // تغيير كلمة المرور من التطبيق يعيد توكنات جديدة لهذا الجهاز.
       startSession,
 
+      // بعد حذف الحساب: الخادم حذف الجلسات، فيُمسح ما على الجهاز فقط.
+      async accountDeleted() {
+        await stopTracking({ silent: true });
+        await api.signOut();
+        queryClient.clear();
+        outbox.clear();
+        closeRealtime();
+        setState({ status: "signedOut", user: null, notice: "" });
+      },
+
       async signOut() {
         // قبل إنهاء الجلسة: الخادم يحتاج التوكن ليعرف أي جهاز يوقف إشعاراته
         // وأي رحلة يوقف مشاركة موقعها.

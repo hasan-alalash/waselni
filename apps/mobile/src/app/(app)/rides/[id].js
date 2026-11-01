@@ -17,6 +17,7 @@ import {
 import { REVIEW_ASPECTS } from "@waselni/shared/validation";
 import { AppText, Avatar, Badge, Banner, Button, Card, EmptyState, Field, IconButton, SectionTitle, Stepper } from "../../../components/ui";
 import RouteMap from "../../../components/RouteMap";
+import UserSafetyMenu from "../../../components/UserSafetyMenu";
 import { FamilyShare, LiveLocationCard, SharingCard, SosButton } from "../../../components/RideSafety";
 import { useAuth } from "../../../lib/auth";
 import { fetchRoute, hasCoordinates } from "../../../lib/geo";
@@ -205,7 +206,16 @@ function DriverCard({ driver, reviewsCount, reliability, ratingBreakdown, follow
 
   return (
     <Card>
-      <SectionTitle action={!isSelf && <FavoriteToggle kind="driver" id={driver._id} active={following} rideId={rideId} label />}>
+      <SectionTitle
+        action={
+          !isSelf && (
+            <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.sm }}>
+              <FavoriteToggle kind="driver" id={driver._id} active={following} rideId={rideId} label />
+              <UserSafetyMenu userId={driver._id} name={driver.name} />
+            </View>
+          )
+        }
+      >
         {t("ride.driver")}
       </SectionTitle>
       <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.md }}>
@@ -463,6 +473,7 @@ function BookingBar({ ride, viewerBooking, isDriver, initialSeats }) {
                 pathname: "/chat/[bookingId]",
                 params: {
                   bookingId: viewerBooking._id,
+                  userId: ride.driver?._id || "",
                   name: ride.driver?.name || "",
                   image: ride.driver?.profileImage || "",
                   route: `${ride.from} ← ${ride.to}`,

@@ -33,6 +33,12 @@ export default function AppLayout() {
       <Stack.Screen name="rides/new" options={{ title: t("create.title") }} />
       <Stack.Screen name="rides/[id]" options={{ title: t("ride.title") }} />
       <Stack.Screen name="chat/[bookingId]" options={{ headerShown: false }} />
+      <Stack.Screen name="account/edit" options={{ title: t("account.editTitle") }} />
+      <Stack.Screen name="account/driver" options={{ title: t("driver.title") }} />
+      <Stack.Screen name="account/saved" options={{ title: t("saved.title") }} />
+      <Stack.Screen name="account/settings" options={{ title: t("settings.title") }} />
+      <Stack.Screen name="account/password" options={{ title: t("settings.password") }} />
+      <Stack.Screen name="account/delete" options={{ title: t("settings.deleteAccount") }} />
       <Stack.Screen name="my-rides" options={{ title: t("myRides.title") }} />
       <Stack.Screen name="requests" options={{ title: t("requests.title") }} />
       <Stack.Screen name="review" options={{ title: t("review.title"), presentation: "modal" }} />

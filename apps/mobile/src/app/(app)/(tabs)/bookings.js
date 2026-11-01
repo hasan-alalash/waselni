@@ -51,6 +51,7 @@ export default function MyBookings() {
                 pathname: "/chat/[bookingId]",
                 params: {
                   bookingId: item._id,
+                  userId: item.ride?.driver?._id || "",
                   name: item.ride?.driver?.name || "",
                   image: item.ride?.driver?.profileImage || "",
                   route: item.ride ? `${item.ride.from} ← ${item.ride.to}` : "",

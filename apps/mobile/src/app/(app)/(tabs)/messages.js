@@ -55,6 +55,7 @@ export default function Conversations() {
                   pathname: "/chat/[bookingId]",
                   params: {
                     bookingId: item.bookingId,
+                    userId: item.other?._id || "",
                     name: item.other?.name || "",
                     image: item.other?.profileImage || "",
                     route: `${item.ride.from} ← ${item.ride.to}`,

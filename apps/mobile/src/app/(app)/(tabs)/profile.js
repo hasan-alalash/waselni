@@ -1,26 +1,24 @@
-import { Alert, Image, View } from "react-native";
+import { Alert, Pressable, View } from "react-native";
 import { useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { AppText, Banner, Button, Card, Screen } from "../../../components/ui";
+import { formatRating } from "@waselni/shared/format";
+import { AppText, Avatar, Badge, Banner, Button, Card, Screen } from "../../../components/ui";
 import { useAuth } from "../../../lib/auth";
 import { signOutOfGoogle } from "../../../lib/google";
 import { openWebPage } from "../../../lib/links";
-import { API_URL, APP_VERSION } from "../../../lib/session";
+import { mediaUrl } from "../../../lib/media";
+import { APP_VERSION } from "../../../lib/session";
 import { spacing, useTheme } from "../../../theme";
 
-// صورة الملف محفوظة كمسار نسبي (/uploads/...) على الخادم.
-function avatarUri(path) {
-  if (!path) return null;
-  return path.startsWith("http") ? path : `${API_URL}${path}`;
-}
+const DRIVER_TONES = { none: "neutral", pending: "amber", approved: "green", rejected: "red" };
 
 export default function Profile() {
   const router = useRouter();
   const { t } = useTranslation();
   const { colors } = useTheme();
   const { user, signOut } = useAuth();
-  const avatar = avatarUri(user?.profileImage);
+  const driverStatus = user?.driverVerification?.status || "none";
 
   function confirmSignOut() {
     Alert.alert(t("profile.signOut"), t("profile.signOutConfirm"), [
@@ -43,21 +41,28 @@ export default function Profile() {
           {t("profile.title")}
         </AppText>
 
-        <Card style={{ flexDirection: "row", alignItems: "center" }}>
-          {avatar ? (
-            <Image source={{ uri: avatar }} style={{ width: 56, height: 56, borderRadius: 28 }} />
-          ) : (
-            <Ionicons name="person-circle" size={56} color={colors.muted} />
-          )}
-          <View style={{ flex: 1 }}>
-            <AppText weight="semibold" size={17}>
-              {user?.name}
-            </AppText>
-            <AppText muted size={14} style={{ writingDirection: "ltr", textAlign: "right" }}>
-              {user?.email}
-            </AppText>
-          </View>
-        </Card>
+        <Pressable onPress={() => router.push("/account/edit")} accessibilityRole="button">
+          <Card style={{ flexDirection: "row", alignItems: "center" }}>
+            <Avatar uri={mediaUrl(user?.profileImage)} size={60} />
+            <View style={{ flex: 1, gap: 2 }}>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.sm }}>
+                <AppText weight="semibold" size={17} numberOfLines={1} style={{ flexShrink: 1 }}>
+                  {user?.name}
+                </AppText>
+                {user?.isVerifiedDriver && <Ionicons name="shield-checkmark" size={18} color={colors.success} />}
+              </View>
+              <AppText muted size={14} numberOfLines={1} style={{ writingDirection: "ltr", textAlign: "right" }}>
+                {user?.email}
+              </AppText>
+              {user?.totalRides > 0 && (
+                <AppText muted size={13}>
+                  ★ {formatRating(user.rating)} · {t("trust.rides", { count: user.totalRides })}
+                </AppText>
+              )}
+            </View>
+            <Ionicons name="chevron-back" size={20} color={colors.muted} />
+          </Card>
+        </Pressable>
 
         {user && !user.emailVerified && (
           <Card>
@@ -66,8 +71,20 @@ export default function Profile() {
           </Card>
         )}
 
-        <Button title={t("myRides.title")} variant="secondary" icon="car-outline" onPress={() => router.push("/my-rides")} />
-        <Button title={t("profile.requests")} variant="secondary" icon="mail-unread-outline" onPress={() => router.push("/requests")} />
+        <Card style={{ gap: 0, paddingVertical: spacing.xs }}>
+          <Row icon="person-outline" label={t("account.editTitle")} onPress={() => router.push("/account/edit")} />
+          <Row
+            icon="shield-checkmark-outline"
+            label={t("driver.title")}
+            badge={<Badge tone={DRIVER_TONES[driverStatus]} label={t(`driver.status_${driverStatus}`)} />}
+            onPress={() => router.push("/account/driver")}
+          />
+          <Row icon="car-outline" label={t("myRides.title")} onPress={() => router.push("/my-rides")} />
+          <Row icon="mail-unread-outline" label={t("profile.requests")} onPress={() => router.push("/requests")} />
+          <Row icon="bookmark-outline" label={t("saved.title")} onPress={() => router.push("/account/saved")} />
+          <Row icon="settings-outline" label={t("settings.title")} onPress={() => router.push("/account/settings")} last />
+        </Card>
+
         <Button title={t("profile.website")} variant="secondary" icon="globe-outline" onPress={() => openWebPage("/profile")} />
         <Button title={t("profile.signOut")} variant="danger" icon="log-out-outline" onPress={confirmSignOut} />
 
@@ -76,5 +93,29 @@ export default function Profile() {
         </AppText>
       </View>
     </Screen>
+  );
+}
+
+function Row({ icon, label, badge, onPress, last = false }) {
+  const { colors } = useTheme();
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      style={({ pressed }) => ({
+        flexDirection: "row",
+        alignItems: "center",
+        gap: spacing.md,
+        paddingVertical: spacing.md,
+        borderBottomWidth: last ? 0 : 1,
+        borderColor: colors.line,
+        opacity: pressed ? 0.7 : 1,
+      })}
+    >
+      <Ionicons name={icon} size={22} color={colors.brand} />
+      <AppText style={{ flex: 1 }}>{label}</AppText>
+      {badge}
+      <Ionicons name="chevron-back" size={18} color={colors.muted} />
+    </Pressable>
   );
 }

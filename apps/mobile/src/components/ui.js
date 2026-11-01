@@ -174,6 +174,7 @@ export const Field = forwardRef(function Field(
             styles.input,
             { color: colors.foreground, fontFamily: fonts.regular },
             ltr && { writingDirection: "ltr", textAlign: "left" },
+            props.multiline && { minHeight: 80, textAlignVertical: "top" },
           ]}
         />
         {password && (

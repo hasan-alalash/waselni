@@ -3,6 +3,6 @@
 export const SITE_NAME = "وصلني";
 export const OPERATOR_NAME = "Eng. Hasan Alalash";
 export const SUPPORT_EMAIL = process.env.NEXT_PUBLIC_SUPPORT_EMAIL || "";
-export const LEGAL_UPDATED_AT = "26 تشرين الأول 2026";
+export const LEGAL_UPDATED_AT = "1 تشرين الثاني 2026";
 // مدة بقاء البيانات المحذوفة في النسخ الاحتياطية قبل أن تُستبدل.
 export const BACKUP_RETENTION_DAYS = 30;

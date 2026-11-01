@@ -114,6 +114,7 @@ export default function Requests() {
                           pathname: "/chat/[bookingId]",
                           params: {
                             bookingId: item._id,
+                            userId: passenger._id || "",
                             name: passenger.name || "",
                             image: passenger.profileImage || "",
                             route: `${ride.from} ← ${ride.to}`,
