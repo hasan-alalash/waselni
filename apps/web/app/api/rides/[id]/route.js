@@ -4,7 +4,7 @@ import { getAuthenticatedUserId } from "@/app/lib/auth";
 import Booking from "@/app/models/Booking";
 import User from "@/app/models/User";
 import { validateCancelReason, validateRideInput } from "@waselni/shared/validation";
-import { validateSameOrigin } from "@/app/lib/security";
+import { enforceRateLimit, validateSameOrigin } from "@/app/lib/security";
 import { notifyRidePassengers } from "@/app/lib/rideNotifications";
 import { getDriverReliability, getReviewBreakdown } from "@/app/lib/driverStats";
 import { DRIVER_CANCEL_REASONS } from "@waselni/shared/cancelReasons";
@@ -100,6 +100,9 @@ export async function PATCH(request, { params }) {
     const originError = validateSameOrigin(request);
     if (originError) return originError;
 
+    const rateLimitError = await enforceRateLimit(request, "write");
+    if (rateLimitError) return rateLimitError;
+
     await connectDB();
 
     // التحقق من تسجيل الدخول
@@ -165,6 +168,12 @@ export async function PATCH(request, { params }) {
         ride._id,
         "ride-cancelled",
         `تم إلغاء الرحلة من ${ride.from} إلى ${ride.to}. السبب: ${reasonText}`,
+        [...OPEN_BOOKING_STATUSES],
+      );
+      // من في قائمة الانتظار لا مقعد له ليحتفظ بحجزه على رحلة ملغاة.
+      await Booking.updateMany(
+        { ride: ride._id, status: "waitlisted" },
+        { $set: { status: "cancelled" } },
       );
 
       return Response.json({
@@ -418,6 +427,9 @@ export async function DELETE(request, { params }) {
     const originError = validateSameOrigin(request);
     if (originError) return originError;
 
+    const rateLimitError = await enforceRateLimit(request, "write");
+    if (rateLimitError) return rateLimitError;
+
     await connectDB();
 
     const userId = await getAuthenticatedUserId();
@@ -454,6 +466,18 @@ export async function DELETE(request, { params }) {
       return apiError("لا يمكن حذف الرحلة لأنها تحتوي على حجوزات أو طلبات حجز", "RIDE_HAS_BOOKINGS", 400);
     }
 
+    // قائمة الانتظار لا تمنع الحذف، لكن أصحابها يُبلَّغون ويُلغى حجزهم حتى لا
+    // يبقى معلقاً على رحلة محذوفة.
+    await notifyRidePassengers(
+      ride._id,
+      "ride-cancelled",
+      `حذف السائق رحلة ${ride.from} إلى ${ride.to} التي كنت في قائمة انتظارها`,
+      ["waitlisted"],
+    );
+    await Booking.updateMany(
+      { ride: ride._id, status: "waitlisted" },
+      { $set: { status: "cancelled" } },
+    );
     await Ride.findByIdAndDelete(id);
 
     return Response.json({ message: "تم حذف الرحلة بنجاح" }, { status: 200 });

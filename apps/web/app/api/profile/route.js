@@ -1,7 +1,7 @@
 import connectDB from "@/app/lib/db";
 import User from "@/app/models/User";
 import { getAuthenticatedUserId } from "@/app/lib/auth";
-import { validateSameOrigin } from "@/app/lib/security";
+import { enforceRateLimit, validateSameOrigin } from "@/app/lib/security";
 import {
   normalizeGender,
   profileImagePattern,
@@ -57,6 +57,9 @@ export async function PATCH(request) {
   try {
     const originError = validateSameOrigin(request);
     if (originError) return originError;
+
+    const rateLimitError = await enforceRateLimit(request, "write");
+    if (rateLimitError) return rateLimitError;
 
     await connectDB();
 

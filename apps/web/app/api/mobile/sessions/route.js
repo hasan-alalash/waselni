@@ -2,7 +2,7 @@ import connectDB from "@/app/lib/db";
 import MobileSession from "@/app/models/MobileSession";
 import { getAuthenticatedSession } from "@/app/lib/auth";
 import { revokeMobileSessions } from "@/app/lib/mobileAuth";
-import { validateSameOrigin } from "@/app/lib/security";
+import { enforceRateLimit, validateSameOrigin } from "@/app/lib/security";
 import { apiError } from "@/app/lib/apiError";
 
 function unauthenticated() {
@@ -46,6 +46,9 @@ export async function DELETE(request) {
   try {
     const originError = validateSameOrigin(request);
     if (originError) return originError;
+
+    const rateLimitError = await enforceRateLimit(request, "write");
+    if (rateLimitError) return rateLimitError;
 
     await connectDB();
     const auth = await getAuthenticatedSession();

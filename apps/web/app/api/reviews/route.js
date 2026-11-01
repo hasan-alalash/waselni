@@ -5,7 +5,7 @@ import Ride from "@/app/models/Ride";
 import Booking from "@/app/models/Booking";
 import User from "@/app/models/User";
 import { getAuthenticatedUserId } from "@/app/lib/auth";
-import { validateSameOrigin } from "@/app/lib/security";
+import { enforceRateLimit, validateSameOrigin } from "@/app/lib/security";
 import { validateReviewDetails } from "@waselni/shared/validation";
 import { apiError } from "@/app/lib/apiError";
 
@@ -13,6 +13,9 @@ export async function POST(request) {
   try {
     const originError = validateSameOrigin(request);
     if (originError) return originError;
+
+    const rateLimitError = await enforceRateLimit(request, "write");
+    if (rateLimitError) return rateLimitError;
 
     await connectDB();
 

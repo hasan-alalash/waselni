@@ -7,7 +7,7 @@ import { notify } from "@/app/lib/notify";
 import { channels, publishAfter } from "@/app/lib/realtimePublish";
 import User from "@/app/models/User";
 import { sendExternalNotification } from "@/app/lib/externalNotifications";
-import { validateSameOrigin } from "@/app/lib/security";
+import { enforceRateLimit, validateSameOrigin } from "@/app/lib/security";
 import { validateCancelReason } from "@waselni/shared/validation";
 import { PASSENGER_CANCEL_REASONS } from "@waselni/shared/cancelReasons";
 import { apiError } from "@/app/lib/apiError";
@@ -16,6 +16,9 @@ export async function PATCH(request, { params }) {
   try {
     const originError = validateSameOrigin(request);
     if (originError) return originError;
+
+    const rateLimitError = await enforceRateLimit(request, "write");
+    if (rateLimitError) return rateLimitError;
 
     await connectDB();
 

@@ -39,6 +39,8 @@ const limits = {
   "mobile-register": { windowMs: 60 * 60 * 1000, max: 50 },
   "mobile-refresh": { windowMs: 15 * 60 * 1000, max: 600 },
   device: { windowMs: 60 * 60 * 1000, max: 30 },
+  // تعديلات المستخدم العامة (قبول حجز، تعديل ملف، تقييم، حظر...): حد واسع يمنع الإغراق فقط.
+  write: { windowMs: 60 * 1000, max: 60 },
   // يُطلب عند فتح محادثة أو تتبع، وعند تجديد التوكن كل ساعة.
   realtime: { windowMs: 15 * 60 * 1000, max: 120 },
 };

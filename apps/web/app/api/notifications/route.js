@@ -1,7 +1,7 @@
 import connectDB from "@/app/lib/db";
 import Notification from "@/app/models/Notification";
 import { getAuthenticatedUserId } from "@/app/lib/auth";
-import { validateSameOrigin } from "@/app/lib/security";
+import { enforceRateLimit, validateSameOrigin } from "@/app/lib/security";
 import { afterCursor, pageOf, readPagination } from "@/app/lib/queryBuilders";
 import { apiError } from "@/app/lib/apiError";
 
@@ -59,6 +59,9 @@ export async function PATCH(request) {
   try {
     const originError = validateSameOrigin(request);
     if (originError) return originError;
+
+    const rateLimitError = await enforceRateLimit(request, "write");
+    if (rateLimitError) return rateLimitError;
 
     await connectDB();
     const userId = await getAuthenticatedUserId();

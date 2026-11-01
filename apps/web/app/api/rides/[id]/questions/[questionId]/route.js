@@ -3,7 +3,7 @@ import Ride from "@/app/models/Ride";
 import RideQuestion from "@/app/models/RideQuestion";
 import { notify } from "@/app/lib/notify";
 import { getAuthenticatedUserId } from "@/app/lib/auth";
-import { validateSameOrigin } from "@/app/lib/security";
+import { enforceRateLimit, validateSameOrigin } from "@/app/lib/security";
 import { validateQuestionText } from "@waselni/shared/validation";
 import { apiError } from "@/app/lib/apiError";
 
@@ -14,6 +14,9 @@ const notFound = () =>
 async function load(request, params) {
   const originError = validateSameOrigin(request);
   if (originError) return { error: originError };
+
+  const rateLimitError = await enforceRateLimit(request, "write");
+  if (rateLimitError) return { error: rateLimitError };
 
   await connectDB();
   const userId = await getAuthenticatedUserId();

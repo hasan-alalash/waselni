@@ -3,12 +3,15 @@ import connectDB from "@/app/lib/db";
 import User from "@/app/models/User";
 import Block from "@/app/models/Block";
 import { getAuthenticatedUserId } from "@/app/lib/auth";
-import { validateSameOrigin } from "@/app/lib/security";
+import { enforceRateLimit, validateSameOrigin } from "@/app/lib/security";
 import { apiError } from "@/app/lib/apiError";
 
 export async function POST(request, { params }) {
   const originError = validateSameOrigin(request);
   if (originError) return originError;
+
+  const rateLimitError = await enforceRateLimit(request, "write");
+  if (rateLimitError) return rateLimitError;
 
   return updateBlock(request, params, "add");
 }
@@ -16,6 +19,9 @@ export async function POST(request, { params }) {
 export async function DELETE(request, { params }) {
   const originError = validateSameOrigin(request);
   if (originError) return originError;
+
+  const rateLimitError = await enforceRateLimit(request, "write");
+  if (rateLimitError) return rateLimitError;
 
   return updateBlock(request, params, "remove");
 }

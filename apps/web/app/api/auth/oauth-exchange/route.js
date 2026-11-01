@@ -4,13 +4,16 @@ import connectDB from "@/app/lib/db";
 import { authOptions } from "../../../../authOptions";
 import { setSessionCookie } from "@/app/lib/auth";
 import { findOrCreateOAuthUser, publicUser } from "@/app/lib/accounts";
-import { validateSameOrigin } from "@/app/lib/security";
+import { enforceRateLimit, validateSameOrigin } from "@/app/lib/security";
 import { apiError } from "@/app/lib/apiError";
 
 export async function POST(request) {
   try {
     const originError = validateSameOrigin(request);
     if (originError) return originError;
+
+    const rateLimitError = await enforceRateLimit(request, "write");
+    if (rateLimitError) return rateLimitError;
 
     const session = await getServerSession(authOptions);
     const email = session?.user?.email?.trim().toLowerCase();

@@ -1,7 +1,7 @@
 import connectDB from "@/app/lib/db";
 import RideAlert from "@/app/models/RideAlert";
 import { getAuthenticatedUserId } from "@/app/lib/auth";
-import { validateSameOrigin } from "@/app/lib/security";
+import { enforceRateLimit, validateSameOrigin } from "@/app/lib/security";
 import { apiError } from "@/app/lib/apiError";
 
 const notFound = () =>
@@ -10,6 +10,9 @@ const notFound = () =>
 async function authorize(request, params) {
   const originError = validateSameOrigin(request);
   if (originError) return { error: originError };
+
+  const rateLimitError = await enforceRateLimit(request, "write");
+  if (rateLimitError) return { error: rateLimitError };
 
   await connectDB();
   const userId = await getAuthenticatedUserId();
