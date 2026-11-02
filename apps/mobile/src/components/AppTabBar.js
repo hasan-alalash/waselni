@@ -11,7 +11,7 @@ import { spacing, useTheme } from "../theme";
  * شريط التبويبات: خمس خانات متساوية، في الوسط زر «انشر» بارز. التبويب النشط له
  * حبة ناعمة خلف الأيقونة تنمو بحركة هادئة، والأيقونة ترتد قليلاً عند الاختيار.
  */
-export default function AppTabBar({ state, descriptors, navigation }) {
+export default function AppTabBar({ state, descriptors, emitter, navigateToTab }) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
@@ -44,8 +44,8 @@ export default function AppTabBar({ state, descriptors, navigation }) {
         }
 
         function onPress() {
-          const event = navigation.emit({ type: "tabPress", target: route.key, canPreventDefault: true });
-          if (!focused && !event.defaultPrevented) navigation.navigate(route.name, route.params);
+          const event = emitter.emit({ type: "tabPress", target: route.key, canPreventDefault: true });
+          if (!focused && !event.defaultPrevented) navigateToTab(route.key);
         }
 
         return (
