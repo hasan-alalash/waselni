@@ -10,6 +10,7 @@ import PageSkeleton from "@/app/components/PageSkeleton";
 import Toast from "@/app/components/Toast";
 import { useUser } from "@/app/components/UserProvider";
 import { useToast } from "@/app/components/ToastProvider";
+import { compressImageFile } from "@/app/lib/compressImage";
 import {
   NOTIFICATION_CATEGORIES,
   normalizeNotificationPrefs,
@@ -109,18 +110,18 @@ function ProfileForm() {
   }
 
   async function handleImageUpload(event) {
-    const file = event.target.files?.[0];
+    const original = event.target.files?.[0];
     event.target.value = "";
 
-    if (!file) {
+    if (!original) {
       return;
     }
 
-    const imageData = new FormData();
-    imageData.append("file", file);
     setUploading(true);
 
     try {
+      const imageData = new FormData();
+      imageData.append("file", await compressImageFile(original, { maxSize: 1000 }));
       const response = await fetch("/api/profile/image", {
         method: "POST",
         body: imageData,

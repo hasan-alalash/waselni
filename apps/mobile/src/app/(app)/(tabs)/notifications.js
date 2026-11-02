@@ -7,6 +7,7 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { formatDateTime } from "@waselni/shared/format";
 import { AppText, Screen } from "../../../components/ui";
 import { ListEmpty, ListFooter } from "../../../components/ListStates";
+import { AnnouncementBanners } from "../../../components/Announcements";
 import { useCursorList } from "../../../lib/useCursorList";
 import { notificationHref } from "../../../lib/push";
 import { api } from "../../../lib/session";
@@ -55,6 +56,7 @@ export default function Notifications() {
         data={list.items}
         keyExtractor={(item) => item._id}
         contentContainerStyle={{ padding: spacing.lg, gap: spacing.sm, flexGrow: 1 }}
+        ListHeaderComponent={<AnnouncementBanners />}
         onEndReached={list.loadMore}
         onEndReachedThreshold={0.5}
         refreshing={list.isRefetching && !list.isFetchingNextPage}

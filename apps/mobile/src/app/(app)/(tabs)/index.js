@@ -6,6 +6,7 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { formatDay } from "@waselni/shared/format";
 import { AppText, Banner, BrandMark, Button, Card, Chip, Screen, Stepper } from "../../../components/ui";
 import PlaceInput from "../../../components/PlaceInput";
+import { AnnouncementBanners } from "../../../components/Announcements";
 import { useAuth } from "../../../lib/auth";
 import { upcomingDays } from "../../../lib/dates";
 import { spacing, useTheme } from "../../../theme";
@@ -45,6 +46,7 @@ export default function Search() {
   return (
     <Screen scroll edges={["top"]}>
       <View style={{ gap: spacing.lg }}>
+        <AnnouncementBanners />
         <View
           style={{
             gap: spacing.sm,

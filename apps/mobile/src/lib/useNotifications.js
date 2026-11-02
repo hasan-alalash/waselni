@@ -38,6 +38,7 @@ export function useLiveUpdates() {
     user ? `user:${user._id}` : null,
     (event, data) => {
       if (event !== "notification") return;
+      if (data?.type === "announcement") queryClient.invalidateQueries({ queryKey: ["announcements"] });
       queryClient.invalidateQueries({ queryKey: ["notifications-count"] });
       queryClient.invalidateQueries({ queryKey: ["notifications"] });
       if (data?.type === "new-message") {
@@ -80,6 +81,7 @@ export function useNotificationHandling() {
 
     const tapped = Notifications.addNotificationResponseReceivedListener(open);
     const received = Notifications.addNotificationReceivedListener(() => {
+      queryClient.invalidateQueries({ queryKey: ["announcements"] });
       queryClient.invalidateQueries({ queryKey: ["notifications-count"] });
       queryClient.invalidateQueries({ queryKey: ["notifications"] });
       queryClient.invalidateQueries({ queryKey: ["my-bookings"] });

@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { fonts, useTheme } from "../../theme";
 import { useLiveUpdates, useNotificationHandling } from "../../lib/useNotifications";
 import { restoreTracking } from "../../lib/tracking";
+import { AnnouncementPopup } from "../../components/Announcements";
 
 // شاشات المستخدم المسجّل: التبويبات، ثم الشاشات التي تُفتح فوقها.
 export default function AppLayout() {
@@ -18,6 +19,7 @@ export default function AppLayout() {
   }, []);
 
   return (
+    <>
     <Stack
       screenOptions={{
         headerShadowVisible: false,
@@ -46,5 +48,7 @@ export default function AppLayout() {
       <Stack.Screen name="requests" options={{ title: t("requests.title") }} />
       <Stack.Screen name="review" options={{ title: t("review.title"), presentation: "modal" }} />
     </Stack>
+    <AnnouncementPopup />
+    </>
   );
 }

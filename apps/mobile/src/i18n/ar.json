@@ -778,5 +778,9 @@
   },
   "share": {
     "message": "رحلة من {{from}} إلى {{to}}"
+  },
+  "announcements": {
+    "ok": "حسناً",
+    "close": "إغلاق الإعلان"
   }
 }

@@ -8,6 +8,7 @@ import Toast from "@/app/components/Toast";
 import { useUser } from "@/app/components/UserProvider";
 import { ErrorState, PageHeader } from "@/app/components/ui";
 import { formatDate } from "@waselni/shared/format";
+import { compressImageFile } from "@/app/lib/compressImage";
 
 export default function DriverVerificationPage() {
   const { user, loading } = useUser();
@@ -118,10 +119,10 @@ function VerificationForm({ user, rejectedNote }) {
 
     const body = new FormData();
     Object.entries(form).forEach(([key, value]) => body.append(key, value));
-    body.append("licenseImage", file);
     setSaving(true);
 
     try {
+      body.append("licenseImage", await compressImageFile(file));
       const response = await fetch("/api/driver-verification", {
         method: "POST",
         body,
