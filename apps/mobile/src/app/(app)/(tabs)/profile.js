@@ -84,7 +84,8 @@ export default function Profile() {
           <Row icon="car-outline" label={t("myRides.title")} onPress={() => router.push("/my-rides")} />
           <Row icon="mail-unread-outline" label={t("profile.requests")} onPress={() => router.push("/requests")} />
           <Row icon="bookmark-outline" label={t("saved.title")} onPress={() => router.push("/account/saved")} />
-          <Row icon="settings-outline" label={t("settings.title")} onPress={() => router.push("/account/settings")} last />
+          <Row icon="settings-outline" label={t("settings.title")} onPress={() => router.push("/account/settings")} />
+          <Row icon="help-circle-outline" label={t("help.title")} onPress={() => router.push("/help")} last />
         </Card>
 
         <Button title={t("profile.website")} variant="secondary" icon="globe-outline" onPress={() => openWebPage("/profile")} />

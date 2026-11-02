@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
-import { Alert, Pressable, Switch, View } from "react-native";
-import { useRouter } from "expo-router";
+import { ActivityIndicator, Alert, Pressable, Switch, View } from "react-native";
+import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { formatDate, formatDateTime, formatPrice, formatRideCount } from "@waselni/shared/format";
 import { validateRideInput } from "@waselni/shared/validation";
-import { AppText, Banner, Button, Card, Chip, Field, Segmented, Stepper } from "../../../components/ui";
+import { AppText, Banner, Button, Card, Chip, EmptyState, Field, Segmented, Stepper } from "../../../components/ui";
 import PlaceInput from "../../../components/PlaceInput";
 import DateTimeField from "../../../components/DateTimeField";
 import PointPicker from "../../../components/PointPicker";
@@ -32,9 +32,39 @@ function renamed(place, name) {
   return place.name === name ? place : { name };
 }
 
-// نشر رحلة بالخطوات كما في الموقع (apps/web/app/components/RideForm.js).
+const placeOf = (location, name) => (hasCoordinates(location) ? { name, lat: location.lat, lng: location.lng } : { name });
+const stopsOf = (ride) =>
+  ride.stopPoints?.length ? ride.stopPoints.map((stop) => ({ ...stop })) : (ride.stops || []).map((name) => ({ name }));
+
+// نشر رحلة جديدة، أو تعديل رحلة منشورة (?edit=<id>) بالخطوات نفسها.
 export default function NewRide() {
+  const { edit } = useLocalSearchParams();
+  const editId = typeof edit === "string" ? edit : "";
+  const { t } = useTranslation();
+  const { colors } = useTheme();
+  const query = useQuery({
+    queryKey: ["ride", editId],
+    queryFn: () => api.get(`/api/rides/${editId}`),
+    enabled: Boolean(editId),
+  });
+
+  if (!editId) return <RideWizard />;
+  if (query.isPending) return <ActivityIndicator color={colors.brand} style={{ marginTop: spacing.xxl }} />;
+  if (query.isError) {
+    return (
+      <EmptyState icon="cloud-offline-outline" title={query.error.message}>
+        <Button title={t("common.retry")} variant="secondary" onPress={() => query.refetch()} />
+      </EmptyState>
+    );
+  }
+  // الحالة تُهيَّأ من الرحلة مرة واحدة عند أول رسم، فلا إعادة تعبئة تمحو ما يكتبه السائق.
+  return <RideWizard editRide={query.data.ride} />;
+}
+
+// نشر رحلة بالخطوات كما في الموقع (apps/web/app/components/RideForm.js).
+function RideWizard({ editRide = null }) {
   const router = useRouter();
+  const editing = Boolean(editRide);
   const { t } = useTranslation();
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
@@ -45,34 +75,38 @@ export default function NewRide() {
   const [busy, setBusy] = useState(false);
   const [picker, setPicker] = useState(null); // { target: "from" | "to" | index }
 
-  const [from, setFrom] = useState(emptyPlace);
-  const [to, setTo] = useState(emptyPlace);
-  const [stops, setStops] = useState([]);
+  const [from, setFrom] = useState(() => (editRide ? placeOf(editRide.fromLocation, editRide.from) : emptyPlace));
+  const [to, setTo] = useState(() => (editRide ? placeOf(editRide.toLocation, editRide.to) : emptyPlace));
+  const [stops, setStops] = useState(() => (editRide ? stopsOf(editRide) : []));
   // المسار محسوب لنقاط معيّنة (key)، فلا يبقى مسار قديم بعد تغيير نقطة.
   const [routeState, setRouteState] = useState(null);
 
-  const [date, setDate] = useState(null);
-  const [arrival, setArrival] = useState(null);
-  const [tripType, setTripType] = useState("one-way");
-  const [returnDate, setReturnDate] = useState(null);
+  const [date, setDate] = useState(() => (editRide ? new Date(editRide.date) : null));
+  const [arrival, setArrival] = useState(() => (editRide?.expectedArrival ? new Date(editRide.expectedArrival) : null));
+  const [tripType, setTripType] = useState(editRide?.tripType || "one-way");
+  const [returnDate, setReturnDate] = useState(() => (editRide?.returnDate ? new Date(editRide.returnDate) : null));
   const [repeat, setRepeat] = useState(false);
   const [repeatDays, setRepeatDays] = useState([]);
   const [repeatEnd, setRepeatEnd] = useState(null);
 
-  const [seats, setSeats] = useState(3);
-  const [price, setPrice] = useState("");
-  const [luggage, setLuggage] = useState(1);
+  const [seats, setSeats] = useState(editRide?.seats || 3);
+  const [price, setPrice] = useState(editRide?.price != null ? String(editRide.price) : "");
+  const [luggage, setLuggage] = useState(editRide?.luggageLimit ?? 1);
 
   const [car, setCar] = useState(() => ({
-    carType: user?.vehicle?.type || "",
-    carModel: user?.vehicle?.model || "",
-    carColor: user?.vehicle?.color || "",
+    carType: editRide?.carType || user?.vehicle?.type || "",
+    carModel: editRide?.carModel || user?.vehicle?.model || "",
+    carColor: editRide?.carColor || user?.vehicle?.color || "",
   }));
-  const [rules, setRules] = useState({ allowsSmoking: false, allowsPets: false, allowsMusic: true });
-  const [womenOnly, setWomenOnly] = useState(false);
-  const [bookingMode, setBookingMode] = useState("manual");
-  const [waitlist, setWaitlist] = useState(true);
-  const [notes, setNotes] = useState("");
+  const [rules, setRules] = useState({
+    allowsSmoking: Boolean(editRide?.allowsSmoking),
+    allowsPets: Boolean(editRide?.allowsPets),
+    allowsMusic: editRide ? editRide.allowsMusic !== false : true,
+  });
+  const [womenOnly, setWomenOnly] = useState(Boolean(editRide?.womenOnly));
+  const [bookingMode, setBookingMode] = useState(editRide?.bookingMode || "manual");
+  const [waitlist, setWaitlist] = useState(editRide ? editRide.waitlistEnabled !== false : true);
+  const [notes, setNotes] = useState(editRide?.notes || "");
 
   const canOfferWomenOnly = user?.gender === "female";
 
@@ -189,11 +223,15 @@ export default function NewRide() {
       bookingMode,
       waitlistEnabled: waitlist,
       notes: notes.trim(),
-      recurrence: {
-        enabled: repeat,
-        days: repeatDays,
-        endDate: repeat && repeatEnd ? repeatEnd.toISOString() : null,
-      },
+      ...(editing
+        ? {}
+        : {
+            recurrence: {
+              enabled: repeat,
+              days: repeatDays,
+              endDate: repeat && repeatEnd ? repeatEnd.toISOString() : null,
+            },
+          }),
     };
   }
 
@@ -277,6 +315,15 @@ export default function NewRide() {
 
     setBusy(true);
     try {
+      if (editing) {
+        await api.patch(`/api/rides/${editRide._id}`, body);
+        queryClient.invalidateQueries({ queryKey: ["ride", editRide._id] });
+        queryClient.invalidateQueries({ queryKey: ["my-rides"] });
+        queryClient.invalidateQueries({ queryKey: ["rides"] });
+        Alert.alert(t("create.savedTitle"), t("create.saved"));
+        router.back();
+        return;
+      }
       const data = await api.post("/api/rides", body);
       queryClient.invalidateQueries({ queryKey: ["my-rides"] });
       queryClient.invalidateQueries({ queryKey: ["rides"] });
@@ -309,6 +356,7 @@ export default function NewRide() {
 
   return (
     <KeyboardAvoidingView behavior="padding" style={{ flex: 1, backgroundColor: colors.background }}>
+      <Stack.Screen options={{ title: editing ? t("create.editTitle") : t("create.title") }} />
       <StepBar step={step} onGoTo={(target) => target < step && setStep(target)} />
 
       <KeyboardScroll
@@ -317,7 +365,7 @@ export default function NewRide() {
       >
         {step === 0 && (
           <>
-            {previous.data?.length > 0 && (
+            {!editing && previous.data?.length > 0 && (
               <Card>
                 <AppText weight="bold">{t("create.repeatTitle")}</AppText>
                 <AppText muted size={13}>
@@ -449,7 +497,7 @@ export default function NewRide() {
                 placeholder={t("create.pickTime")}
               />
             )}
-            <ToggleRow label={t("create.repeat")} value={repeat} onChange={setRepeat} />
+            {!editing && <ToggleRow label={t("create.repeat")} value={repeat} onChange={setRepeat} />}
             {repeat && (
               <View style={{ gap: spacing.md }}>
                 <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.sm }}>
@@ -677,7 +725,7 @@ export default function NewRide() {
           <Button title={t("create.previous")} variant="secondary" onPress={() => setStep(step - 1)} disabled={busy} style={{ flex: 1 }} />
         )}
         <Button
-          title={step === STEPS.length - 1 ? t("create.publish") : t("create.next", { step: t(`create.step_${STEPS[step + 1]}`) })}
+          title={step === STEPS.length - 1 ? (editing ? t("create.saveChanges") : t("create.publish")) : t("create.next", { step: t(`create.step_${STEPS[step + 1]}`) })}
           onPress={step === STEPS.length - 1 ? publish : next}
           loading={busy}
           style={{ flex: 2 }}

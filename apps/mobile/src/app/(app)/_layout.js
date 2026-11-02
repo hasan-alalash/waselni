@@ -41,6 +41,7 @@ export default function AppLayout() {
       <Stack.Screen name="account/delete" options={{ title: t("settings.deleteAccount") }} />
       <Stack.Screen name="dashboard" options={{ title: t("dashboard.title") }} />
       <Stack.Screen name="users/[id]" options={{ title: t("publicProfile.title") }} />
+      <Stack.Screen name="help" options={{ title: t("help.title") }} />
       <Stack.Screen name="my-rides" options={{ title: t("myRides.title") }} />
       <Stack.Screen name="requests" options={{ title: t("requests.title") }} />
       <Stack.Screen name="review" options={{ title: t("review.title"), presentation: "modal" }} />

@@ -464,7 +464,19 @@ function BookingBar({ ride, viewerBooking, isDriver, initialSeats }) {
 
   let content;
   if (isDriver) {
-    content = <Banner type="info" message={t("booking.ownRide")} />;
+    content = (
+      <>
+        <Banner type="info" message={t("booking.ownRide")} />
+        {ride.status === "active" && (
+          <Button
+            title={t("ride.edit")}
+            icon="create-outline"
+            variant="secondary"
+            onPress={() => router.push({ pathname: "/rides/new", params: { edit: ride._id } })}
+          />
+        )}
+      </>
+    );
   } else if (viewerBooking) {
     content = (
       <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.sm }}>
