@@ -77,6 +77,7 @@ export default function Navbar() {
                 href="/rides/create"
                 label={t("addRide")}
                 pathname={pathname}
+                accent
               />
               <DesktopLink
                 href="/my-rides"
@@ -274,7 +275,7 @@ export default function Navbar() {
   );
 }
 
-function DesktopLink({ href, label, pathname }) {
+function DesktopLink({ href, label, pathname, accent = false }) {
   const active = pathname === href;
 
   return (
@@ -282,9 +283,11 @@ function DesktopLink({ href, label, pathname }) {
       href={href}
       aria-current={active ? "page" : undefined}
       className={`rounded-xl px-3 py-2 text-sm font-bold ${
-        active
-          ? "bg-brand-soft text-brand-dark"
-          : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+        accent
+          ? "bg-accent text-slate-950 hover:brightness-95"
+          : active
+            ? "bg-brand-soft text-brand-dark"
+            : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
       }`}
     >
       {label}

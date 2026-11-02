@@ -60,14 +60,14 @@ export default function DashboardPage() {
 
       <Link
         href="/rides/create"
-        className="mt-4 flex items-center gap-4 rounded-2xl bg-brand p-5 text-white shadow-lg shadow-blue-900/15"
+        className="mt-4 flex items-center gap-4 rounded-2xl bg-accent p-5 text-slate-950 shadow-lg shadow-amber-900/15"
       >
-        <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-white/15">
+        <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-black/10">
           <Icon name="plus" size={26} />
         </span>
         <span className="min-w-0 flex-1">
           <span className="block text-lg font-extrabold">انشر رحلة جديدة</span>
-          <span className="block text-sm text-white/90">
+          <span className="block text-sm text-slate-900/80">
             شارك المقاعد الفارغة وخفّف تكلفة الطريق
           </span>
         </span>

@@ -1,7 +1,7 @@
 // Service worker لوصلني: يجعل التطبيق قابلاً للتثبيت ويعرض صفحة "لا يوجد اتصال"
 // بدل صفحة المتصفح الافتراضية. لا يخزّن أي رد من /api حتى لا تُعرض بيانات
 // قديمة أو تبقى بيانات مستخدم على جهاز مشترك.
-const VERSION = "v1";
+const VERSION = "v2";
 const STATIC_CACHE = `waselni-static-${VERSION}`;
 const OFFLINE_URL = "/offline";
 const PRECACHE = [OFFLINE_URL, "/icons/icon-192.png", "/icon.svg"];
