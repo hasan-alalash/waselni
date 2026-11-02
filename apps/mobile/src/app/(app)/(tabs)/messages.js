@@ -5,10 +5,12 @@ import { useTranslation } from "react-i18next";
 import { formatDay, formatTime } from "@waselni/shared/format";
 import { AppText, Avatar, Screen } from "../../../components/ui";
 import { ListEmpty } from "../../../components/ListStates";
+import TabHeader from "../../../components/TabHeader";
 import { localDateKey } from "../../../lib/dates";
 import { mediaUrl } from "../../../lib/media";
 import { api } from "../../../lib/session";
 import { radius, spacing, useTheme } from "../../../theme";
+import { RevealCell } from "../../../components/motion";
 
 // وقت آخر رسالة: الساعة لرسائل اليوم، واليوم لما قبلها.
 function activityLabel(value) {
@@ -32,10 +34,9 @@ export default function Conversations() {
 
   return (
     <Screen padded={false} edges={["top"]}>
-      <AppText weight="bold" size={24} style={{ paddingHorizontal: spacing.lg, paddingTop: spacing.lg }}>
-        {t("chat.title")}
-      </AppText>
+      <TabHeader title={t("chat.title")} style={{ paddingHorizontal: spacing.lg, paddingTop: spacing.lg }} />
       <FlatList
+        CellRendererComponent={RevealCell}
         data={conversations}
         keyExtractor={(item) => item.bookingId}
         contentContainerStyle={{ padding: spacing.lg, gap: spacing.sm, flexGrow: 1 }}

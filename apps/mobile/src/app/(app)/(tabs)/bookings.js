@@ -8,12 +8,14 @@ import { PASSENGER_CANCEL_REASONS, cancelReasonLabel } from "@waselni/shared/can
 import { AppText, Avatar, Badge, Button, IconButton, Screen } from "../../../components/ui";
 import CancelSheet from "../../../components/CancelSheet";
 import TripsSwitcher from "../../../components/TripsSwitcher";
+import TabHeader from "../../../components/TabHeader";
 import { ListEmpty, ListFooter } from "../../../components/ListStates";
 import { useCursorList } from "../../../lib/useCursorList";
 import { mediaUrl } from "../../../lib/media";
 import { api } from "../../../lib/session";
 import { STATUS_TONES } from "../../../lib/statusTone";
 import { radius, spacing, useTheme } from "../../../theme";
+import { RevealCell } from "../../../components/motion";
 
 const CANCELLABLE = ["pending", "accepted", "waitlisted"];
 // المحادثة متاحة بعد قبول الحجز (كما في الخادم).
@@ -35,13 +37,12 @@ export default function MyBookings() {
 
   return (
     <Screen padded={false} edges={["top"]}>
-      <AppText weight="bold" size={24} style={{ paddingHorizontal: spacing.lg, paddingTop: spacing.lg }}>
-        {t("bookings.title")}
-      </AppText>
+      <TabHeader title={t("bookings.title")} style={{ paddingHorizontal: spacing.lg, paddingTop: spacing.lg }} />
       <View style={{ paddingHorizontal: spacing.lg, paddingTop: spacing.md }}>
         <TripsSwitcher active="bookings" />
       </View>
       <FlatList
+        CellRendererComponent={RevealCell}
         data={list.items}
         keyExtractor={(booking) => booking._id}
         contentContainerStyle={{ padding: spacing.lg, gap: spacing.md, flexGrow: 1 }}

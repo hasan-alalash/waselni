@@ -9,9 +9,13 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import Animated from "react-native-reanimated";
 import KeyboardScroll from "./KeyboardScroll";
+import { usePressScale } from "./motion";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { fonts, radius, spacing, useTheme } from "../theme";
+
+const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
 export function AppText({
   weight = "regular",
@@ -93,21 +97,24 @@ export function Button({
     danger: { bg: colors.tintRed, fg: colors.textRed, border: colors.tintRed },
   }[variant];
   const inactive = disabled || loading;
+  const { animatedStyle, handlers } = usePressScale(0.97);
 
   return (
-    <Pressable
+    <AnimatedPressable
       accessibilityRole="button"
       accessibilityState={{ disabled: inactive, busy: loading }}
       onPress={onPress}
       disabled={inactive}
-      style={({ pressed }) => [
+      {...handlers}
+      style={[
         styles.button,
         {
           backgroundColor: palette.bg,
           borderColor: palette.border,
-          opacity: inactive ? 0.6 : pressed ? 0.85 : 1,
+          opacity: inactive ? 0.6 : 1,
         },
         style,
+        animatedStyle,
       ]}
     >
       {loading ? (
@@ -120,7 +127,7 @@ export function Button({
           </AppText>
         </>
       )}
-    </Pressable>
+    </AnimatedPressable>
   );
 }
 
@@ -250,24 +257,27 @@ export function Segmented({ label, options, value, onChange, error, hint }) {
 
 export function Chip({ label, selected = false, onPress, icon }) {
   const { colors } = useTheme();
+  const { animatedStyle, handlers } = usePressScale(0.94);
   return (
-    <Pressable
+    <AnimatedPressable
       accessibilityRole="button"
       accessibilityState={{ selected }}
       onPress={onPress}
+      {...handlers}
       style={[
         styles.chip,
         {
           backgroundColor: selected ? colors.softBrand : colors.surface,
           borderColor: selected ? colors.brand : colors.lineStrong,
         },
+        animatedStyle,
       ]}
     >
       {icon && <Ionicons name={icon} size={16} color={selected ? colors.brand : colors.muted} />}
       <AppText size={14} weight={selected ? "semibold" : "regular"} color={selected ? colors.brand : colors.foreground}>
         {label}
       </AppText>
-    </Pressable>
+    </AnimatedPressable>
   );
 }
 
@@ -416,6 +426,12 @@ const styles = StyleSheet.create({
     borderRadius: radius.lg,
     padding: spacing.lg,
     gap: spacing.md,
+    // ظل خفيف يرفع البطاقة عن الخلفية دون ثقل.
+    elevation: 1,
+    shadowColor: "#0c2461",
+    shadowOpacity: 0.06,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 2 },
   },
   button: {
     minHeight: 50,

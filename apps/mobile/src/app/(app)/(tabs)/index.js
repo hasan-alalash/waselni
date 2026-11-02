@@ -1,4 +1,5 @@
 import { useState } from "react";
+import Animated, { FadeInDown } from "react-native-reanimated";
 import { Pressable, ScrollView, View } from "react-native";
 import { useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
@@ -6,6 +7,7 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { formatDay } from "@waselni/shared/format";
 import { AppText, Banner, BrandMark, Button, Card, Chip, Screen, Stepper } from "../../../components/ui";
 import PlaceInput from "../../../components/PlaceInput";
+import NotificationBell from "../../../components/NotificationBell";
 import { AnnouncementBanners } from "../../../components/Announcements";
 import { useAuth } from "../../../lib/auth";
 import { upcomingDays } from "../../../lib/dates";
@@ -45,7 +47,7 @@ export default function Search() {
 
   return (
     <Screen scroll edges={["top"]}>
-      <View style={{ gap: spacing.lg }}>
+      <Animated.View entering={FadeInDown.duration(450)} style={{ gap: spacing.lg }}>
         <AnnouncementBanners />
         <View
           style={{
@@ -60,6 +62,7 @@ export default function Search() {
             <AppText weight="medium" size={14} color={colors.brandText} style={{ flex: 1 }}>
               {t("home.greeting", { name: firstName })}
             </AppText>
+            <NotificationBell />
           </View>
           <View
             style={{
@@ -138,7 +141,7 @@ export default function Search() {
           </View>
           <Ionicons name="chevron-back" size={20} color={colors.muted} />
         </Pressable>
-      </View>
+      </Animated.View>
     </Screen>
   );
 }

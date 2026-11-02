@@ -9,6 +9,7 @@ import { ListEmpty, ListFooter } from "../../components/ListStates";
 import { useCursorList } from "../../lib/useCursorList";
 import { useTrackingState } from "../../lib/tracking";
 import { spacing, useTheme } from "../../theme";
+import { RevealCell } from "../../components/motion";
 
 const STATUS_TONES = { active: "green", completed: "neutral", cancelled: "red" };
 
@@ -26,6 +27,7 @@ export default function MyRides() {
         <TripsSwitcher active="my-rides" />
       </View>
       <FlatList
+        CellRendererComponent={RevealCell}
         data={list.items}
         keyExtractor={(ride) => ride._id}
         contentContainerStyle={{ padding: spacing.lg, gap: spacing.md, flexGrow: 1 }}

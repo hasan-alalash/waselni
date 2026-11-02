@@ -13,6 +13,7 @@ import { mediaUrl } from "../../lib/media";
 import { api } from "../../lib/session";
 import { STATUS_TONES } from "../../lib/statusTone";
 import { radius, spacing, useTheme } from "../../theme";
+import { RevealCell } from "../../components/motion";
 
 const FILTERS = ["open", "accepted", "all"];
 const OPEN = ["pending", "waitlisted"];
@@ -70,6 +71,7 @@ export default function Requests() {
         </View>
       ) : null}
       <FlatList
+        CellRendererComponent={RevealCell}
         data={items}
         keyExtractor={(booking) => booking._id}
         contentContainerStyle={{ padding: spacing.lg, gap: spacing.md, flexGrow: 1 }}

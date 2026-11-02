@@ -6,10 +6,12 @@ import { formatRating } from "@waselni/shared/format";
 import { AppText, Avatar, Badge, Banner, Button, Card, Screen } from "../../../components/ui";
 import { useAuth } from "../../../lib/auth";
 import { signOutOfGoogle } from "../../../lib/google";
+import TabHeader from "../../../components/TabHeader";
 import { openWebPage } from "../../../lib/links";
 import { mediaUrl } from "../../../lib/media";
 import { APP_VERSION } from "../../../lib/session";
 import { spacing, useTheme } from "../../../theme";
+import Animated, { FadeInDown } from "react-native-reanimated";
 
 const DRIVER_TONES = { none: "neutral", pending: "amber", approved: "green", rejected: "red" };
 
@@ -36,10 +38,8 @@ export default function Profile() {
 
   return (
     <Screen scroll edges={["top"]}>
-      <View style={{ gap: spacing.lg }}>
-        <AppText weight="bold" size={24}>
-          {t("profile.title")}
-        </AppText>
+      <Animated.View entering={FadeInDown.duration(450)} style={{ gap: spacing.lg }}>
+        <TabHeader title={t("profile.title")} />
 
         <Pressable onPress={() => router.push("/account/edit")} accessibilityRole="button">
           <Card style={{ flexDirection: "row", alignItems: "center" }}>
@@ -94,7 +94,7 @@ export default function Profile() {
         <AppText muted size={13} center>
           {t("profile.version", { version: APP_VERSION })}
         </AppText>
-      </View>
+      </Animated.View>
     </Screen>
   );
 }

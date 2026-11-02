@@ -8,6 +8,7 @@ import { AppText, Banner, Button, Chip, EmptyState, Field, Screen } from "../../
 import RideCard from "../../../components/RideCard";
 import { api } from "../../../lib/session";
 import { radius, spacing, useTheme } from "../../../theme";
+import { RevealCell } from "../../../components/motion";
 
 const SORTS = ["date", "price", "rating", "seats"];
 const TIMES = ["morning", "afternoon", "evening", "night"];
@@ -86,6 +87,7 @@ export default function Results() {
       </View>
 
       <FlatList
+        CellRendererComponent={RevealCell}
         data={rides}
         keyExtractor={(ride) => ride._id}
         renderItem={({ item }) => (

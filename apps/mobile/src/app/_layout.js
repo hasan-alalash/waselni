@@ -1,5 +1,4 @@
 import "../i18n";
-import { useEffect } from "react";
 import { Linking, View } from "react-native";
 import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
@@ -15,6 +14,7 @@ import { queryClient } from "../lib/queryClient";
 import { AuthProvider, useAuth } from "../lib/auth";
 import { useAppConfig } from "../lib/version";
 import { AppText, BrandMark, Button, Screen } from "../components/ui";
+import AnimatedSplash from "../components/AnimatedSplash";
 import { fontFiles, spacing, useTheme } from "../theme";
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
@@ -42,10 +42,16 @@ function RootNavigator() {
   const { updateRequired, config } = useAppConfig();
   const { colors } = useTheme();
 
-  useEffect(() => {
-    if (auth.status !== "loading") SplashScreen.hideAsync().catch(() => {});
-  }, [auth.status]);
+  // شاشة البداية المتحركة تغطي كل شيء حتى يجهز التطبيق، ثم تتلاشى.
+  return (
+    <>
+      <Navigation auth={auth} updateRequired={updateRequired} config={config} colors={colors} />
+      <AnimatedSplash ready={auth.status !== "loading"} />
+    </>
+  );
+}
 
+function Navigation({ auth, updateRequired, config, colors }) {
   if (auth.status === "loading") return null;
   if (updateRequired) return <UpdateRequired storeUrl={config?.storeUrl} />;
   if (auth.status === "offline") return <Offline onRetry={auth.retry} />;

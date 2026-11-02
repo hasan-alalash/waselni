@@ -5,13 +5,14 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { formatDateTime } from "@waselni/shared/format";
-import { AppText, Screen } from "../../../components/ui";
-import { ListEmpty, ListFooter } from "../../../components/ListStates";
-import { AnnouncementBanners } from "../../../components/Announcements";
-import { useCursorList } from "../../../lib/useCursorList";
-import { notificationHref } from "../../../lib/push";
-import { api } from "../../../lib/session";
-import { radius, spacing, useTheme } from "../../../theme";
+import { AppText, Screen } from "../../components/ui";
+import { ListEmpty, ListFooter } from "../../components/ListStates";
+import { AnnouncementBanners } from "../../components/Announcements";
+import { useCursorList } from "../../lib/useCursorList";
+import { notificationHref } from "../../lib/push";
+import { api } from "../../lib/session";
+import { radius, spacing, useTheme } from "../../theme";
+import { RevealCell } from "../../components/motion";
 
 // أيقونة كل نوع، كما في صفحة الإشعارات على الموقع.
 const ICONS = {
@@ -48,11 +49,9 @@ export default function Notifications() {
   );
 
   return (
-    <Screen padded={false} edges={["top"]}>
-      <AppText weight="bold" size={24} style={{ paddingHorizontal: spacing.lg, paddingTop: spacing.lg }}>
-        {t("notifications.title")}
-      </AppText>
+    <Screen padded={false} edges={["bottom"]}>
       <FlatList
+        CellRendererComponent={RevealCell}
         data={list.items}
         keyExtractor={(item) => item._id}
         contentContainerStyle={{ padding: spacing.lg, gap: spacing.sm, flexGrow: 1 }}
