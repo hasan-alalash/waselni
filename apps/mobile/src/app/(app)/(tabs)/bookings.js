@@ -7,6 +7,7 @@ import { bookingStatusLabels, formatDateTime, formatPrice } from "@waselni/share
 import { PASSENGER_CANCEL_REASONS, cancelReasonLabel } from "@waselni/shared/cancelReasons";
 import { AppText, Avatar, Badge, Button, IconButton, Screen } from "../../../components/ui";
 import CancelSheet from "../../../components/CancelSheet";
+import TripsSwitcher from "../../../components/TripsSwitcher";
 import { ListEmpty, ListFooter } from "../../../components/ListStates";
 import { useCursorList } from "../../../lib/useCursorList";
 import { mediaUrl } from "../../../lib/media";
@@ -37,6 +38,9 @@ export default function MyBookings() {
       <AppText weight="bold" size={24} style={{ paddingHorizontal: spacing.lg, paddingTop: spacing.lg }}>
         {t("bookings.title")}
       </AppText>
+      <View style={{ paddingHorizontal: spacing.lg, paddingTop: spacing.md }}>
+        <TripsSwitcher active="bookings" />
+      </View>
       <FlatList
         data={list.items}
         keyExtractor={(booking) => booking._id}

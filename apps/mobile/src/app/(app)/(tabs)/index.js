@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Pressable, View } from "react-native";
+import { Pressable, ScrollView, View } from "react-native";
 import { useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
 import Ionicons from "@expo/vector-icons/Ionicons";
@@ -9,7 +9,6 @@ import PlaceInput from "../../../components/PlaceInput";
 import { useAuth } from "../../../lib/auth";
 import { upcomingDays } from "../../../lib/dates";
 import { spacing, useTheme } from "../../../theme";
-import KeyboardScroll from "../../../components/KeyboardScroll";
 
 const DAYS = upcomingDays(10);
 
@@ -46,14 +45,37 @@ export default function Search() {
   return (
     <Screen scroll edges={["top"]}>
       <View style={{ gap: spacing.lg }}>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.md }}>
-          <BrandMark size={44} />
-          <View style={{ flex: 1 }}>
-            <AppText weight="bold" size={22}>
+        <View
+          style={{
+            gap: spacing.sm,
+            padding: spacing.lg,
+            borderRadius: 24,
+            backgroundColor: colors.softBrand,
+          }}
+        >
+          <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.sm }}>
+            <BrandMark size={36} />
+            <AppText weight="medium" size={14} color={colors.brandText} style={{ flex: 1 }}>
               {t("home.greeting", { name: firstName })}
             </AppText>
-            <AppText muted>{t("home.subtitle")}</AppText>
           </View>
+          <View
+            style={{
+              alignSelf: "flex-start",
+              paddingHorizontal: spacing.md,
+              paddingVertical: 2,
+              borderRadius: 999,
+              backgroundColor: colors.surface,
+            }}
+          >
+            <AppText weight="semibold" size={12} color={colors.brand}>
+              {t("home.eyebrow")}
+            </AppText>
+          </View>
+          <AppText weight="bold" size={28} style={{ lineHeight: 42 }}>
+            {t("home.heroA")} <AppText weight="bold" size={28} color={colors.brand} style={{ lineHeight: 42 }}>{t("home.heroB")}</AppText>
+          </AppText>
+          <AppText muted>{t("home.heroText")}</AppText>
         </View>
 
         <Card>
@@ -75,12 +97,12 @@ export default function Search() {
           <AppText weight="medium" size={14}>
             {t("search.when")}
           </AppText>
-          <KeyboardScroll horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: spacing.sm }}>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: spacing.sm }}>
             <Chip label={t("search.anyDay")} selected={!date} onPress={() => setDate("")} />
             {DAYS.map(({ key, date: day }, index) => (
               <Chip key={key} label={dayLabel(index, day, t)} selected={date === key} onPress={() => setDate(key)} />
             ))}
-          </KeyboardScroll>
+          </ScrollView>
 
           <Stepper label={t("search.seats")} value={seats} onChange={setSeats} min={1} max={8} />
 

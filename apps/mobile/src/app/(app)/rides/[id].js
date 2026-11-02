@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ActivityIndicator, Alert, Pressable, View } from "react-native";
+import { ActivityIndicator, Alert, Pressable, Share, View } from "react-native";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
@@ -18,13 +18,14 @@ import { REVIEW_ASPECTS } from "@waselni/shared/validation";
 import { AppText, Avatar, Badge, Banner, Button, Card, EmptyState, Field, IconButton, SectionTitle, Stepper } from "../../../components/ui";
 import RouteMap from "../../../components/RouteMap";
 import UserSafetyMenu from "../../../components/UserSafetyMenu";
-import { FamilyShare, LiveLocationCard, SharingCard, SosButton } from "../../../components/RideSafety";
+import { LiveLocationCard, SharingCard } from "../../../components/RideSafety";
+import { RouteTimeline, SafetyCard, SummaryCard } from "../../../components/RideSections";
 import { useAuth } from "../../../lib/auth";
 import { fetchRoute, hasCoordinates } from "../../../lib/geo";
 import { mapsAvailable } from "../../../lib/maps";
 import { useNow } from "../../../lib/useNow";
 import { mediaUrl } from "../../../lib/media";
-import { api } from "../../../lib/session";
+import { API_URL, api } from "../../../lib/session";
 import { spacing, useTheme } from "../../../theme";
 import KeyboardScroll from "../../../components/KeyboardScroll";
 
@@ -70,27 +71,33 @@ function Details({ data, initialSeats }) {
   // زر الطوارئ يظهر قبل الانطلاق بساعة وطوال الرحلة، كما في الموقع.
   const now = useNow(60 * 1000);
   const inProgress = active && now >= new Date(ride.date).getTime() - SOS_LEAD_MS;
+  const route = useRideRoute(ride);
+
+  function shareRide() {
+    const text = `${t("share.message", { from: ride.from, to: ride.to })} · ${formatDay(ride.date)} ${formatTime(ride.date)}`;
+    Share.share({ message: `${text}\n${API_URL}/rides/${ride._id}` }).catch(() => {});
+  }
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
       <Stack.Screen
         options={{
           title: t("ride.title"),
-          headerRight: () => <FavoriteToggle kind="ride" id={ride._id} active={viewerFavorites?.ride} rideId={ride._id} />,
+          headerRight: () => (
+            <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.md }}>
+              {!isDriver && <FavoriteToggle kind="ride" id={ride._id} active={viewerFavorites?.ride} rideId={ride._id} />}
+              <Pressable onPress={shareRide} hitSlop={10} accessibilityRole="button" accessibilityLabel={t("safety.shareRide")}>
+                <Ionicons name="share-social-outline" size={23} color={colors.foreground} />
+              </Pressable>
+            </View>
+          ),
         }}
       />
       <KeyboardScroll contentContainerStyle={{ padding: spacing.lg, gap: spacing.lg }}>
         <RouteCard ride={ride} />
         {isDriver && active && <SharingCard ride={ride} />}
         {!isDriver && accepted && active && <LiveLocationCard ride={ride} />}
-        <RideRouteMap ride={ride} />
-        {(isDriver || accepted) && active && (
-          <Card>
-            <SectionTitle>{t("safety.title")}</SectionTitle>
-            {inProgress && <SosButton ride={ride} />}
-            <FamilyShare ride={ride} />
-          </Card>
-        )}
+        <RideRouteMap ride={ride} route={route} />
         <DriverCard
           driver={driver}
           reviewsCount={reviewsCount}
@@ -100,9 +107,17 @@ function Details({ data, initialSeats }) {
           rideId={ride._id}
           isSelf={isDriver}
         />
-        <TripInfo ride={ride} />
-        {reviews?.length > 0 && <Reviews reviews={reviews} />}
         <Questions rideId={ride._id} canAsk={!isDriver && ride.status === "active"} />
+        <RouteTimeline ride={ride} route={route} />
+        {reviews?.length > 0 && <Reviews reviews={reviews} />}
+        <SummaryCard ride={ride} />
+        <SafetyCard
+          ride={ride}
+          driver={driver}
+          participant={(isDriver || accepted) && active}
+          inProgress={inProgress}
+          onShare={shareRide}
+        />
       </KeyboardScroll>
       <BookingBar ride={ride} viewerBooking={viewerBooking} isDriver={isDriver} initialSeats={initialSeats} />
     </View>
@@ -111,21 +126,31 @@ function Details({ data, initialSeats }) {
 
 const SOS_LEAD_MS = 60 * 60 * 1000;
 
-// خريطة المسار إن كانت للرحلة إحداثيات (نسخة التطوير فقط، لا شيء في Expo Go).
-function RideRouteMap({ ride }) {
-  const points = hasCoordinates(ride.fromLocation) && hasCoordinates(ride.toLocation)
-    ? [
-        { ...ride.fromLocation, kind: "from" },
-        ...(ride.stopPoints || []).filter(hasCoordinates).map((stop) => ({ ...stop, kind: "stop" })),
-        { ...ride.toLocation, kind: "to" },
-      ]
-    : [];
-  const { data: route } = useQuery({
+// نقاط المسار إن كانت للرحلة إحداثيات (انطلاق ومحطات ووصول).
+function ridePoints(ride) {
+  if (!hasCoordinates(ride.fromLocation) || !hasCoordinates(ride.toLocation)) return [];
+  return [
+    { ...ride.fromLocation, kind: "from" },
+    ...(ride.stopPoints || []).filter(hasCoordinates).map((stop) => ({ ...stop, kind: "stop" })),
+    { ...ride.toLocation, kind: "to" },
+  ];
+}
+
+// المسار الفعلي (مسافة ومدة وأقسام) للخريطة وللخط الزمني. لا إحداثيات: لا مسار.
+function useRideRoute(ride) {
+  const points = ridePoints(ride);
+  const { data } = useQuery({
     queryKey: ["route", ride._id, points.map((point) => `${point.lat},${point.lng}`).join("|")],
     queryFn: () => fetchRoute(points),
-    enabled: mapsAvailable && points.length >= 2,
+    enabled: points.length >= 2,
     staleTime: Infinity,
   });
+  return data || null;
+}
+
+// خريطة المسار (نسخة التطوير فقط، لا شيء في Expo Go).
+function RideRouteMap({ ride, route }) {
+  const points = ridePoints(ride);
   if (!mapsAvailable || points.length < 2) return null;
   return <RouteMap points={points} positions={route?.positions} />;
 }
@@ -265,43 +290,6 @@ function DriverCard({ driver, reviewsCount, reliability, ratingBreakdown, follow
           ))}
         </View>
       )}
-    </Card>
-  );
-}
-
-function TripInfo({ ride }) {
-  const { t } = useTranslation();
-  const prefs = [
-    ["allowsSmoking", "flame-outline"],
-    ["allowsPets", "paw-outline"],
-    ["allowsMusic", "musical-notes-outline"],
-  ];
-  const car = [ride.carType, ride.carModel, ride.carColor].filter(Boolean).join(" · ");
-
-  return (
-    <Card>
-      <SectionTitle>{t("ride.info")}</SectionTitle>
-      {car ? (
-        <Row icon="car-sport-outline">
-          <AppText>{car}</AppText>
-        </Row>
-      ) : null}
-      <Row icon="briefcase-outline">
-        <AppText>{ride.luggageLimit > 0 ? t("ride.luggage", { count: ride.luggageLimit }) : t("ride.noLuggage")}</AppText>
-      </Row>
-      {prefs.map(([key, icon]) => (
-        <Row key={key} icon={icon}>
-          <AppText>{t(`ride.${key}_${ride[key] ? "yes" : "no"}`)}</AppText>
-        </Row>
-      ))}
-      <Row icon={ride.bookingMode === "automatic" ? "flash-outline" : "hand-left-outline"}>
-        <AppText>{ride.bookingMode === "automatic" ? t("ride.modeAutomatic") : t("ride.modeManual")}</AppText>
-      </Row>
-      {ride.notes ? (
-        <Row icon="chatbox-ellipses-outline">
-          <AppText>{ride.notes}</AppText>
-        </Row>
-      ) : null}
     </Card>
   );
 }

@@ -107,7 +107,12 @@ export default function Results() {
             <NoResults params={params} />
           )
         }
-        ListFooterComponent={query.isFetchingNextPage ? <ActivityIndicator color={colors.brand} /> : null}
+        ListFooterComponent={
+          <>
+            {query.isFetchingNextPage && <ActivityIndicator color={colors.brand} />}
+            {rides.length > 0 && !query.hasNextPage && <AlertCard params={params} />}
+          </>
+        }
       />
 
       <FiltersSheet
@@ -140,6 +145,69 @@ function NoResults({ params }) {
       <Banner type="success" message={alert.isSuccess ? alert.data.message : ""} />
       <Banner message={alert.isError ? alert.error.message : ""} />
     </EmptyState>
+  );
+}
+
+// بعد النتائج: «لم تجد ما يناسبك؟» ينشئ تنبيهاً على المسار نفسه (كالموقع).
+function AlertCard({ params }) {
+  const { t } = useTranslation();
+  const { colors } = useTheme();
+  const router = useRouter();
+  const alert = useMutation({
+    mutationFn: () =>
+      api.post("/api/ride-alerts", { from: params.from, to: params.to, date: params.date || "" }),
+  });
+
+  if (!params.from || !params.to) return null;
+
+  return (
+    <View
+      style={{
+        marginTop: spacing.md,
+        gap: spacing.sm,
+        padding: spacing.md,
+        borderRadius: radius.md,
+        borderWidth: 1,
+        borderColor: colors.line,
+        backgroundColor: colors.surface,
+      }}
+    >
+      <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.md }}>
+        <View
+          style={{
+            width: 40,
+            height: 40,
+            borderRadius: 20,
+            backgroundColor: colors.softBrand,
+            alignItems: "center",
+            justifyContent: "center",
+          }}
+        >
+          <Ionicons name="notifications-outline" size={20} color={colors.brand} />
+        </View>
+        <View style={{ flex: 1 }}>
+          <AppText weight="bold">{t("results.alertCardTitle")}</AppText>
+          <AppText muted size={13}>
+            {t("results.alertCardText", { route: `${params.from} ← ${params.to}` })}
+          </AppText>
+        </View>
+      </View>
+      {alert.isSuccess ? (
+        <>
+          <Banner type="success" message={alert.data.message} />
+          <Button title={t("results.manageAlerts")} variant="ghost" onPress={() => router.push("/account/saved")} />
+        </>
+      ) : (
+        <Button
+          title={t("results.notifyMe")}
+          icon="notifications-outline"
+          variant="secondary"
+          loading={alert.isPending}
+          onPress={() => alert.mutate()}
+        />
+      )}
+      <Banner message={alert.isError ? alert.error.message : ""} />
+    </View>
   );
 }
 

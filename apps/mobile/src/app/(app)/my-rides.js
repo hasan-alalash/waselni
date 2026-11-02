@@ -3,6 +3,7 @@ import { useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { rideStatusLabels } from "@waselni/shared/format";
 import { Badge, Button } from "../../components/ui";
+import TripsSwitcher from "../../components/TripsSwitcher";
 import RideCard from "../../components/RideCard";
 import { ListEmpty, ListFooter } from "../../components/ListStates";
 import { useCursorList } from "../../lib/useCursorList";
@@ -21,6 +22,9 @@ export default function MyRides() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
+      <View style={{ paddingHorizontal: spacing.lg, paddingTop: spacing.md }}>
+        <TripsSwitcher active="my-rides" />
+      </View>
       <FlatList
         data={list.items}
         keyExtractor={(ride) => ride._id}

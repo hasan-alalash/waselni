@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 import { bookingStatusLabels, formatDateTime, formatRating } from "@waselni/shared/format";
 import { cancelReasonLabel } from "@waselni/shared/cancelReasons";
 import { AppText, Avatar, Badge, Banner, Button, Chip, IconButton } from "../../components/ui";
+import TripsSwitcher from "../../components/TripsSwitcher";
 import { ListEmpty, ListFooter } from "../../components/ListStates";
 import { useCursorList } from "../../lib/useCursorList";
 import { mediaUrl } from "../../lib/media";
@@ -55,6 +56,9 @@ export default function Requests() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
+      <View style={{ paddingHorizontal: spacing.lg, paddingTop: spacing.md }}>
+        <TripsSwitcher active="requests" />
+      </View>
       <View style={{ flexDirection: "row", gap: spacing.sm, padding: spacing.lg, paddingBottom: 0 }}>
         {FILTERS.map((value) => (
           <Chip key={value} label={t(`requests.filter_${value}`)} selected={filter === value} onPress={() => setFilter(value)} />

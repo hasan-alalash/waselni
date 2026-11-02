@@ -64,7 +64,11 @@
   },
   "home": {
     "greeting": "أهلاً {{name}}",
-    "subtitle": "إلى أين تريد الذهاب؟"
+    "subtitle": "إلى أين تريد الذهاب؟",
+    "eyebrow": "تنقّل أذكى، ورفقة أفضل",
+    "heroA": "سافر مع أشخاص",
+    "heroB": "بنفس اتجاهك",
+    "heroText": "ابحث عن رحلة تناسبك، أو شارك مقاعد سيارتك مع من يسلكون طريقك."
   },
   "profile": {
     "title": "حسابي",
@@ -132,7 +136,10 @@
     "emptyTitle": "لا توجد رحلات مطابقة الآن",
     "emptyText": "جرّب يوماً آخر أو اسماً أقصر للمكان.",
     "emptyAlert": "فعّل «أبلغني» وسنرسل لك إشعاراً حين ينشر سائق رحلة على هذا المسار.",
-    "notifyMe": "أبلغني"
+    "notifyMe": "أبلغني",
+    "alertCardTitle": "لم تجد ما يناسبك؟",
+    "alertCardText": "نرسل لك إشعاراً حين ينشر سائق رحلة على مسار {{route}}.",
+    "manageAlerts": "إدارة التنبيهات"
   },
   "filters": {
     "sort": "الترتيب",
@@ -185,7 +192,34 @@
     "following": "تتابعه",
     "save": "حفظ الرحلة",
     "unsave": "إزالة من المحفوظات",
-    "edit": "تعديل الرحلة"
+    "edit": "تعديل الرحلة",
+    "timeline": "تفاصيل المسار",
+    "stopNote": "محطة توقف",
+    "departureTag": "المغادرة",
+    "arrivalTag": "الوصول",
+    "approx": "تقريباً",
+    "returnTrip": "رحلة العودة: {{day}} · {{time}}",
+    "summary": "ملخص الرحلة",
+    "sumDate": "التاريخ",
+    "sumSeats": "المقاعد",
+    "sumCar": "المركبة",
+    "sumLuggage": "الأمتعة",
+    "sumSmoking": "التدخين",
+    "sumPets": "الحيوانات الأليفة",
+    "sumMusic": "الموسيقى",
+    "sumConfirm": "تأكيد الحجز",
+    "seatsFull": "مكتملة",
+    "seatsAvailable_one": "تبقّى مقعد واحد",
+    "seatsAvailable_two": "تبقّى مقعدان",
+    "seatsAvailable_few": "{{count}} مقاعد متاحة",
+    "seatsAvailable_many": "{{count}} مقعداً متاحاً",
+    "seatsAvailable_other": "{{count}} مقعد متاح",
+    "allowed": "مسموح",
+    "notAllowed": "ممنوع",
+    "allowedF": "مسموحة",
+    "notAllowedF": "غير مسموحة",
+    "confirmAuto": "تلقائي",
+    "confirmManual": "بموافقة السائق"
   },
   "trust": {
     "verifiedDriver": "سائق موثّق",
@@ -462,7 +496,14 @@
     "sendLink": "أرسل رابط موقعي لشخص تثق به",
     "helpText": "أحتاج مساعدة. هذا موقعي المباشر:",
     "addContact": "أضف جهة طوارئ من ملفك الشخصي على الموقع لتصلها رسالة تلقائياً.",
-    "close": "إغلاق"
+    "close": "إغلاق",
+    "features": "ميزات السلامة",
+    "pointVerified": "السائق موثّق: راجعت إدارة وصلني رخصة قيادته.",
+    "pointUnverified": "هذا السائق لم يوثّق رخصة قيادته بعد.",
+    "pointTracking": "تتبّع مباشر لموقع السائق على الخريطة بعد قبول حجزك.",
+    "pointChat": "محادثة مع السائق داخل التطبيق بعد قبول الحجز.",
+    "shareRide": "شارك الرحلة مع من تثق به",
+    "callEmergency": "طوارئ: اتصل بـ 112"
   },
   "account": {
     "editTitle": "تعديل الملف الشخصي",
@@ -729,5 +770,13 @@
         ]
       }
     ]
+  },
+  "trips": {
+    "bookings": "حجوزاتي",
+    "myRides": "رحلاتي كسائق",
+    "requests": "طلبات الحجز"
+  },
+  "share": {
+    "message": "رحلة من {{from}} إلى {{to}}"
   }
 }
