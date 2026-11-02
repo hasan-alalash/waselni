@@ -9,14 +9,10 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import Animated from "react-native-reanimated";
 import KeyboardScroll from "./KeyboardScroll";
-import { usePressScale } from "./motion";
 import GradientFill from "./GradientFill";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { fonts, radius, spacing, useTheme } from "../theme";
-
-const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
 export function AppText({
   weight = "regular",
@@ -98,16 +94,14 @@ export function Button({
     danger: { bg: colors.tintRed, fg: colors.textRed, border: colors.tintRed },
   }[variant];
   const inactive = disabled || loading;
-  const { animatedStyle, handlers } = usePressScale(0.97);
 
   return (
-    <AnimatedPressable
+    <Pressable
       accessibilityRole="button"
       accessibilityState={{ disabled: inactive, busy: loading }}
       onPress={onPress}
       disabled={inactive}
-      {...handlers}
-      style={[
+      style={({ pressed }) => [
         styles.button,
         {
           backgroundColor: palette.bg,
@@ -116,7 +110,7 @@ export function Button({
         },
         variant === "primary" && styles.buttonPrimary,
         style,
-        animatedStyle,
+        pressed && !inactive && { transform: [{ scale: 0.97 }] },
       ]}
     >
       {variant === "primary" && <GradientFill from="#2f6fe4" to="#123a9a" />}
@@ -130,7 +124,7 @@ export function Button({
           </AppText>
         </>
       )}
-    </AnimatedPressable>
+    </Pressable>
   );
 }
 
@@ -260,27 +254,25 @@ export function Segmented({ label, options, value, onChange, error, hint }) {
 
 export function Chip({ label, selected = false, onPress, icon }) {
   const { colors } = useTheme();
-  const { animatedStyle, handlers } = usePressScale(0.94);
   return (
-    <AnimatedPressable
+    <Pressable
       accessibilityRole="button"
       accessibilityState={{ selected }}
       onPress={onPress}
-      {...handlers}
-      style={[
+      style={({ pressed }) => [
         styles.chip,
         {
           backgroundColor: selected ? colors.softBrand : colors.surface,
           borderColor: selected ? colors.brand : colors.lineStrong,
         },
-        animatedStyle,
+        pressed && { transform: [{ scale: 0.94 }] },
       ]}
     >
       {icon && <Ionicons name={icon} size={16} color={selected ? colors.brand : colors.muted} />}
       <AppText size={14} weight={selected ? "semibold" : "regular"} color={selected ? colors.brand : colors.foreground}>
         {label}
       </AppText>
-    </AnimatedPressable>
+    </Pressable>
   );
 }
 

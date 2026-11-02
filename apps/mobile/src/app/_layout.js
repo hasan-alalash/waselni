@@ -1,4 +1,5 @@
 import "../i18n";
+import { useEffect } from "react";
 import { Linking, View } from "react-native";
 import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
@@ -8,6 +9,7 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { KeyboardProvider } from "react-native-keyboard-controller";
 import { useTranslation } from "react-i18next";
 import "../lib/network";
+import { installCrashLog, showLastCrash } from "../lib/crashLog";
 // يعرّف مهمة التتبع في النطاق العام قبل أي شاشة (شرط expo-task-manager).
 import "../lib/tracking";
 import { queryClient } from "../lib/queryClient";
@@ -18,9 +20,14 @@ import AnimatedSplash from "../components/AnimatedSplash";
 import { fontFiles, spacing, useTheme } from "../theme";
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
+installCrashLog();
 
 export default function RootLayout() {
   const [fontsLoaded, fontError] = useFonts(fontFiles);
+
+  useEffect(() => {
+    showLastCrash();
+  }, []);
 
   // الخط يُحمَّل قبل أي رسم حتى لا يظهر النص بخط النظام ثم يقفز.
   if (!fontsLoaded && !fontError) return null;

@@ -9,7 +9,7 @@ import { AppText, Banner, BrandMark, Button, Card, Chip, Screen, Stepper } from 
 import PlaceInput from "../../../components/PlaceInput";
 import NotificationBell from "../../../components/NotificationBell";
 import GradientFill from "../../../components/GradientFill";
-import { AnnouncementBanners } from "../../../components/Announcements";
+import { AnnouncementCarousel } from "../../../components/Announcements";
 import { useAuth } from "../../../lib/auth";
 import { upcomingDays } from "../../../lib/dates";
 import { spacing, useTheme } from "../../../theme";
@@ -49,7 +49,7 @@ export default function Search() {
   return (
     <Screen scroll edges={["top"]}>
       <Animated.View entering={FadeInDown.duration(450)} style={{ gap: spacing.lg }}>
-        <AnnouncementBanners />
+        <AnnouncementCarousel />
         <View style={{ gap: spacing.sm, padding: spacing.lg, borderRadius: 24, overflow: "hidden" }}>
           <GradientFill from="#0c2461" to="#1747b8" />
           <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.sm }}>

@@ -6,7 +6,6 @@ import Animated, {
   useSharedValue,
   withRepeat,
   withSequence,
-  withSpring,
   withTiming,
 } from "react-native-reanimated";
 import { radius, spacing, useTheme } from "../theme";
@@ -29,21 +28,6 @@ export function RevealCell({ index, style, children, ...props }) {
       {children}
     </Animated.View>
   );
-}
-
-/** تأثير ضغط: يصغّر العنصر قليلاً ثم يرتد. يعيد { animatedStyle, handlers }. */
-export function usePressScale(to = 0.97) {
-  const scale = useSharedValue(1);
-  const animatedStyle = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
-  const handlers = {
-    onPressIn: () => {
-      scale.set(withTiming(to, { duration: 90 }));
-    },
-    onPressOut: () => {
-      scale.set(withSpring(1, { damping: 12, stiffness: 260 }));
-    },
-  };
-  return { animatedStyle, handlers };
 }
 
 function SkeletonBlock({ style }) {

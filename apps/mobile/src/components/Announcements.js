@@ -1,4 +1,6 @@
-import { Modal, Pressable, View } from "react-native";
+import { useEffect, useState } from "react";
+import { Image, Modal, Pressable, View } from "react-native";
+import Animated, { useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
 import { useTranslation } from "react-i18next";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { AppText, Button } from "./ui";
@@ -107,5 +109,89 @@ export function AnnouncementPopup() {
         </View>
       </View>
     </Modal>
+  );
+}
+
+const ROTATE_MS = 5000;
+
+/**
+ * شريحة الإعلانات أعلى الرئيسية: تتبدّل كل بضع ثوانٍ بين الإعلانات الفعّالة مع نقاط للتنقّل.
+ * إن حمل الإعلان imageUrl (إعلان شركة أو صورة من التطبيق مستقبلاً) رُسمت الصورة خلفية للشريحة.
+ */
+export function AnnouncementCarousel() {
+  const { t } = useTranslation();
+  const { colors } = useTheme();
+  const { visible, dismiss } = useAnnouncements();
+  const [index, setIndex] = useState(0);
+  const [paused, setPaused] = useState(false);
+  const opacity = useSharedValue(1);
+  const count = visible.length;
+  const current = visible[Math.min(index, count - 1)];
+
+  useEffect(() => {
+    if (count < 2 || paused) return undefined;
+    const timer = setInterval(() => setIndex((value) => (value + 1) % count), ROTATE_MS);
+    return () => clearInterval(timer);
+  }, [count, paused]);
+
+  useEffect(() => {
+    opacity.set(0);
+    opacity.set(withTiming(1, { duration: 380 }));
+  }, [index, opacity]);
+
+  const fade = useAnimatedStyle(() => ({ opacity: opacity.value }));
+
+  if (!current) return null;
+  const style = levelStyle(current.level, colors);
+  const hasImage = Boolean(current.imageUrl);
+  const fg = hasImage ? "#fff" : style.fg;
+
+  return (
+    <View style={{ gap: spacing.xs }}>
+      <Pressable
+        accessibilityRole="alert"
+        onPressIn={() => setPaused(true)}
+        onPressOut={() => setPaused(false)}
+        style={{ minHeight: 84, borderRadius: radius.md, backgroundColor: style.bg, overflow: "hidden" }}
+      >
+        {hasImage && (
+          <>
+            <Image source={{ uri: current.imageUrl }} resizeMode="cover" style={{ position: "absolute", width: "100%", height: "100%" }} />
+            <View style={{ position: "absolute", width: "100%", height: "100%", backgroundColor: "rgba(12,36,97,0.55)" }} />
+          </>
+        )}
+        <Animated.View style={[{ flexDirection: "row", alignItems: "flex-start", gap: spacing.md, padding: spacing.md }, fade]}>
+          <Ionicons name={style.icon} size={22} color={fg} style={{ marginTop: 2 }} />
+          <View style={{ flex: 1, gap: 2 }}>
+            <AppText weight="bold" color={fg} numberOfLines={2}>
+              {current.title}
+            </AppText>
+            {Boolean(current.body) && (
+              <AppText size={14} color={fg} numberOfLines={3}>
+                {current.body}
+              </AppText>
+            )}
+          </View>
+          <Pressable onPress={() => dismiss(current._id)} hitSlop={10} accessibilityRole="button" accessibilityLabel={t("announcements.close")}>
+            <Ionicons name="close" size={20} color={fg} />
+          </Pressable>
+        </Animated.View>
+      </Pressable>
+      {count > 1 && (
+        <View style={{ flexDirection: "row", justifyContent: "center", gap: 6 }}>
+          {visible.map((item, position) => (
+            <View
+              key={item._id}
+              style={{
+                width: position === index ? 18 : 6,
+                height: 6,
+                borderRadius: 3,
+                backgroundColor: position === index ? colors.brand : colors.lineStrong,
+              }}
+            />
+          ))}
+        </View>
+      )}
+    </View>
   );
 }
