@@ -12,6 +12,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import Animated from "react-native-reanimated";
 import KeyboardScroll from "./KeyboardScroll";
 import { usePressScale } from "./motion";
+import GradientFill from "./GradientFill";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { fonts, radius, spacing, useTheme } from "../theme";
 
@@ -113,10 +114,12 @@ export function Button({
           borderColor: palette.border,
           opacity: inactive ? 0.6 : 1,
         },
+        variant === "primary" && styles.buttonPrimary,
         style,
         animatedStyle,
       ]}
     >
+      {variant === "primary" && <GradientFill from="#2f6fe4" to="#123a9a" />}
       {loading ? (
         <ActivityIndicator color={palette.fg} />
       ) : (
@@ -432,6 +435,14 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.06,
     shadowRadius: 8,
     shadowOffset: { width: 0, height: 2 },
+  },
+  buttonPrimary: {
+    overflow: "hidden",
+    elevation: 3,
+    shadowColor: "#1747b8",
+    shadowOpacity: 0.35,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 5 },
   },
   button: {
     minHeight: 50,

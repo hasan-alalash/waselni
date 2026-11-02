@@ -8,6 +8,7 @@ import { formatDay } from "@waselni/shared/format";
 import { AppText, Banner, BrandMark, Button, Card, Chip, Screen, Stepper } from "../../../components/ui";
 import PlaceInput from "../../../components/PlaceInput";
 import NotificationBell from "../../../components/NotificationBell";
+import GradientFill from "../../../components/GradientFill";
 import { AnnouncementBanners } from "../../../components/Announcements";
 import { useAuth } from "../../../lib/auth";
 import { upcomingDays } from "../../../lib/dates";
@@ -49,20 +50,14 @@ export default function Search() {
     <Screen scroll edges={["top"]}>
       <Animated.View entering={FadeInDown.duration(450)} style={{ gap: spacing.lg }}>
         <AnnouncementBanners />
-        <View
-          style={{
-            gap: spacing.sm,
-            padding: spacing.lg,
-            borderRadius: 24,
-            backgroundColor: colors.softBrand,
-          }}
-        >
+        <View style={{ gap: spacing.sm, padding: spacing.lg, borderRadius: 24, overflow: "hidden" }}>
+          <GradientFill from="#0c2461" to="#1747b8" />
           <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.sm }}>
-            <BrandMark size={36} />
-            <AppText weight="medium" size={14} color={colors.brandText} style={{ flex: 1 }}>
+            <BrandMark size={36} variant="light" />
+            <AppText weight="medium" size={14} color="#fff" style={{ flex: 1, opacity: 0.92 }}>
               {t("home.greeting", { name: firstName })}
             </AppText>
-            <NotificationBell />
+            <NotificationBell light />
           </View>
           <View
             style={{
@@ -70,17 +65,22 @@ export default function Search() {
               paddingHorizontal: spacing.md,
               paddingVertical: 2,
               borderRadius: 999,
-              backgroundColor: colors.surface,
+              backgroundColor: "rgba(255,255,255,0.16)",
             }}
           >
-            <AppText weight="semibold" size={12} color={colors.brand}>
+            <AppText weight="semibold" size={12} color="#fff">
               {t("home.eyebrow")}
             </AppText>
           </View>
-          <AppText weight="bold" size={28} style={{ lineHeight: 42 }}>
-            {t("home.heroA")} <AppText weight="bold" size={28} color={colors.brand} style={{ lineHeight: 42 }}>{t("home.heroB")}</AppText>
+          <AppText weight="bold" size={28} color="#fff" style={{ lineHeight: 42 }}>
+            {t("home.heroA")}{" "}
+            <AppText weight="bold" size={28} color={colors.accent} style={{ lineHeight: 42 }}>
+              {t("home.heroB")}
+            </AppText>
           </AppText>
-          <AppText muted>{t("home.heroText")}</AppText>
+          <AppText color="#fff" style={{ opacity: 0.82 }}>
+            {t("home.heroText")}
+          </AppText>
         </View>
 
         <Card>

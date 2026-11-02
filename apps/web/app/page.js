@@ -71,19 +71,19 @@ export default function Home() {
 
   return (
     <main>
-      <section className="bg-linear-to-b from-brand-soft to-background">
+      <section className="hero-brand">
         <div className="page pb-6 sm:pb-10">
           <div className="max-w-2xl">
-            <p className="badge badge-blue">تنقّل أذكى، ورفقة أفضل</p>
+            <p className="badge hero-badge">تنقّل أذكى، ورفقة أفضل</p>
             <h1 className="mt-3 text-3xl font-extrabold leading-tight sm:text-5xl sm:leading-tight">
-              سافر مع أشخاص <span className="text-brand">بنفس اتجاهك</span>
+              سافر مع أشخاص <span className="text-accent">بنفس اتجاهك</span>
             </h1>
-            <p className="mt-3 text-base text-muted sm:text-lg">
+            <p className="mt-3 text-base text-white/80 sm:text-lg">
               ابحث عن رحلة تناسبك، أو شارك مقاعد سيارتك مع من يسلكون طريقك.
             </p>
           </div>
 
-          <form onSubmit={handleSearch} className="card card-pad mt-6">
+          <form onSubmit={handleSearch} className="card card-pad mt-6 shadow-xl">
             <SearchFields
               idPrefix="home"
               values={search}
