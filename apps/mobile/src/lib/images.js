@@ -5,19 +5,50 @@ import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
 // وفرة في بيانات المستخدم (الإنترنت غالٍ في سوريا) ورفع أسرع على شبكة ضعيفة.
 const PROFILE_SIZE = 800;
 // الرخصة تحتاج وضوحاً أكبر ليقرأ المراجع أرقامها.
-const LICENSE_SIZE = 1600;
+const LICENSE_SIZE = 1400;
 
-/**
- * يضغط صورة إلى JPEG بأكبر بُعد maxSize. يعيد { uri, width, height }.
- * لا تكبير: الصورة الأصغر من الحد تُحفظ بجودة JPEG فقط.
- */
-export async function compressImage({ uri, width, height }, maxSize, quality = 0.8) {
+// حجم الملف بعد الضغط. الرفع الذي يتجاوز حوالي 250KB كان يفشل من التطبيق (الطلب متعدد
+// الأجزاء لا يصل كاملاً)، فنضغط حتى نبقى تحت هذا الحد. وهذا يوفر بيانات المستخدم أيضاً.
+const MAX_BYTES = 200 * 1024;
+
+// حجم ملف محلي بالبايت (0 إن تعذر القياس، فلا نعيد الضغط بلا داعٍ).
+function fileSize(uri) {
+  return new Promise((resolve) => {
+    const xhr = new XMLHttpRequest();
+    xhr.responseType = "blob";
+    xhr.onload = () => resolve(xhr.response?.size || 0);
+    xhr.onerror = () => resolve(0);
+    xhr.open("GET", uri);
+    xhr.send();
+  });
+}
+
+async function render({ uri, width, height }, maxSize, quality) {
   let context = ImageManipulator.manipulate(uri);
   if (Math.max(width, height) > maxSize) {
     context = context.resize(width >= height ? { width: maxSize } : { height: maxSize });
   }
   const rendered = await context.renderAsync();
   return rendered.saveAsync({ format: SaveFormat.JPEG, compress: quality });
+}
+
+/**
+ * يضغط صورة إلى JPEG بأكبر بُعد maxSize، ويخفض الجودة ثم الأبعاد حتى يصبح الملف
+ * أصغر من MAX_BYTES. يعيد { uri, width, height }. لا تكبير للصور الأصغر من الحد.
+ */
+export async function compressImage(image, maxSize, quality = 0.8) {
+  let size = maxSize;
+  let current = quality;
+  let result;
+
+  for (let attempt = 0; attempt < 7; attempt += 1) {
+    result = await render(image, size, current);
+    const bytes = await fileSize(result.uri);
+    if (!bytes || bytes <= MAX_BYTES) return result;
+    if (current > 0.5) current -= 0.15;
+    else size = Math.round(size * 0.8);
+  }
+  return result;
 }
 
 /**
