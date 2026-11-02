@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Pressable, ScrollView, View } from "react-native";
+import { Pressable, View } from "react-native";
 import { useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
 import Ionicons from "@expo/vector-icons/Ionicons";
@@ -9,6 +9,7 @@ import PlaceInput from "../../../components/PlaceInput";
 import { useAuth } from "../../../lib/auth";
 import { upcomingDays } from "../../../lib/dates";
 import { spacing, useTheme } from "../../../theme";
+import KeyboardScroll from "../../../components/KeyboardScroll";
 
 const DAYS = upcomingDays(10);
 
@@ -74,12 +75,12 @@ export default function Search() {
           <AppText weight="medium" size={14}>
             {t("search.when")}
           </AppText>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: spacing.sm }}>
+          <KeyboardScroll horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: spacing.sm }}>
             <Chip label={t("search.anyDay")} selected={!date} onPress={() => setDate("")} />
             {DAYS.map(({ key, date: day }, index) => (
               <Chip key={key} label={dayLabel(index, day, t)} selected={date === key} onPress={() => setDate(key)} />
             ))}
-          </ScrollView>
+          </KeyboardScroll>
 
           <Stepper label={t("search.seats")} value={seats} onChange={setSeats} min={1} max={8} />
 

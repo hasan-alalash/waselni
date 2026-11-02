@@ -1,9 +1,10 @@
 import { useState } from "react";
-import { Modal, Pressable, ScrollView, View } from "react-native";
+import { Modal, Pressable, View } from "react-native";
 import { useTranslation } from "react-i18next";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { AppText, Banner, Button, Field } from "./ui";
 import { radius, spacing, useTheme } from "../theme";
+import KeyboardScroll from "./KeyboardScroll";
 
 /**
  * اختيار سبب الإلغاء (إلزامي على الخادم). reasons: { code: label } من
@@ -48,7 +49,7 @@ export default function CancelSheet({ visible, title, reasons, onClose, onConfir
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose} onShow={reset}>
       <Pressable style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.4)" }} onPress={onClose} />
       <View style={{ backgroundColor: colors.background, borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg, maxHeight: "85%" }}>
-        <ScrollView contentContainerStyle={{ padding: spacing.lg, gap: spacing.md }} keyboardShouldPersistTaps="handled">
+        <KeyboardScroll contentContainerStyle={{ padding: spacing.lg, gap: spacing.md }} keyboardShouldPersistTaps="handled">
           <AppText weight="bold" size={18}>
             {title}
           </AppText>
@@ -85,7 +86,7 @@ export default function CancelSheet({ visible, title, reasons, onClose, onConfir
             <Button title={t("common.back")} variant="secondary" onPress={onClose} style={{ flex: 1 }} disabled={loading} />
             <Button title={t("cancel.confirm")} variant="danger" onPress={confirm} loading={loading} style={{ flex: 2 }} />
           </View>
-        </ScrollView>
+        </KeyboardScroll>
       </View>
     </Modal>
   );

@@ -1,10 +1,11 @@
 import { useState } from "react";
-import { ScrollView } from "react-native";
+import {  } from "react-native";
 import { useTranslation } from "react-i18next";
 import { AppText, Banner, Button, Card, Field } from "../../../components/ui";
 import { useAuth } from "../../../lib/auth";
 import { api } from "../../../lib/session";
 import { spacing, useTheme } from "../../../theme";
+import KeyboardScroll from "../../../components/KeyboardScroll";
 
 // تغيير كلمة المرور يُسقط كل الجلسات الأخرى، ويعيد الخادم توكنات جديدة لهذا
 // الجهاز تُحفظ فوراً حتى لا يخرج المستخدم من التطبيق.
@@ -49,7 +50,7 @@ export default function ChangePassword() {
   }
 
   return (
-    <ScrollView
+    <KeyboardScroll
       style={{ flex: 1, backgroundColor: colors.background }}
       contentContainerStyle={{ padding: spacing.lg, gap: spacing.lg }}
       keyboardShouldPersistTaps="handled"
@@ -64,6 +65,6 @@ export default function ChangePassword() {
       </Card>
       {notice && <Banner type={notice.type} message={notice.message} />}
       <Button title={t("settings.changePassword")} onPress={submit} loading={busy} />
-    </ScrollView>
+    </KeyboardScroll>
   );
 }

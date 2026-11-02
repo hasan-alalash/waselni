@@ -3,13 +3,13 @@ import {
   ActivityIndicator,
   Image,
   Pressable,
-  ScrollView,
   StyleSheet,
   Text,
   TextInput,
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import KeyboardScroll from "./KeyboardScroll";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import Svg, { Circle, Defs, LinearGradient, Path, Rect, Stop } from "react-native-svg";
 import { fonts, radius, spacing, useTheme } from "../theme";
@@ -48,12 +48,9 @@ export function AppText({
 export function Screen({ children, scroll = false, padded = true, edges = ["top", "bottom"], style }) {
   const { colors } = useTheme();
   const content = scroll ? (
-    <ScrollView
-      contentContainerStyle={[padded && styles.padded, { flexGrow: 1 }, style]}
-      keyboardShouldPersistTaps="handled"
-    >
+    <KeyboardScroll contentContainerStyle={[padded && styles.padded, { flexGrow: 1 }, style]}>
       {children}
-    </ScrollView>
+    </KeyboardScroll>
   ) : (
     <View style={[{ flex: 1 }, padded && styles.padded, style]}>{children}</View>
   );

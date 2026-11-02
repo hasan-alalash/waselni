@@ -3,8 +3,10 @@ import { Pressable, View } from "react-native";
 import { useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { validateRegisterInput } from "@waselni/shared/validation";
-import { AppText, Banner, Button, Field, Screen, Segmented } from "../../components/ui";
+import { AppText, Banner, Button, Field, Segmented } from "../../components/ui";
+import AuthShell, { OrDivider } from "../../components/AuthShell";
 import GoogleButton from "../../components/GoogleButton";
+import { isGoogleSignInAvailable } from "../../lib/google";
 import { useAuth } from "../../lib/auth";
 import { openWebPage } from "../../lib/links";
 import { rememberPendingSignIn } from "../../lib/pendingSignIn";
@@ -47,8 +49,20 @@ export default function Register() {
   }
 
   return (
-    <Screen scroll edges={["bottom"]}>
-      <View style={{ gap: spacing.lg }}>
+    <AuthShell
+      title={t("auth.registerTitle")}
+      subtitle={t("auth.registerSubtitle")}
+      footer={
+        <View style={{ flexDirection: "row", justifyContent: "center", gap: spacing.xs }}>
+          <AppText muted>{t("auth.haveAccount")}</AppText>
+          <Pressable onPress={() => router.replace("/login")} hitSlop={8}>
+            <AppText weight="semibold" color={colors.brand}>
+              {t("auth.signInButton")}
+            </AppText>
+          </Pressable>
+        </View>
+      }
+    >
         <Banner message={error} />
 
         <Field
@@ -124,17 +138,8 @@ export default function Register() {
         </AppText>
 
         <Button title={t("auth.registerButton")} onPress={handleSubmit} loading={loading} />
+        {isGoogleSignInAvailable() && <OrDivider label={t("auth.or")} />}
         <GoogleButton onError={setError} />
-
-        <View style={{ flexDirection: "row", justifyContent: "center", gap: spacing.xs }}>
-          <AppText muted>{t("auth.haveAccount")}</AppText>
-          <Pressable onPress={() => router.replace("/login")} hitSlop={8}>
-            <AppText weight="semibold" color={colors.brand}>
-              {t("auth.signInButton")}
-            </AppText>
-          </Pressable>
-        </View>
-      </View>
-    </Screen>
+    </AuthShell>
   );
 }

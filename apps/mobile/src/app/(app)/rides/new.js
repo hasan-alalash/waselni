@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Alert, Pressable, ScrollView, Switch, View } from "react-native";
+import { Alert, Pressable, Switch, View } from "react-native";
 import { useRouter } from "expo-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
@@ -16,6 +16,9 @@ import { distanceBetween, fetchRoute, formatDistance, formatDuration, geocode, h
 import { mapsAvailable } from "../../../lib/maps";
 import { api } from "../../../lib/session";
 import { radius, spacing, useTheme } from "../../../theme";
+import KeyboardScroll from "../../../components/KeyboardScroll";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 
 const STEPS = ["route", "time", "price", "car", "review"];
 const MAX_STOPS = 8;
@@ -34,6 +37,7 @@ export default function NewRide() {
   const router = useRouter();
   const { t } = useTranslation();
   const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
   const queryClient = useQueryClient();
   const { user } = useAuth();
   const [step, setStep] = useState(0);
@@ -304,10 +308,10 @@ export default function NewRide() {
   ];
 
   return (
-    <View style={{ flex: 1, backgroundColor: colors.background }}>
+    <KeyboardAvoidingView behavior="padding" style={{ flex: 1, backgroundColor: colors.background }}>
       <StepBar step={step} onGoTo={(target) => target < step && setStep(target)} />
 
-      <ScrollView
+      <KeyboardScroll
         contentContainerStyle={{ padding: spacing.lg, gap: spacing.lg, paddingBottom: spacing.xxl }}
         keyboardShouldPersistTaps="handled"
       >
@@ -655,13 +659,15 @@ export default function NewRide() {
         )}
 
         <Banner message={error} />
-      </ScrollView>
+      </KeyboardScroll>
 
       <View
         style={{
           flexDirection: "row",
           gap: spacing.sm,
           padding: spacing.lg,
+          // أزرار النظام السفلية (التنقل بالأزرار) تغطي الشريط بدون هذا الهامش.
+          paddingBottom: Math.max(insets.bottom, spacing.lg),
           borderTopWidth: 1,
           borderColor: colors.line,
           backgroundColor: colors.surface,
@@ -693,7 +699,7 @@ export default function NewRide() {
           onClose={() => setPicker(null)}
         />
       )}
-    </View>
+    </KeyboardAvoidingView>
   );
 }
 

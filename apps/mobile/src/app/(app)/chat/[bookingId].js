@@ -179,7 +179,12 @@ export default function Chat() {
           {/* الرجوع في الواجهة العربية نحو اليمين. */}
           <Ionicons name="arrow-forward" size={24} color={colors.foreground} />
         </Pressable>
-        <Avatar uri={mediaUrl(image)} size={40} />
+        <Pressable
+          onPress={() => userId && router.push({ pathname: "/users/[id]", params: { id: userId } })}
+          accessibilityRole="button"
+          style={{ flex: 1, flexDirection: "row", alignItems: "center", gap: spacing.md }}
+        >
+          <Avatar uri={mediaUrl(image)} size={40} />
         <View style={{ flex: 1 }}>
           <AppText weight="semibold" numberOfLines={1}>
             {name || t("chat.title")}
@@ -190,6 +195,7 @@ export default function Chat() {
             </AppText>
           )}
         </View>
+        </Pressable>
         <UserSafetyMenu userId={userId} name={name} />
       </View>
 

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ActivityIndicator, ScrollView, View } from "react-native";
+import { ActivityIndicator, View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
@@ -8,6 +8,7 @@ import { AppText, Banner, Button, EmptyState, Field } from "../../components/ui"
 import StarInput from "../../components/StarInput";
 import { api } from "../../lib/session";
 import { spacing, useTheme } from "../../theme";
+import KeyboardScroll from "../../components/KeyboardScroll";
 
 /**
  * تقييم بعد اكتمال الرحلة. asPassenger=1: الراكب يقيّم السائق، ويضيف
@@ -52,7 +53,7 @@ export default function Review() {
   }
 
   return (
-    <ScrollView style={{ backgroundColor: colors.background }} contentContainerStyle={{ padding: spacing.lg, gap: spacing.lg }}>
+    <KeyboardScroll style={{ backgroundColor: colors.background }} contentContainerStyle={{ padding: spacing.lg, gap: spacing.lg }}>
       <AppText weight="bold" size={18}>
         {t("review.heading", { name: params.name || "" })}
       </AppText>
@@ -83,6 +84,6 @@ export default function Review() {
       />
       <Banner message={submit.isError ? submit.error.message : ""} />
       <Button title={t("review.submit")} onPress={() => submit.mutate()} loading={submit.isPending} disabled={rating < 1} />
-    </ScrollView>
+    </KeyboardScroll>
   );
 }

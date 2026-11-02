@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Alert, Pressable, ScrollView, Switch, View } from "react-native";
+import { Alert, Pressable, Switch, View } from "react-native";
 import { useRouter } from "expo-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
@@ -11,6 +11,7 @@ import { ListEmpty } from "../../../components/ListStates";
 import { mediaUrl } from "../../../lib/media";
 import { api } from "../../../lib/session";
 import { spacing, useTheme } from "../../../theme";
+import KeyboardScroll from "../../../components/KeyboardScroll";
 
 // المحفوظات: رحلات حفظتها، سائقون تتابعهم، وتنبيهات «أبلغني».
 export default function Saved() {
@@ -21,7 +22,7 @@ export default function Saved() {
   const alerts = useQuery({ queryKey: ["ride-alerts"], queryFn: () => api.get("/api/ride-alerts") });
 
   return (
-    <ScrollView
+    <KeyboardScroll
       style={{ flex: 1, backgroundColor: colors.background }}
       contentContainerStyle={{ padding: spacing.lg, gap: spacing.lg, paddingBottom: spacing.xxl }}
     >
@@ -34,7 +35,7 @@ export default function Saved() {
       {tab === "rides" && <SavedRides query={favorites} />}
       {tab === "drivers" && <FollowedDrivers query={favorites} />}
       {tab === "alerts" && <Alerts query={alerts} />}
-    </ScrollView>
+    </KeyboardScroll>
   );
 }
 

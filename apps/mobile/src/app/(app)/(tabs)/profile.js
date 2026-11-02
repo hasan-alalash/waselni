@@ -72,6 +72,8 @@ export default function Profile() {
         )}
 
         <Card style={{ gap: 0, paddingVertical: spacing.xs }}>
+          <Row icon="grid-outline" label={t("dashboard.title")} onPress={() => router.push("/dashboard")} />
+          <Row icon="id-card-outline" label={t("dashboard.myProfile")} onPress={() => user?._id && router.push({ pathname: "/users/[id]", params: { id: user._id } })} />
           <Row icon="person-outline" label={t("account.editTitle")} onPress={() => router.push("/account/edit")} />
           <Row
             icon="shield-checkmark-outline"

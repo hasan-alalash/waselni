@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Alert, Pressable, ScrollView, Switch, View } from "react-native";
+import { Alert, Pressable, Switch, View } from "react-native";
 import { useTranslation } from "react-i18next";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { AppText, Avatar, Banner, Button, Card, Field, Segmented } from "../../../components/ui";
@@ -8,6 +8,7 @@ import { imageForm, pickImage } from "../../../lib/images";
 import { mediaUrl } from "../../../lib/media";
 import { api } from "../../../lib/session";
 import { spacing, useTheme } from "../../../theme";
+import KeyboardScroll from "../../../components/KeyboardScroll";
 
 // تعديل الملف الشخصي. PATCH /api/profile يستبدل الحقول: تُرسل كلها دائماً.
 export default function EditProfile() {
@@ -115,7 +116,7 @@ export default function EditProfile() {
   }
 
   return (
-    <ScrollView
+    <KeyboardScroll
       style={{ flex: 1, backgroundColor: colors.background }}
       contentContainerStyle={{ padding: spacing.lg, gap: spacing.lg, paddingBottom: spacing.xxl }}
       keyboardShouldPersistTaps="handled"
@@ -217,7 +218,7 @@ export default function EditProfile() {
 
       {notice && <Banner type={notice.type} message={notice.message} />}
       <Button title={t("common.save")} onPress={save} loading={saving} />
-    </ScrollView>
+    </KeyboardScroll>
   );
 }
 

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Image, Pressable, ScrollView, View } from "react-native";
+import { Image, Pressable, View } from "react-native";
 import { useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
 import Ionicons from "@expo/vector-icons/Ionicons";
@@ -9,6 +9,7 @@ import { useAuth } from "../../../lib/auth";
 import { imageForm, pickImage } from "../../../lib/images";
 import { api } from "../../../lib/session";
 import { radius, spacing, useTheme } from "../../../theme";
+import KeyboardScroll from "../../../components/KeyboardScroll";
 
 // توثيق السائق: رخصة القيادة وبيانات السيارة تُراجع من الإدارة، وبعد القبول
 // تظهر شارة «سائق موثّق» على رحلاتك.
@@ -74,7 +75,7 @@ export default function DriverVerification() {
   }
 
   return (
-    <ScrollView
+    <KeyboardScroll
       style={{ flex: 1, backgroundColor: colors.background }}
       contentContainerStyle={{ padding: spacing.lg, gap: spacing.lg, paddingBottom: spacing.xxl }}
       keyboardShouldPersistTaps="handled"
@@ -165,6 +166,6 @@ export default function DriverVerification() {
 
       {!canSubmit && notice && <Banner type={notice.type} message={notice.message} />}
       {status === "approved" && <Button title={t("create.newRide")} icon="car-outline" onPress={() => router.push("/rides/new")} />}
-    </ScrollView>
+    </KeyboardScroll>
   );
 }

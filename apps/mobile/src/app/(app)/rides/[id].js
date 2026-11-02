@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ActivityIndicator, Alert, Pressable, ScrollView, View } from "react-native";
+import { ActivityIndicator, Alert, Pressable, View } from "react-native";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
@@ -26,6 +26,7 @@ import { useNow } from "../../../lib/useNow";
 import { mediaUrl } from "../../../lib/media";
 import { api } from "../../../lib/session";
 import { spacing, useTheme } from "../../../theme";
+import KeyboardScroll from "../../../components/KeyboardScroll";
 
 const STATUS_TONES = { pending: "amber", waitlisted: "amber", accepted: "green" };
 
@@ -78,7 +79,7 @@ function Details({ data, initialSeats }) {
           headerRight: () => <FavoriteToggle kind="ride" id={ride._id} active={viewerFavorites?.ride} rideId={ride._id} />,
         }}
       />
-      <ScrollView contentContainerStyle={{ padding: spacing.lg, gap: spacing.lg }}>
+      <KeyboardScroll contentContainerStyle={{ padding: spacing.lg, gap: spacing.lg }}>
         <RouteCard ride={ride} />
         {isDriver && active && <SharingCard ride={ride} />}
         {!isDriver && accepted && active && <LiveLocationCard ride={ride} />}
@@ -102,7 +103,7 @@ function Details({ data, initialSeats }) {
         <TripInfo ride={ride} />
         {reviews?.length > 0 && <Reviews reviews={reviews} />}
         <Questions rideId={ride._id} canAsk={!isDriver && ride.status === "active"} />
-      </ScrollView>
+      </KeyboardScroll>
       <BookingBar ride={ride} viewerBooking={viewerBooking} isDriver={isDriver} initialSeats={initialSeats} />
     </View>
   );
@@ -202,6 +203,7 @@ function RouteCard({ ride }) {
 function DriverCard({ driver, reviewsCount, reliability, ratingBreakdown, following, rideId, isSelf }) {
   const { t } = useTranslation();
   const { colors } = useTheme();
+  const router = useRouter();
   const rate = reliability?.cancellationRate;
 
   return (
@@ -218,7 +220,11 @@ function DriverCard({ driver, reviewsCount, reliability, ratingBreakdown, follow
       >
         {t("ride.driver")}
       </SectionTitle>
-      <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.md }}>
+      <Pressable
+        onPress={() => router.push({ pathname: "/users/[id]", params: { id: driver._id } })}
+        accessibilityRole="button"
+        style={{ flexDirection: "row", alignItems: "center", gap: spacing.md }}
+      >
         <Avatar uri={mediaUrl(driver.profileImage)} size={52} />
         <View style={{ flex: 1, gap: 2 }}>
           <AppText weight="semibold" size={17}>
@@ -232,7 +238,7 @@ function DriverCard({ driver, reviewsCount, reliability, ratingBreakdown, follow
             </AppText>
           </View>
         </View>
-      </View>
+      </Pressable>
 
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.xs }}>
         {driver.isVerifiedDriver && <Badge tone="green" icon="shield-checkmark-outline" label={t("trust.verifiedDriver")} />}

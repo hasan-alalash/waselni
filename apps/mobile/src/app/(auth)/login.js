@@ -3,8 +3,10 @@ import { Pressable, View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { validateLoginInput } from "@waselni/shared/validation";
-import { AppText, Banner, Button, Field, Screen } from "../../components/ui";
+import { AppText, Banner, Button, Field } from "../../components/ui";
+import AuthShell, { OrDivider } from "../../components/AuthShell";
 import GoogleButton from "../../components/GoogleButton";
+import { isGoogleSignInAvailable } from "../../lib/google";
 import { useAuth } from "../../lib/auth";
 import { spacing, useTheme } from "../../theme";
 
@@ -40,48 +42,10 @@ export default function Login() {
   }
 
   return (
-    <Screen scroll edges={["bottom"]}>
-      <View style={{ gap: spacing.lg }}>
-        <Banner type="success" message={!error ? notice : ""} />
-        <Banner message={error} />
-
-        <Field
-          label={t("auth.email")}
-          value={email}
-          onChangeText={setEmail}
-          keyboardType="email-address"
-          autoComplete="email"
-          textContentType="emailAddress"
-          returnKeyType="next"
-          onSubmitEditing={() => passwordRef.current?.focus()}
-          ltr
-        />
-        <Field
-          ref={passwordRef}
-          label={t("auth.password")}
-          value={password}
-          onChangeText={setPassword}
-          autoComplete="current-password"
-          textContentType="password"
-          returnKeyType="go"
-          onSubmitEditing={handleSubmit}
-          password
-          ltr
-        />
-
-        <Pressable
-          onPress={() => router.push({ pathname: "/forgot-password", params: { email } })}
-          hitSlop={8}
-          style={{ alignSelf: "flex-start" }}
-        >
-          <AppText weight="medium" color={colors.brand}>
-            {t("auth.forgotPassword")}
-          </AppText>
-        </Pressable>
-
-        <Button title={t("auth.signInButton")} onPress={handleSubmit} loading={loading} />
-        <GoogleButton onError={setError} />
-
+    <AuthShell
+      title={t("auth.signInTitle")}
+      subtitle={t("auth.signInSubtitle")}
+      footer={
         <View style={{ flexDirection: "row", justifyContent: "center", gap: spacing.xs }}>
           <AppText muted>{t("auth.noAccount")}</AppText>
           <Pressable onPress={() => router.replace("/register")} hitSlop={8}>
@@ -90,7 +54,48 @@ export default function Login() {
             </AppText>
           </Pressable>
         </View>
-      </View>
-    </Screen>
+      }
+    >
+      <Banner type="success" message={!error ? notice : ""} />
+      <Banner message={error} />
+
+      <Field
+        label={t("auth.email")}
+        value={email}
+        onChangeText={setEmail}
+        keyboardType="email-address"
+        autoComplete="email"
+        textContentType="emailAddress"
+        returnKeyType="next"
+        onSubmitEditing={() => passwordRef.current?.focus()}
+        ltr
+      />
+      <Field
+        ref={passwordRef}
+        label={t("auth.password")}
+        value={password}
+        onChangeText={setPassword}
+        autoComplete="current-password"
+        textContentType="password"
+        returnKeyType="go"
+        onSubmitEditing={handleSubmit}
+        password
+        ltr
+      />
+
+      <Pressable
+        onPress={() => router.push({ pathname: "/forgot-password", params: { email } })}
+        hitSlop={8}
+        style={{ alignSelf: "flex-start" }}
+      >
+        <AppText weight="medium" color={colors.brand}>
+          {t("auth.forgotPassword")}
+        </AppText>
+      </Pressable>
+
+      <Button title={t("auth.signInButton")} onPress={handleSubmit} loading={loading} />
+      {isGoogleSignInAvailable() && <OrDivider label={t("auth.or")} />}
+      <GoogleButton onError={setError} />
+    </AuthShell>
   );
 }

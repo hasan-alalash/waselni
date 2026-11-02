@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Alert, ScrollView, View } from "react-native";
+import { Alert, View } from "react-native";
 import { useTranslation } from "react-i18next";
 import { DELETE_ACCOUNT_PHRASE } from "@waselni/shared/validation";
 import { AppText, Banner, Button, Card, Field, Segmented } from "../../../components/ui";
@@ -8,6 +8,7 @@ import { signOutOfGoogle } from "../../../lib/google";
 import { openWebPage } from "../../../lib/links";
 import { api } from "../../../lib/session";
 import { spacing, useTheme } from "../../../theme";
+import KeyboardScroll from "../../../components/KeyboardScroll";
 
 // حذف الحساب من داخل التطبيق (شرط Google Play). يؤكَّد بكلمة المرور، أو برمز
 // يصل إلى البريد لمن دخل بـ Google ولا يعرف كلمة مروره، مع كتابة العبارة.
@@ -64,7 +65,7 @@ export default function DeleteAccount() {
   }
 
   return (
-    <ScrollView
+    <KeyboardScroll
       style={{ flex: 1, backgroundColor: colors.background }}
       contentContainerStyle={{ padding: spacing.lg, gap: spacing.lg, paddingBottom: spacing.xxl }}
       keyboardShouldPersistTaps="handled"
@@ -124,6 +125,6 @@ export default function DeleteAccount() {
 
       {notice && <Banner type={notice.type} message={notice.message} />}
       <Button title={t("deleteAccount.delete")} variant="danger" icon="trash-outline" onPress={confirmDelete} disabled={!ready} loading={busy} />
-    </ScrollView>
+    </KeyboardScroll>
   );
 }

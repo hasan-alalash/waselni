@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Alert, FlatList, Linking, View } from "react-native";
+import { Alert, FlatList, Linking, Pressable, View } from "react-native";
 import { useRouter } from "expo-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
@@ -87,13 +87,19 @@ export default function Requests() {
                 {ride.from} ← {ride.to} · {formatDateTime(ride.date)}
               </AppText>
               <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.sm }}>
-                <Avatar uri={mediaUrl(passenger.profileImage)} size={40} />
+                <Pressable
+                  onPress={() => passenger._id && router.push({ pathname: "/users/[id]", params: { id: passenger._id } })}
+                  accessibilityRole="button"
+                  style={{ flex: 1, flexDirection: "row", alignItems: "center", gap: spacing.sm }}
+                >
+                  <Avatar uri={mediaUrl(passenger.profileImage)} size={40} />
                 <View style={{ flex: 1 }}>
                   <AppText weight="medium">{passenger.name}</AppText>
                   <AppText muted size={13}>
                     ★ {formatRating(passenger.rating)} · {t("bookings.seats", { count: item.seats })}
                   </AppText>
                 </View>
+                </Pressable>
                 <Badge tone={STATUS_TONES[item.status] || "neutral"} label={bookingStatusLabels[item.status]} />
               </View>
 
