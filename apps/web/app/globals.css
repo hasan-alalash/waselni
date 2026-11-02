@@ -1,25 +1,28 @@
 @import "tailwindcss";
 
 :root {
-  --background: #f4f6fb;
-  --foreground: #101a33;
+  --background: #f6f8fc;
+  --foreground: #0e1a33;
   --surface: #ffffff;
-  --muted: #5b6780;
-  --line: #e3e8f1;
-  --brand: #0b5bd3;
-  --brand-dark: #0847a8;
-  --soft-brand: #e8f0fe;
+  --muted: #5a6785;
+  --line: #e1e6f0;
+  --brand: #1747b8;
+  --brand-dark: #0c2461;
+  --soft-brand: #e7edfb;
   --success: #0f9d6b;
   --danger: #d92d3a;
   --warning: #b7791f;
-  --surface-2: #f6f8fc;
+  --surface-2: #f2f5fb;
   --surface-3: #eef1f6;
   --line-strong: #d5dce8;
   --line-stronger: #cfd8e8;
   --text-2: #3a4660;
   --text-3: #94a0b8;
-  --brand-line: #cfe0ff;
-  --brand-text: #08326f;
+  --brand-line: #cdd9f5;
+  --brand-text: #0c2461;
+  --accent: #f59e0b;
+  --accent-text: #b45309;
+  --accent-soft: #fef3c7;
   --tint-green: #e3f6ee;
   --line-green: #b9e6d3;
   --text-green: #0b7350;
@@ -40,15 +43,15 @@
    (data-theme على <html>، يضبطه سكربت في layout قبل الرسم فلا يومض). */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --background: #0d1322;
-    --foreground: #e6ebf5;
-    --surface: #151d2e;
-    --muted: #9aa6bd;
-    --line: #263149;
-    --brand: #3b82f6;
-    --brand-dark: #2563eb;
-    --soft-brand: #172a4d;
-    --surface-2: #1a2336;
+    --background: #0b1220;
+    --foreground: #e8edf8;
+    --surface: #131c30;
+    --muted: #9aa7c0;
+    --line: #243049;
+    --brand: #5b8def;
+    --brand-dark: #3f72d8;
+    --soft-brand: #16264a;
+    --surface-2: #18233a;
     --surface-3: #222c42;
     --line-strong: #33405a;
     --line-stronger: #44526e;
@@ -56,6 +59,9 @@
     --text-3: #8592ab;
     --brand-line: #2b4677;
     --brand-text: #9cc0ff;
+    --accent: #fbbf24;
+    --accent-text: #fcd34d;
+    --accent-soft: #33280f;
     --tint-green: #10302a;
     --line-green: #1d5244;
     --text-green: #6fe0b4;
@@ -90,15 +96,15 @@
 }
 
 :root[data-theme="dark"] {
-  --background: #0d1322;
-  --foreground: #e6ebf5;
-  --surface: #151d2e;
-  --muted: #9aa6bd;
-  --line: #263149;
-  --brand: #3b82f6;
-  --brand-dark: #2563eb;
-  --soft-brand: #172a4d;
-  --surface-2: #1a2336;
+  --background: #0b1220;
+  --foreground: #e8edf8;
+  --surface: #131c30;
+  --muted: #9aa7c0;
+  --line: #243049;
+  --brand: #5b8def;
+  --brand-dark: #3f72d8;
+  --soft-brand: #16264a;
+  --surface-2: #18233a;
   --surface-3: #222c42;
   --line-strong: #33405a;
   --line-stronger: #44526e;
@@ -106,6 +112,9 @@
   --text-3: #8592ab;
   --brand-line: #2b4677;
   --brand-text: #9cc0ff;
+    --accent: #fbbf24;
+    --accent-text: #fcd34d;
+    --accent-soft: #33280f;
   --tint-green: #10302a;
   --line-green: #1d5244;
   --text-green: #6fe0b4;

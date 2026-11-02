@@ -1,7 +1,7 @@
 import { useId } from "react";
 
-// شعار وصلني: مسار ينطلق من نقطة وينتهي عند دبوس الوجهة.
-// نفس رسم app/icon.svg وأيقونات التطبيق في public/icons.
+// شعار وصلني: مسار على شكل N من نقطة الانطلاق (أسفل اليسار) إلى نقطة الوصول
+// (أعلى اليمين). نفس رسم app/icon.svg وأيقونات التطبيق في public/icons.
 export function BrandMark({ size = 36, className = "" }) {
   const gradientId = useId();
 
@@ -16,26 +16,21 @@ export function BrandMark({ size = 36, className = "" }) {
     >
       <defs>
         <linearGradient id={gradientId} x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#2a7cf0" />
-          <stop offset="1" stopColor="#0847a8" />
+          <stop offset="0" stopColor="#2F6FE4" />
+          <stop offset="1" stopColor="#0E3A9C" />
         </linearGradient>
       </defs>
       <rect width="512" height="512" rx="116" fill={`url(#${gradientId})`} />
       <path
-        d="M140 372 C 250 372, 230 318, 340 318"
+        d="M170 342 L170 200 L342 312 L342 170"
         fill="none"
         stroke="#fff"
-        strokeOpacity=".7"
-        strokeWidth="40"
+        strokeWidth="38"
         strokeLinecap="round"
+        strokeLinejoin="round"
       />
-      <circle cx="140" cy="372" r="44" fill="#fff" />
-      <circle cx="140" cy="372" r="18" fill="#0b5bd3" />
-      <path
-        d="M360 330 C 360 330 284 250 284 194 A76 76 0 1 1 436 194 C 436 250 360 330 360 330 Z"
-        fill="#fff"
-      />
-      <circle cx="360" cy="194" r="30" fill="#0b5bd3" />
+      <circle cx="170" cy="342" r="40" fill="#fff" />
+      <circle cx="342" cy="170" r="40" fill="#fff" />
     </svg>
   );
 }

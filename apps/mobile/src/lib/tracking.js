@@ -143,7 +143,7 @@ export async function startTracking(ride, messages) {
     foregroundService: {
       notificationTitle: messages.notificationTitle,
       notificationBody: messages.notificationBody,
-      notificationColor: "#0b5bd3",
+      notificationColor: "#1747b8",
       // إغلاق التطبيق من قائمة التطبيقات يوقف المشاركة؛ قفل الشاشة لا يوقفها.
       killServiceOnDestroy: true,
     },

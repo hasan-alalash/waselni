@@ -96,7 +96,7 @@ export default function RidesOverviewMap({ rides }) {
                       [ride.toLocation.lat, ride.toLocation.lng],
                     ]}
                     pathOptions={{
-                      color: "#0b5bd3",
+                      color: "#1747b8",
                       weight: 3,
                       opacity: 0.7,
                       dashArray: "6 8",

@@ -76,7 +76,7 @@ export const ROUTE_CASING_STYLE = {
 };
 
 export const ROUTE_STYLE = {
-  color: "#0b5bd3",
+  color: "#1747b8",
   weight: 5,
   opacity: 1,
   lineCap: "round",

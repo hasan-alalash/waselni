@@ -51,7 +51,7 @@ export async function registerForPush() {
         name: "وصلني",
         importance: Notifications.AndroidImportance.HIGH,
         vibrationPattern: [0, 250, 250, 250],
-        lightColor: "#0b5bd3",
+        lightColor: "#1747b8",
       });
     }
 

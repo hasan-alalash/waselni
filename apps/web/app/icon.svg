@@ -1,14 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#2a7cf0"/>
-      <stop offset="1" stop-color="#0847a8"/>
-    </linearGradient>
-  </defs>
-  <rect width="512" height="512" rx="116" fill="url(#bg)"/>
-  <path d="M140 372 C 250 372, 230 318, 340 318" fill="none" stroke="#fff" stroke-opacity=".7" stroke-width="40" stroke-linecap="round"/>
-  <circle cx="140" cy="372" r="44" fill="#fff"/>
-  <circle cx="140" cy="372" r="18" fill="#0b5bd3"/>
-  <path d="M360 330 C 360 330 284 250 284 194 A76 76 0 1 1 436 194 C 436 250 360 330 360 330 Z" fill="#fff"/>
-  <circle cx="360" cy="194" r="30" fill="#0b5bd3"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2F6FE4"/><stop offset="1" stop-color="#0E3A9C"/></linearGradient></defs><rect width="512" height="512" rx="116" fill="url(#g)"/><g transform="translate(256 256) scale(1) translate(-256 -256)">
+    <path d="M170 342 L170 200 L342 312 L342 170" fill="none" stroke="#fff" stroke-width="38" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="170" cy="342" r="40" fill="#fff"/>
+    <circle cx="342" cy="170" r="40" fill="#fff"/>
+  </g></svg>

@@ -7,12 +7,12 @@
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
-    "backgroundColor": "#f4f6fb",
+    "backgroundColor": "#f6f8fc",
     "android": {
       "package": "com.waselni.app",
       "googleServicesFile": "./google-services.json",
       "adaptiveIcon": {
-        "backgroundColor": "#0b5bd3",
+        "backgroundColor": "#1747b8",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -45,9 +45,9 @@
         {
           "image": "./assets/splash-icon.png",
           "imageWidth": 120,
-          "backgroundColor": "#f4f6fb",
+          "backgroundColor": "#1747b8",
           "dark": {
-            "backgroundColor": "#0d1322"
+            "backgroundColor": "#0c2461"
           }
         }
       ],

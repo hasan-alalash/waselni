@@ -11,8 +11,8 @@ export default function manifest() {
     scope: "/",
     display: "standalone",
     orientation: "portrait",
-    background_color: "#f4f6fb",
-    theme_color: "#0b5bd3",
+    background_color: "#f6f8fc",
+    theme_color: "#1747b8",
     categories: ["travel", "navigation"],
     icons: [
       { src: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
