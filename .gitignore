@@ -54,3 +54,12 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# ملفات الدراسة الشخصية (لا تُرفع إلى GitHub)
+docs/SYSTEM_DESIGN_COURSE.docx
+docs/SYSTEM_ANALYSIS_EXPLAINED.docx
+docs/SYSTEM_DESIGN_EXPLAINED.docx
+docs/~$*
+docs/SYSTEMS_ANALYSIS_BEGINNER_GUIDE.docx
+docs/SYSTEMS_ANALYSIS_PRACTICE_EXAM.docx
+docs/SYSTEMS_ANALYSIS_PRACTICE_EXAM_ANSWERS.docx

@@ -21,6 +21,7 @@ const typeMeta = {
     icon: "help",
     href: (ride) => `/rides/${ride?._id}#questions`,
   },
+  "review-request": { icon: "ticket", href: () => "/bookings" },
   sos: { icon: "sos", href: () => "/admin" },
   announcement: { icon: "info", href: () => "/notifications" },
   "driver-verification": {
