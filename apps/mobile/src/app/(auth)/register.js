@@ -2,7 +2,7 @@ import { useRef, useState } from "react";
 import { Pressable, View } from "react-native";
 import { useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
-import { validateRegisterInput } from "@waselni/shared/validation";
+import { getPasswordStrength, validateRegisterInput } from "@waselni/shared/validation";
 import { AppText, Banner, Button, Field, Segmented } from "../../components/ui";
 import AuthShell, { OrDivider } from "../../components/AuthShell";
 import GoogleButton from "../../components/GoogleButton";
@@ -20,7 +20,8 @@ export default function Register() {
   const emailRef = useRef(null);
   const phoneRef = useRef(null);
   const passwordRef = useRef(null);
-  const [form, setForm] = useState({ name: "", email: "", phone: "", gender: "", password: "" });
+  const confirmRef = useRef(null);
+  const [form, setForm] = useState({ name: "", email: "", phone: "", gender: "", password: "", confirmPassword: "" });
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
@@ -30,6 +31,10 @@ export default function Register() {
     const validation = validateRegisterInput(form);
     if (validation.error) {
       setError(validation.error);
+      return;
+    }
+    if (form.password !== form.confirmPassword) {
+      setError(t("auth.passwordMismatch"));
       return;
     }
 
@@ -120,6 +125,19 @@ export default function Register() {
           onChangeText={update("password")}
           autoComplete="new-password"
           textContentType="newPassword"
+          returnKeyType="next"
+          onSubmitEditing={() => confirmRef.current?.focus()}
+          password
+          ltr
+        />
+        <StrengthMeter password={form.password} />
+        <Field
+          ref={confirmRef}
+          label={t("auth.confirmPassword")}
+          value={form.confirmPassword}
+          onChangeText={update("confirmPassword")}
+          autoComplete="new-password"
+          textContentType="newPassword"
           returnKeyType="go"
           onSubmitEditing={handleSubmit}
           password
@@ -143,3 +161,35 @@ export default function Register() {
     </AuthShell>
   );
 }
+
+const STRENGTH_COLORS = ["", "#d92d3a", "#f59e0b", "#0f9d6b"];
+
+// مؤشر قوة كلمة المرور: ثلاثة أشرطة وكلمة (ضعيفة، متوسطة، قوية).
+function StrengthMeter({ password }) {
+  const { colors } = useTheme();
+  const strength = getPasswordStrength(password);
+
+  if (!strength) return null;
+
+  return (
+    <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.sm }}>
+      <View style={{ flex: 1, flexDirection: "row", gap: 4 }}>
+        {[1, 2, 3].map((level) => (
+          <View
+            key={level}
+            style={{
+              flex: 1,
+              height: 6,
+              borderRadius: 3,
+              backgroundColor: level <= strength.level ? STRENGTH_COLORS[strength.level] : colors.lineStrong,
+            }}
+          />
+        ))}
+      </View>
+      <AppText size={13} weight="medium" color={STRENGTH_COLORS[strength.level]}>
+        {strength.label}
+      </AppText>
+    </View>
+  );
+}
+

@@ -8,16 +8,8 @@ import { signIn } from "next-auth/react";
 import Toast from "@/app/components/Toast";
 import GoogleMark from "@/app/components/GoogleMark";
 import PasswordField from "@/app/components/PasswordField";
+import { getPasswordStrength } from "@waselni/shared/validation";
 import { EMAIL_VERIFICATION_REQUIRED } from "@/app/lib/features";
-
-function getPasswordStrength(password) {
-  if (!password) return null;
-  if (password.length < 8) return { label: "ضعيفة", level: 1 };
-  if (password.length >= 12 && /\d/.test(password) && /\D/.test(password)) {
-    return { label: "قوية", level: 3 };
-  }
-  return { label: "متوسطة", level: 2 };
-}
 
 const strengthColors = ["", "bg-red-500", "bg-amber-500", "bg-emerald-500"];
 

@@ -507,6 +507,17 @@ export function validateBannerInput(input = {}) {
   };
 }
 
+// قوة كلمة المرور لمؤشر التسجيل: 1 ضعيفة (أقل من 8)، 2 متوسطة، 3 قوية
+// (12 فأكثر بأرقام وغير أرقام). القبول الفعلي يحدده validateRegisterInput.
+export function getPasswordStrength(password) {
+  if (!password) return null;
+  if (password.length < 8) return { label: "ضعيفة", level: 1 };
+  if (password.length >= 12 && /\d/.test(password) && /\D/.test(password)) {
+    return { label: "قوية", level: 3 };
+  }
+  return { label: "متوسطة", level: 2 };
+}
+
 export const REPORT_CATEGORIES = {
   safety: "خطر على السلامة",
   harassment: "تحرش أو إساءة",

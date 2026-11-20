@@ -48,6 +48,8 @@
     "email": "البريد الإلكتروني",
     "password": "كلمة المرور",
     "newPassword": "كلمة المرور الجديدة",
+    "confirmPassword": "تأكيد كلمة المرور",
+    "passwordMismatch": "كلمتا المرور غير متطابقتين",
     "passwordHint": "8 أحرف على الأقل",
     "name": "الاسم",
     "phone": "رقم الهاتف",
