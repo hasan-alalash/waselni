@@ -7,6 +7,7 @@ import dynamic from "next/dynamic";
 import Icon from "./Icon";
 import Toast from "./Toast";
 import EmailVerificationBanner from "./EmailVerificationBanner";
+import DriverGate from "./DriverGate";
 import { useUser } from "./UserProvider";
 import { PageHeader } from "./ui";
 import {
@@ -388,6 +389,11 @@ export default function RideForm({ ride }) {
     } finally {
       setSaving(false);
     }
+  }
+
+  // الرخصة غير الموثّقة: لا نموذج نشر (الخادم يرفض الطلب أيضاً بـ DRIVER_NOT_VERIFIED).
+  if (!isEdit && user && !user.isVerifiedDriver) {
+    return <DriverGate user={user} />;
   }
 
   return (

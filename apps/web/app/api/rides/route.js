@@ -4,6 +4,7 @@ import crypto from "node:crypto";
 import Ride from "@/app/models/Ride";
 import { getAuthenticatedUserId } from "@/app/lib/auth";
 import { requireVerifiedEmail } from "@/app/lib/emailVerification";
+import { requireVerifiedDriver } from "@/app/lib/driverGate";
 import User from "@/app/models/User";
 import {
   escapeRegex,
@@ -36,6 +37,9 @@ export async function POST(request) {
 
     const verificationError = await requireVerifiedEmail(userId);
     if (verificationError) return verificationError;
+
+    const driverError = await requireVerifiedDriver(userId);
+    if (driverError) return driverError;
 
     // الإحداثيات اختيارية: السائق قد يكتب أسماء الأماكن دون تحديدها على الخريطة.
     const validation = validateRideInput(await request.json());

@@ -2280,8 +2280,9 @@ paths:
       tags: [ rides ]
       summary: نشر رحلة (أو رحلات متكررة)
       description: |
-        للسائق المسجّل. قد يُشترط تأكيد البريد (EMAIL_NOT_VERIFIED) إن كان مفعّلاً
-        على الخادم. الرحلة النسائية (`womenOnly`) تنشرها السائقات (gender = female)
+        للسائق الموثّق فقط: من لم توافق الإدارة على رخصة قيادته يحصل على
+        DRIVER_NOT_VERIFIED (والرسالة تذكر حالة طلبه: لم يُرسل، قيد المراجعة، مرفوض).
+        قد يُشترط تأكيد البريد (EMAIL_NOT_VERIFIED) إن كان مفعّلاً على الخادم. الرحلة النسائية (`womenOnly`) تنشرها السائقات (gender = female)
         فقط. مع `recurrence.enabled` تُنشأ رحلة لكل يوم مطابق من `date` حتى
         `recurrence.endDate` (حد أقصى 52 رحلة) بنفس `groupId`، وتُزاح أوقات
         `expectedArrival` و`returnDate` بنفس الفرق. الإحداثيات اختيارية.
@@ -2421,8 +2422,9 @@ paths:
           $ref: "#/components/responses/Unauthenticated"
         "403":
           description: |
-            EMAIL_NOT_VERIFIED (يجب تأكيد البريد أولاً)، أو WOMEN_ONLY (الرحلة
-            النسائية للسائقات فقط).
+            EMAIL_NOT_VERIFIED (يجب تأكيد البريد أولاً)، DRIVER_NOT_VERIFIED
+            (رخصة القيادة غير موثّقة بعد)، أو WOMEN_ONLY (الرحلة النسائية للسائقات
+            فقط).
           content:
             application/json:
               schema:

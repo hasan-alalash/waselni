@@ -12,6 +12,7 @@ import DateTimeField from "../../../components/DateTimeField";
 import PointPicker from "../../../components/PointPicker";
 import RouteMap from "../../../components/RouteMap";
 import RidePublished from "../../../components/RidePublished";
+import DriverRequired from "../../../components/DriverRequired";
 import { useAuth } from "../../../lib/auth";
 import { distanceBetween, fetchRoute, formatDistance, formatDuration, geocode, hasCoordinates } from "../../../lib/geo";
 import { mapsAvailable } from "../../../lib/maps";
@@ -43,13 +44,26 @@ export default function NewRide() {
   const editId = typeof edit === "string" ? edit : "";
   const { t } = useTranslation();
   const { colors } = useTheme();
+  const { user } = useAuth();
   const query = useQuery({
     queryKey: ["ride", editId],
     queryFn: () => api.get(`/api/rides/${editId}`),
     enabled: Boolean(editId),
   });
 
-  if (!editId) return <RideWizard />;
+  // نشر رحلة جديدة يتطلب رخصة موثّقة. تعديل رحلة منشورة سابقاً غير مشروط.
+  if (!editId) {
+    const status = user?.driverVerification?.status || "none";
+    if (!user?.isVerifiedDriver && status !== "approved") {
+      return (
+        <>
+          <Stack.Screen options={{ title: t("driverGate.screenTitle") }} />
+          <DriverRequired status={status} note={user?.driverVerification?.note || ""} />
+        </>
+      );
+    }
+    return <RideWizard />;
+  }
   if (query.isPending) return <ActivityIndicator color={colors.brand} style={{ marginTop: spacing.xxl }} />;
   if (query.isError) {
     return (
