@@ -408,6 +408,105 @@ export function validateAnnouncementInput(input = {}) {
   };
 }
 
+// ألوان شرائح الشريط الإعلاني في الرئيسية. المفتاح يُحفظ، والتطبيق يرسم التدرج.
+export const BANNER_THEMES = {
+  blue: "أزرق (وصلني)",
+  amber: "كهرماني",
+  green: "أخضر",
+  purple: "بنفسجي",
+  dark: "داكن",
+};
+
+export const BANNER_INTERVAL_MIN = 3;
+export const BANNER_INTERVAL_MAX = 30;
+export const BANNER_INTERVAL_DEFAULT = 5;
+
+// صور الشريط تُرفع إلى uploads/ باسم banner-<uuid>.<ext> ويُحفظ مسارها النسبي.
+export const BANNER_IMAGE_PATTERN =
+  /^\/uploads\/banner-[0-9a-f-]{36}\.(?:jpg|png|webp|gif)$/;
+
+export function validateBannerInterval(value) {
+  const seconds = Math.round(Number(value));
+
+  if (
+    !Number.isFinite(seconds) ||
+    seconds < BANNER_INTERVAL_MIN ||
+    seconds > BANNER_INTERVAL_MAX
+  ) {
+    return {
+      error: `مدة ظهور الشريحة بين ${BANNER_INTERVAL_MIN} و${BANNER_INTERVAL_MAX} ثانية`,
+    };
+  }
+
+  return { value: seconds };
+}
+
+// شريحة في الشريط الإعلاني (إعلان شركة أو رسالة من الإدارة). تحتاج عنواناً
+// أو صورة على الأقل، والرابط https فقط حتى لا يُستغل الشريط لفتح روابط خطرة.
+export function validateBannerInput(input = {}) {
+  const title = normalizeText(input.title, 80);
+  const subtitle = normalizeText(input.subtitle, 200);
+  const ctaLabel = normalizeText(input.ctaLabel, 24);
+  const sponsor = normalizeText(input.sponsor, 60);
+  const theme = Object.hasOwn(BANNER_THEMES, input.theme) ? input.theme : "blue";
+  const imageUrl = typeof input.imageUrl === "string" ? input.imageUrl.trim() : "";
+  const linkUrl = typeof input.linkUrl === "string" ? input.linkUrl.trim() : "";
+  const order = Number.isFinite(Number(input.order))
+    ? Math.min(Math.max(Math.round(Number(input.order)), 0), 999)
+    : 0;
+  const startsAt = input.startsAt ? new Date(input.startsAt) : null;
+  const endsAt = input.endsAt ? new Date(input.endsAt) : null;
+
+  if (!title && !imageUrl) {
+    return { error: "اكتب عنواناً للشريحة أو أضف صورة" };
+  }
+
+  if (imageUrl && !BANNER_IMAGE_PATTERN.test(imageUrl)) {
+    return { error: "الصورة غير صالحة. ارفعها من لوحة الإدارة" };
+  }
+
+  if (linkUrl) {
+    let parsed = null;
+
+    try {
+      parsed = new URL(linkUrl);
+    } catch {
+      parsed = null;
+    }
+
+    if (!parsed || parsed.protocol !== "https:" || linkUrl.length > 500) {
+      return { error: "الرابط يجب أن يبدأ بـ https://" };
+    }
+  }
+
+  if (startsAt && Number.isNaN(startsAt.getTime())) {
+    return { error: "تاريخ البدء غير صالح" };
+  }
+
+  if (endsAt && (Number.isNaN(endsAt.getTime()) || endsAt <= new Date())) {
+    return { error: "تاريخ انتهاء الشريحة يجب أن يكون في المستقبل" };
+  }
+
+  if (startsAt && endsAt && endsAt <= startsAt) {
+    return { error: "تاريخ الانتهاء يجب أن يلي تاريخ البدء" };
+  }
+
+  return {
+    value: {
+      title,
+      subtitle,
+      ctaLabel,
+      sponsor,
+      theme,
+      imageUrl,
+      linkUrl,
+      order,
+      startsAt,
+      endsAt,
+    },
+  };
+}
+
 export const REPORT_CATEGORIES = {
   safety: "خطر على السلامة",
   harassment: "تحرش أو إساءة",

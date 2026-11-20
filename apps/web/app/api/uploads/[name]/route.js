@@ -8,7 +8,11 @@ export async function GET(request, { params }) {
   try {
     const { name } = await params;
 
-    if (!/^profile-[a-f\d]{24}-[0-9a-f-]{36}\.(?:jpg|png|webp|gif)$/.test(name)) {
+    if (
+      !/^(?:profile-[a-f\d]{24}|banner)-[0-9a-f-]{36}\.(?:jpg|png|webp|gif)$/.test(
+        name,
+      )
+    ) {
       return new Response("Not found", { status: 404 });
     }
 

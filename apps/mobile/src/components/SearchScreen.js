@@ -5,10 +5,9 @@ import { useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { formatDay } from "@waselni/shared/format";
-import { AppText, Banner, BrandMark, Button, Card, Chip, Screen, Stepper } from "./ui";
+import { AppText, Banner, Button, Card, Chip, Screen, Stepper } from "./ui";
 import PlaceInput from "./PlaceInput";
-import NotificationBell from "./NotificationBell";
-import GradientFill from "./GradientFill";
+import HeroCarousel from "./HeroCarousel";
 import { AnnouncementCarousel } from "./Announcements";
 import { useAuth } from "../lib/auth";
 import { upcomingDays } from "../lib/dates";
@@ -51,38 +50,7 @@ export default function SearchScreen({ guest = false }) {
     <Screen scroll edges={["top"]}>
       <Animated.View entering={FadeInDown.duration(450)} style={{ gap: spacing.lg }}>
         <AnnouncementCarousel />
-        <View style={{ gap: spacing.sm, padding: spacing.lg, borderRadius: 24, overflow: "hidden" }}>
-          <GradientFill from="#0c2461" to="#1747b8" />
-          <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.sm }}>
-            <BrandMark size={36} variant="light" />
-            <AppText weight="medium" size={14} color="#fff" style={{ flex: 1, opacity: 0.92 }}>
-              {guest ? t("home.guestGreeting") : t("home.greeting", { name: firstName })}
-            </AppText>
-            {!guest && <NotificationBell light />}
-          </View>
-          <View
-            style={{
-              alignSelf: "flex-start",
-              paddingHorizontal: spacing.md,
-              paddingVertical: 2,
-              borderRadius: 999,
-              backgroundColor: "rgba(255,255,255,0.16)",
-            }}
-          >
-            <AppText weight="semibold" size={12} color="#fff">
-              {t("home.eyebrow")}
-            </AppText>
-          </View>
-          <AppText weight="bold" size={28} color="#fff" style={{ lineHeight: 42 }}>
-            {t("home.heroA")}{" "}
-            <AppText weight="bold" size={28} color={colors.accent} style={{ lineHeight: 42 }}>
-              {t("home.heroB")}
-            </AppText>
-          </AppText>
-          <AppText color="#fff" style={{ opacity: 0.82 }}>
-            {t("home.heroText")}
-          </AppText>
-        </View>
+        <HeroCarousel guest={guest} greeting={guest ? t("home.guestGreeting") : t("home.greeting", { name: firstName })} />
 
         <Card>
           <PlaceInput label={t("search.from")} value={from} onChange={setFrom} placeholder={t("search.fromPlaceholder")} icon="ellipse-outline" />

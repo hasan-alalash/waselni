@@ -1935,6 +1935,58 @@ paths:
           $ref: "#/components/responses/RateLimited"
         "500":
           $ref: "#/components/responses/ServerError"
+  /api/banners:
+    get:
+      tags:
+        - support
+      summary: شرائح الشريط الإعلاني في الرئيسية
+      description: |
+        عام. شرائح فعّالة داخل نافذة بدئها وانتهائها، مرتبة (`order` ثم الأحدث)، حتى 10،
+        ومعها `intervalSeconds` (3 إلى 30) وهي مدة ظهور كل شريحة التي تحددها الإدارة.
+        التطبيق يعرض شريحته الافتراضية أولاً ثم هذه الشرائح. `imageUrl` مسار نسبي
+        (يُضاف إليه عنوان الخادم)، و`linkUrl` رابط https اختياري يُفتح عند الضغط.
+        عند خطأ في الخادم يعيد 200 بقائمة فارغة. Cache-Control public, max-age=60.
+      operationId: listBanners
+      security: []
+      responses:
+        "200":
+          description: الشرائح والمدة.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - banners
+                  - intervalSeconds
+                properties:
+                  intervalSeconds:
+                    type: integer
+                    minimum: 3
+                    maximum: 30
+                  banners:
+                    type: array
+                    maxItems: 10
+                    items:
+                      type: object
+                      properties:
+                        _id:
+                          $ref: "#/components/schemas/ObjectId"
+                        title:
+                          type: string
+                        subtitle:
+                          type: string
+                        ctaLabel:
+                          type: string
+                        sponsor:
+                          type: string
+                          description: اسم الشركة المعلِنة؛ غير فارغ يعني أن الشريحة إعلان.
+                        theme:
+                          type: string
+                          enum: [ blue, amber, green, purple, dark ]
+                        imageUrl:
+                          type: string
+                        linkUrl:
+                          type: string
   /api/announcements:
     get:
       tags:

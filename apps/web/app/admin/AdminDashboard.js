@@ -20,6 +20,7 @@ import RidesTab from "./RidesTab";
 import UsersTab from "./UsersTab";
 import SupportTab from "./SupportTab";
 import AnnouncementsTab from "./AnnouncementsTab";
+import BannersTab from "./BannersTab";
 import { REPORT_CATEGORIES } from "@waselni/shared/validation";
 import { Action, Empty, Row } from "./adminUi";
 
@@ -30,6 +31,7 @@ const tabs = [
   ["reports", "البلاغات"],
   ["support", "الدعم"],
   ["announcements", "الإعلانات"],
+  ["banners", "الشريط الإعلاني"],
   ["users", "المستخدمون"],
   ["rides", "الرحلات"],
   ["bookings", "الحجوزات"],
@@ -622,6 +624,7 @@ export default function AdminDashboard() {
         )}
 
         {tab === "announcements" && <AnnouncementsTab onToast={setToast} />}
+        {tab === "banners" && <BannersTab onToast={setToast} />}
 
         {tab === "users" && (
           <UsersTab
