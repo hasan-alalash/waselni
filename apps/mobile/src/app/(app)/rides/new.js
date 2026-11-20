@@ -11,6 +11,7 @@ import PlaceInput from "../../../components/PlaceInput";
 import DateTimeField from "../../../components/DateTimeField";
 import PointPicker from "../../../components/PointPicker";
 import RouteMap from "../../../components/RouteMap";
+import RidePublished from "../../../components/RidePublished";
 import { useAuth } from "../../../lib/auth";
 import { distanceBetween, fetchRoute, formatDistance, formatDuration, geocode, hasCoordinates } from "../../../lib/geo";
 import { mapsAvailable } from "../../../lib/maps";
@@ -73,6 +74,8 @@ function RideWizard({ editRide = null }) {
   const [step, setStep] = useState(0);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  // بعد النشر أو حفظ التعديل: { ride, count, edited } تعرضها شاشة النجاح.
+  const [done, setDone] = useState(null);
   const [picker, setPicker] = useState(null); // { target: "from" | "to" | index }
 
   const [from, setFrom] = useState(() => (editRide ? placeOf(editRide.fromLocation, editRide.from) : emptyPlace));
@@ -316,20 +319,18 @@ function RideWizard({ editRide = null }) {
     setBusy(true);
     try {
       if (editing) {
-        await api.patch(`/api/rides/${editRide._id}`, body);
+        const data = await api.patch(`/api/rides/${editRide._id}`, body);
         queryClient.invalidateQueries({ queryKey: ["ride", editRide._id] });
         queryClient.invalidateQueries({ queryKey: ["my-rides"] });
         queryClient.invalidateQueries({ queryKey: ["rides"] });
-        Alert.alert(t("create.savedTitle"), t("create.saved"));
-        router.back();
+        setDone({ ride: { ...editRide, ...(data?.ride || {}), ...body }, count: 1, edited: true });
         return;
       }
       const data = await api.post("/api/rides", body);
       queryClient.invalidateQueries({ queryKey: ["my-rides"] });
       queryClient.invalidateQueries({ queryKey: ["rides"] });
       const count = data.rides?.length || 1;
-      Alert.alert(t("create.publishedTitle"), count > 1 ? t("create.publishedMany", { count }) : t("create.published"));
-      router.replace({ pathname: "/rides/[id]", params: { id: data.ride._id } });
+      setDone({ ride: data.ride, count, edited: false });
     } catch (requestError) {
       if (requestError.code === "EMAIL_NOT_VERIFIED") {
         Alert.alert(t("booking.verifyTitle"), requestError.message, [
@@ -353,6 +354,21 @@ function RideWizard({ editRide = null }) {
     [3, t("create.car"), [car.carType, car.carModel, car.carColor].filter(Boolean).join(" · ")],
     [3, t("create.bookingMode"), bookingMode === "automatic" ? t("create.modeAutomatic") : t("create.modeManual")],
   ];
+
+  if (done) {
+    return (
+      <>
+        <Stack.Screen options={{ headerShown: false }} />
+        <RidePublished
+          ride={done.ride}
+          count={done.count}
+          edited={done.edited}
+          onView={() => router.replace({ pathname: "/rides/[id]", params: { id: done.ride._id } })}
+          onHome={() => router.dismissTo("/")}
+        />
+      </>
+    );
+  }
 
   return (
     <KeyboardAvoidingView behavior="padding" style={{ flex: 1, backgroundColor: colors.background }}>
