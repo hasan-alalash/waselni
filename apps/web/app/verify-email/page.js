@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Icon from "@/app/components/Icon";
 import { useUser } from "@/app/components/UserProvider";
@@ -26,7 +26,10 @@ function VerifyEmailForm() {
   const [error, setError] = useState("");
   const [info, setInfo] = useState("");
   // رمز أُرسل للتو عند التسجيل، فيبدأ العدّ قبل السماح بطلب رمز آخر.
-  const [cooldown, setCooldown] = useState(RESEND_COOLDOWN_SECONDS);
+  // القادم من الدخول (send=1) لم يُرسل له رمز بعد، فيُطلب فور فتح الصفحة.
+  const autoSend = searchParams.get("send") === "1";
+  const [cooldown, setCooldown] = useState(autoSend ? 0 : RESEND_COOLDOWN_SECONDS);
+  const autoSent = useRef(false);
 
   useEffect(() => {
     if (cooldown <= 0) {
@@ -97,6 +100,13 @@ function VerifyEmailForm() {
       setError("تعذر الاتصال بالخادم");
     }
   }
+
+  useEffect(() => {
+    if (!autoSend || autoSent.current || !email) return;
+    autoSent.current = true;
+    resend();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   if (status === "done" && user) {
     return (

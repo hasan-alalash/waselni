@@ -50,6 +50,9 @@ function LoginForm() {
       if (response.ok) {
         window.dispatchEvent(new Event("waselni-auth-changed"));
         router.push("/dashboard");
+      } else if (data.code === "EMAIL_NOT_VERIFIED") {
+        // حساب لم يُؤكد بريده: إلى شاشة الرمز مع طلب رمز جديد تلقائياً.
+        router.push(`/verify-email?email=${encodeURIComponent(form.email)}&send=1`);
       } else {
         setError(data.message);
       }

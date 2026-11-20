@@ -1,6 +1,7 @@
 import bcrypt from "bcryptjs";
 import crypto from "node:crypto";
 import User from "@/app/models/User";
+import { EMAIL_VERIFICATION_REQUIRED } from "@/app/lib/features";
 import { validateLoginInput, validateRegisterInput } from "@waselni/shared/validation";
 
 // منطق الحساب المشترك بين الموقع (ملف ارتباط) وتطبيق الجوال (توكنات).
@@ -48,6 +49,20 @@ export async function checkPassword({ email, password }) {
       "تم تعليق هذا الحساب. تواصل مع الإدارة.",
       403,
       "ACCOUNT_SUSPENDED",
+    );
+  }
+
+  // التأكيد مفروض: لا دخول قبل إدخال رمز البريد. الإدارة مستثناة حتى لا يُقفل
+  // حساب مدير لم يُؤكد بريده. العميل يفتح شاشة الرمز ويطلب رمزاً جديداً.
+  if (
+    EMAIL_VERIFICATION_REQUIRED &&
+    !user.emailVerified &&
+    user.role !== "admin"
+  ) {
+    return fail(
+      "أكّد بريدك الإلكتروني أولاً. سنرسل إليك رمز التأكيد",
+      403,
+      "EMAIL_NOT_VERIFIED",
     );
   }
 

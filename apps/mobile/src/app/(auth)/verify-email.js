@@ -21,5 +21,5 @@ export default function VerifyEmail() {
     router.replace({ pathname: "/login", params: { email, notice: t("auth.verified") } });
   }
 
-  return <VerifyEmailForm email={email} onVerified={handleVerified} />;
+  return <VerifyEmailForm email={email} autoSend={params.send === "1"} onVerified={handleVerified} />;
 }

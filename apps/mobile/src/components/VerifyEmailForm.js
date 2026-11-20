@@ -13,7 +13,7 @@ const RESEND_WAIT_SECONDS = 60;
  * إدخال رمز تأكيد البريد. signedIn: المستخدم داخل حسابه (يُرسل الرمز لبريد
  * حسابه بتوكنه). onVerified يُستدعى بعد النجاح.
  */
-export default function VerifyEmailForm({ email, signedIn = false, onVerified }) {
+export default function VerifyEmailForm({ email, signedIn = false, autoSend = false, onVerified }) {
   const { t } = useTranslation();
   const [code, setCode] = useState("");
   const [error, setError] = useState("");
@@ -26,11 +26,11 @@ export default function VerifyEmailForm({ email, signedIn = false, onVerified })
   // من داخل الحساب لم يُرسل أي رمز بعد (التأكيد غير مفروض عند التسجيل)،
   // فيُطلب الرمز تلقائياً عند فتح الشاشة بدل انتظار ضغط "إعادة الإرسال".
   useEffect(() => {
-    if (!signedIn || autoSent.current) return;
+    if (!(signedIn || autoSend) || autoSent.current) return;
     autoSent.current = true;
     handleResend({ quiet: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [signedIn]);
+  }, [signedIn, autoSend]);
 
   async function handleVerify() {
     if (!/^\d{6}$/.test(code)) {

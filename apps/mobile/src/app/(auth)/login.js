@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { Pressable, View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
+import { rememberPendingSignIn } from "../../lib/pendingSignIn";
 import { useTranslation } from "react-i18next";
 import { validateLoginInput } from "@waselni/shared/validation";
 import { AppText, Banner, Button, Field } from "../../components/ui";
@@ -36,6 +37,12 @@ export default function Login() {
       // عند النجاح يتبدّل التنقل تلقائياً إلى الشاشات المحمية.
       await signIn(validation.value);
     } catch (requestError) {
+      if (requestError.code === "EMAIL_NOT_VERIFIED") {
+        // لم يؤكد بريده بعد: شاشة الرمز مع إرسال رمز جديد، ثم يدخل تلقائياً بعد التأكيد.
+        rememberPendingSignIn(validation.value);
+        router.replace({ pathname: "/verify-email", params: { email: validation.value.email, send: "1" } });
+        return;
+      }
       setError(requestError.message);
       setLoading(false);
     }
