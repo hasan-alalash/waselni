@@ -316,7 +316,7 @@ function ProfileForm() {
         <fieldset id="emergency" className="scroll-mt-24">
           <legend className="label">جهة اتصال للطوارئ</legend>
           <p className="help mb-2 mt-0">
-            يصلها برسالة نصية موقعك ورابط تتبّع رحلتك إن ضغطت زر الطوارئ.
+            يصلها على واتساب موقعك ورابط تتبّع رحلتك إن ضغطت زر الطوارئ.
           </p>
           <div className="grid gap-3 sm:grid-cols-2">
             <input
@@ -464,7 +464,7 @@ function ProfileForm() {
   );
 }
 
-// شارة «هاتف موثّق» برمز يصل برسالة نصية إلى الرقم المحفوظ.
+// شارة «هاتف موثّق» برمز يصل على واتساب إلى الرقم المحفوظ.
 function PhoneVerificationCard({ phone, verified, unsaved, onVerified }) {
   const [sent, setSent] = useState(false);
   const [code, setCode] = useState("");

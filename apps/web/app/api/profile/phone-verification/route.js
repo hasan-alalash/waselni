@@ -2,7 +2,10 @@ import connectDB from "@/app/lib/db";
 import User from "@/app/models/User";
 import { getAuthenticatedUserId } from "@/app/lib/auth";
 import { enforceRateLimit, validateSameOrigin } from "@/app/lib/security";
-import { sendExternalNotification } from "@/app/lib/externalNotifications";
+import {
+  phoneMessagingConfigured,
+  sendExternalNotification,
+} from "@/app/lib/externalNotifications";
 import { normalizePhoneNumber } from "@waselni/shared/validation";
 import {
   EMAIL_CODE_MAX_ATTEMPTS,
@@ -16,14 +19,6 @@ import { apiError } from "@/app/lib/apiError";
 
 // الرمز مربوط بالمستخدم وبالرقم نفسه: تغيير الرقم بعد إرسال الرمز يبطله.
 const purposeFor = (phone) => `phone:${phone}`;
-
-function smsConfigured() {
-  return Boolean(
-    process.env.TWILIO_ACCOUNT_SID &&
-      process.env.TWILIO_AUTH_TOKEN &&
-      process.env.TWILIO_FROM_PHONE,
-  );
-}
 
 async function authorize(request) {
   const originError = validateSameOrigin(request);
@@ -41,7 +36,7 @@ async function authorize(request) {
   return { userId };
 }
 
-// يرسل رمزاً من 6 أرقام برسالة نصية إلى رقم الملف الشخصي.
+// يرسل رمزاً من 6 أرقام إلى رقم الملف الشخصي عبر واتساب (أو رسالة نصية احتياطاً).
 export async function POST(request) {
   try {
     const { error, userId } = await authorize(request);
@@ -69,7 +64,7 @@ export async function POST(request) {
       return apiError("انتظر دقيقة قبل طلب رمز جديد", "RATE_LIMITED", 429);
     }
 
-    if (!smsConfigured() && process.env.NODE_ENV === "production") {
+    if (!phoneMessagingConfigured() && process.env.NODE_ENV === "production") {
       return apiError("توثيق الهاتف غير متاح حالياً", "SERVICE_UNAVAILABLE", 503);
     }
 
@@ -85,18 +80,32 @@ export async function POST(request) {
 
     const message = `رمز توثيق هاتفك في وصلني: ${code}`;
 
-    if (smsConfigured()) {
-      const delivered = await sendExternalNotification({ phone, message });
+    if (phoneMessagingConfigured()) {
+      const delivered = await sendExternalNotification({
+        phone,
+        message,
+        // قالب واتساب المعتمد لرمز التوثيق (المتغير 1 = الرمز)، إن وُجد.
+        whatsappTemplate: process.env.TWILIO_WHATSAPP_OTP_TEMPLATE_SID
+          ? {
+              sid: process.env.TWILIO_WHATSAPP_OTP_TEMPLATE_SID,
+              variables: { 1: code },
+            }
+          : undefined,
+      });
 
       if (!delivered) {
         return apiError("تعذر إرسال الرسالة. تأكد من الرقم وحاول لاحقاً", "SERVER_ERROR", 502);
       }
     } else {
       // في التطوير بلا Twilio يُطبع الرمز في طرفية الخادم، كما يفعل البريد.
-      console.info(`\n[sms] لا يوجد مزوّد رسائل مضبوط. إلى ${phone}: ${message}\n`);
+      console.info(`\n[whatsapp] لا يوجد مزوّد رسائل مضبوط. إلى ${phone}: ${message}\n`);
     }
 
-    return Response.json({ message: "أرسلنا رمزاً إلى هاتفك" });
+    return Response.json({
+      message: phoneMessagingConfigured()
+        ? "أرسلنا رمزاً إلى واتساب على رقمك"
+        : "أرسلنا رمزاً إلى هاتفك",
+    });
   } catch (error) {
     console.error(error);
     return apiError("تعذر إرسال الرمز", "SERVER_ERROR", 500);

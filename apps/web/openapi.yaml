@@ -3166,7 +3166,10 @@ paths:
                     description: رابط تتبع جديد، أو نص فارغ إن لم تكن الرحلة نشطة.
                   emergencyContact:
                     type: string
-                    description: اسم جهة الطوارئ التي أُبلغت، أو نص فارغ.
+                    description: اسم جهة الطوارئ التي أُبلغت، أو نص فارغ (فارغ أيضاً إن تعذر الإرسال).
+                  emergencyContactNotified:
+                    type: boolean
+                    description: هل أُرسل التنبيه فعلاً إلى جهة الطوارئ (واتساب أو رسالة نصية). false إن لم تُضبط قناة رسائل في الخادم.
         "401":
           $ref: "#/components/responses/Unauthenticated"
         "403":

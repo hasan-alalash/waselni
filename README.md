@@ -200,7 +200,10 @@ npm start
 | `RESEND_API_KEY` / `NOTIFICATION_FROM_EMAIL` | لا | إرسال البريد عبر Resend بدل SMTP |
 | `NEXT_PUBLIC_MAP_TILE_URL` / `NEXT_PUBLIC_MAP_TILE_ATTRIBUTION` | لا | مزوّد بلاطات خرائط بديل |
 | `APP_TIMEZONE` | لا | منطقة الإحصائيات الزمنية (الافتراضي `Asia/Damascus`) |
-| `TWILIO_ACCOUNT_SID` / `TWILIO_AUTH_TOKEN` / `TWILIO_FROM_PHONE` | لا | رسائل نصية (توثيق الهاتف ورسالة الطوارئ) |
+| `TWILIO_ACCOUNT_SID` / `TWILIO_AUTH_TOKEN` | لا | حساب Twilio لرسائل الهاتف (توثيق الهاتف ورسالة الطوارئ) |
+| `TWILIO_WHATSAPP_FROM` | لا | مرسل واتساب، مثل `whatsapp:+14155238886` (رقم التجربة). القناة الأساسية للرموز وتنبيه الطوارئ |
+| `TWILIO_WHATSAPP_OTP_TEMPLATE_SID` / `TWILIO_WHATSAPP_SOS_TEMPLATE_SID` | لا | قوالب واتساب المعتمدة (للإنتاج): الرمز في `{{1}}`؛ الطوارئ: الاسم `{{1}}` والمسار `{{2}}` والروابط `{{3}}` |
+| `TWILIO_FROM_PHONE` | لا | رقم الرسائل النصية، احتياط إن تعذر واتساب |
 | `NEXT_PUBLIC_MAP_PROVIDER` / `NEXT_PUBLIC_STADIA_API_KEY` | للإنتاج | `stadia` لاستخدام Stadia Maps للبلاطات والبحث والمسارات |
 | `R2_ACCOUNT_ID` / `R2_ACCESS_KEY_ID` / `R2_SECRET_ACCESS_KEY` / `R2_BUCKET` | للإنتاج | تخزين الصور والرخص في Cloudflare R2 |
 | `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN` | للإنتاج | تحديد معدّل مشترك بين نسخ الخادم |
@@ -476,7 +479,7 @@ tests/               اختبارات العقود والأمان والمتصف
 7. **PostHog:** اضبط `NEXT_PUBLIC_POSTHOG_KEY`. الأحداث تمر عبر `/ingest` على
    نطاقك، والحقول والنصوص مقنّعة، والهوية بمعرّف الحساب فقط.
 8. **البريد والرسائل النصية:** SMTP أو Resend لاستعادة كلمة المرور ورموز الحذف،
-   وTwilio لتوثيق الهاتف ورسالة الطوارئ.
+   وTwilio (واتساب أولاً ثم رسالة نصية) لتوثيق الهاتف ورسالة الطوارئ.
 9. **Google Play:** استخدم `/privacy` رابطاً لسياسة الخصوصية و`/account-deletion`
    رابطاً لحذف الحساب. راجع نصوص الصفحات القانونية مع محامٍ قبل الإطلاق.
 10. **تأكيد البريد:** موقوف حالياً؛ قرّر قبل الإطلاق هل تعيد تفعيله.

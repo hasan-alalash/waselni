@@ -114,7 +114,10 @@ export default function PrivacyPage() {
           <li>Sentry لتقارير الأخطاء التقنية.</li>
           <li>PostHog لإحصائيات الاستخدام، دون تسجيل ما تكتبه في الحقول.</li>
           <li>Stadia Maps وOpenStreetMap للخرائط والبحث عن الأماكن والمسارات.</li>
-          <li>مزوّد البريد ومزوّد الرسائل النصية لإرسال الرموز والتنبيهات.</li>
+          <li>
+            مزوّد البريد، وTwilio وواتساب (Meta) لإرسال رموز التوثيق وتنبيه
+            الطوارئ إلى رقمك أو رقم جهة الطوارئ التي تحددها.
+          </li>
           <li>
             Expo، ومن خلالها Firebase Cloud Messaging من Google وApple Push
             Notification Service، لإيصال الإشعارات إلى هاتفك. نص الإشعار لا

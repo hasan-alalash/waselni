@@ -6,7 +6,10 @@ import User from "@/app/models/User";
 import { notify } from "@/app/lib/notify";
 import { getAuthenticatedUserId } from "@/app/lib/auth";
 import { enforceRateLimit, validateSameOrigin } from "@/app/lib/security";
-import { sendExternalNotification } from "@/app/lib/externalNotifications";
+import {
+  phoneMessagingConfigured,
+  sendExternalNotification,
+} from "@/app/lib/externalNotifications";
 import {
   createTrackingLink,
   getRideParticipantRole,
@@ -15,6 +18,22 @@ import {
 import { apiError } from "@/app/lib/apiError";
 
 const OBJECT_ID_PATTERN = /^[a-f\d]{24}$/i;
+
+// قالب واتساب المعتمد للطوارئ إن ضُبط: {{1}} الاسم، {{2}} المسار، {{3}} الروابط.
+// بدونه يُرسل النص الحر، وهو يصل في التجربة أو خلال 24 ساعة من رسالة المستلم.
+function sosTemplate(user, ride, details) {
+  const sid = process.env.TWILIO_WHATSAPP_SOS_TEMPLATE_SID;
+  if (!sid) return undefined;
+
+  return {
+    sid,
+    variables: {
+      1: user.name,
+      2: `${ride.from} إلى ${ride.to}`,
+      3: details.replace(/\n/g, " | ") || "-",
+    },
+  };
+}
 
 function readLocation(value) {
   const lat = Number(value?.lat);
@@ -106,6 +125,8 @@ export async function POST(request, { params }) {
 
     const contact = user?.emergencyContact;
     const hasContact = Boolean(contact?.phone);
+    // لا نعد المستخدم بوصول التنبيه إن لم تكن هناك قناة رسائل مضبوطة أصلاً.
+    const contactReachable = hasContact && phoneMessagingConfigured();
     // رابط التتبع يُنشأ هنا لا في after() حتى تعيده الواجهة للمستخدم فوراً.
     const shareUrl =
       ride.status === "active"
@@ -127,6 +148,7 @@ export async function POST(request, { params }) {
         hasContact &&
           sendExternalNotification({
             phone: contact.phone,
+            whatsappTemplate: sosTemplate(user, ride, details),
             subject: "طلب طوارئ من وصلني",
             message: `${user.name} ضغط زر الطوارئ أثناء رحلة ${ride.from} إلى ${ride.to}.\n${details}`,
           }),
@@ -142,11 +164,14 @@ export async function POST(request, { params }) {
 
     return Response.json(
       {
-        message: hasContact
+        message: contactReachable
           ? `أُبلغت إدارة وصلني و${contact.name}`
-          : "أُبلغت إدارة وصلني",
+          : hasContact
+            ? `أُبلغت إدارة وصلني، لكن تعذر إبلاغ ${contact.name} الآن. اتصل به مباشرة`
+            : "أُبلغت إدارة وصلني",
         trackingUrl: shareUrl,
-        emergencyContact: hasContact ? contact.name : "",
+        emergencyContact: contactReachable ? contact.name : "",
+        emergencyContactNotified: contactReachable,
       },
       { status: 201 },
     );
