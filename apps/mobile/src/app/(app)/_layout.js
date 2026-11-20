@@ -47,6 +47,7 @@ export default function AppLayout() {
       <Stack.Screen name="notifications" options={{ title: t("notifications.title") }} />
       <Stack.Screen name="my-rides" options={{ title: t("myRides.title") }} />
       <Stack.Screen name="requests" options={{ title: t("requests.title") }} />
+      <Stack.Screen name="reviews" options={{ title: t("reviews.title") }} />
       <Stack.Screen name="review" options={{ title: t("review.title"), presentation: "modal" }} />
     </Stack>
     <AnnouncementPopup />

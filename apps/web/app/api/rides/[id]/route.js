@@ -61,6 +61,18 @@ export async function GET(request, { params }) {
           }).select("status seats")
         : null;
 
+    // راكب أكملت رحلته: يظهر له زر تقييم السائق (الحجز المكتمل ليس «مفتوحاً»).
+    const viewerCompleted =
+      userId && !viewerBooking && ride.status === "completed"
+        ? Boolean(
+            await Booking.exists({
+              ride: ride._id,
+              passenger: userId,
+              status: "completed",
+            }),
+          )
+        : false;
+
     const favorites = userId
       ? await Favorite.find({
           user: userId,
@@ -81,6 +93,7 @@ export async function GET(request, { params }) {
         reliability,
         ratingBreakdown,
         viewerBooking,
+        viewerCompleted,
         viewerFavorites: {
           ride: favorites.some((favorite) => favorite.kind === "ride"),
           driver: favorites.some((favorite) => favorite.kind === "driver"),
@@ -207,6 +220,15 @@ export async function PATCH(request, { params }) {
         return apiError("لا يمكن إكمال هذه الرحلة", "RIDE_NOT_ACTIVE", 409);
       }
       ride.status = "completed";
+
+      // دعوة الركاب المقبولين لتقييم السائق. قبل تحويل حجوزاتهم إلى مكتملة
+      // لأن القائمة تُقرأ من الحجوزات المقبولة.
+      await notifyRidePassengers(
+        ride._id,
+        "review-request",
+        `اكتملت رحلتك من ${ride.from} إلى ${ride.to}. قيّم السائق ليستفيد غيرك من تجربتك`,
+        ["accepted"],
+      );
 
       // تغيير حالة الحجوزات المقبولة إلى مكتملة
       const completedBookings = await Booking.updateMany(

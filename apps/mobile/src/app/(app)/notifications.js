@@ -28,6 +28,7 @@ const ICONS = {
   sos: "warning-outline",
   announcement: "megaphone-outline",
   "driver-verification": "shield-checkmark-outline",
+  "review-request": "star-outline",
 };
 
 export default function Notifications() {

@@ -67,7 +67,7 @@ function Details({ data, initialSeats, guest }) {
   const { t } = useTranslation();
   const { colors } = useTheme();
   const { user } = useAuth();
-  const { ride, reviews, reviewsCount, reliability, ratingBreakdown, viewerBooking, viewerFavorites } = data;
+  const { ride, reviews, reviewsCount, reliability, ratingBreakdown, viewerBooking, viewerCompleted, viewerFavorites } = data;
   const driver = ride.driver || {};
   const isDriver = user?._id === driver._id;
   const active = ride.status === "active";
@@ -124,7 +124,7 @@ function Details({ data, initialSeats, guest }) {
           onShare={shareRide}
         />
       </KeyboardScroll>
-      <BookingBar ride={ride} viewerBooking={viewerBooking} isDriver={isDriver} initialSeats={initialSeats} guest={guest} />
+      <BookingBar ride={ride} viewerBooking={viewerBooking} viewerCompleted={viewerCompleted} isDriver={isDriver} initialSeats={initialSeats} guest={guest} />
     </View>
   );
 }
@@ -429,6 +429,7 @@ function DriverActions({ ride }) {
     queryClient.invalidateQueries({ queryKey: ["ride", ride._id] });
     queryClient.invalidateQueries({ queryKey: ["my-rides"] });
     queryClient.invalidateQueries({ queryKey: ["dashboard"] });
+    queryClient.invalidateQueries({ queryKey: ["reviews-pending"] });
   }
 
   const complete = useMutation({
@@ -487,7 +488,7 @@ function DriverActions({ ride }) {
   );
 }
 
-function BookingBar({ ride, viewerBooking, isDriver, initialSeats, guest }) {
+function BookingBar({ ride, viewerBooking, viewerCompleted, isDriver, initialSeats, guest }) {
   const router = useRouter();
   const { t } = useTranslation();
   const { colors } = useTheme();
@@ -542,6 +543,9 @@ function BookingBar({ ride, viewerBooking, isDriver, initialSeats, guest }) {
     content = (
       <>
         <Banner type="info" message={t("booking.ownRide")} />
+        {ride.status === "completed" && (
+          <Button title={t("reviews.ratePassengers")} icon="star-outline" onPress={() => router.push("/reviews")} />
+        )}
         {ride.status === "active" && (
           <>
             <Button
@@ -579,6 +583,19 @@ function BookingBar({ ride, viewerBooking, isDriver, initialSeats, guest }) {
           />
         )}
       </View>
+    );
+  } else if (viewerCompleted && ride.driver) {
+    content = (
+      <Button
+        title={t("reviews.rateDriver")}
+        icon="star-outline"
+        onPress={() =>
+          router.push({
+            pathname: "/review",
+            params: { rideId: ride._id, userId: ride.driver._id, name: ride.driver.name, asPassenger: "1" },
+          })
+        }
+      />
     );
   } else if (ride.status !== "active" || departed) {
     content = <Banner type="warning" message={t("booking.unavailable")} />;

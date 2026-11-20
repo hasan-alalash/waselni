@@ -43,6 +43,8 @@ export default function Review() {
       }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["has-reviewed", rideId, userId] });
+      queryClient.invalidateQueries({ queryKey: ["reviews-pending"] });
+      queryClient.invalidateQueries({ queryKey: ["user", userId] });
       router.back();
     },
   });

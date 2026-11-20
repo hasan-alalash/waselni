@@ -15,6 +15,7 @@ const TYPE_CATEGORY = {
   "ride-cancelled": "bookings",
   "ride-tracking": "bookings",
   "ride-question": "bookings",
+  "review-request": "bookings",
   "ride-alert": "alerts",
   "favorite-driver": "alerts",
   announcement: "announcements",

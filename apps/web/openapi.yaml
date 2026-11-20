@@ -347,6 +347,7 @@ components:
             - ride-question
             - sos
             - announcement
+            - review-request
         message:
           type: string
         ride:
@@ -2476,6 +2477,9 @@ paths:
                         enum: [ pending, accepted, waitlisted ]
                       seats:
                         type: integer
+                  viewerCompleted:
+                    type: boolean
+                    description: true إن كان للمشاهد حجز مكتمل على هذه (المكتملة) الرحلة، فيظهر له زر تقييم السائق.
                   viewerFavorites:
                     type: object
                     properties:
@@ -4738,6 +4742,54 @@ paths:
         "500":
           $ref: "#/components/responses/ServerError"
 
+  /api/reviews/pending:
+    get:
+      tags: [ social ]
+      summary: تقييمات تنتظرك
+      operationId: getPendingReviews
+      description: |
+        رحلات مكتملة شاركت فيها ولم تقيّم الطرف الآخر فيها بعد: سائقو رحلاتك كراكب
+        (`asPassenger: true`، ويُسمح معها بتفاصيل التقييم)، وركاب رحلاتك كسائق.
+        الأحدث أولاً، حتى 50.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: القائمة.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ pending ]
+                properties:
+                  pending:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        rideId:
+                          $ref: "#/components/schemas/ObjectId"
+                        from:
+                          type: string
+                        to:
+                          type: string
+                        date:
+                          type: string
+                          format: date-time
+                        asPassenger:
+                          type: boolean
+                        user:
+                          type: object
+                          description: الطرف المطلوب تقييمه.
+                          properties:
+                            _id:
+                              $ref: "#/components/schemas/ObjectId"
+                            name:
+                              type: string
+                            profileImage:
+                              type: string
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
   /api/reviews:
     post:
       tags: [ social ]

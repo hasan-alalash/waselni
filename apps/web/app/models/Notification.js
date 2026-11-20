@@ -27,6 +27,7 @@ const notificationSchema = new mongoose.Schema(
         "ride-question",
         "sos",
         "announcement",
+        "review-request",
       ],
       required: true,
     },
