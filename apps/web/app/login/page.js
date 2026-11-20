@@ -1,5 +1,6 @@
 "use client";
 
+import { rememberPendingSignIn } from "@/app/lib/pendingSignIn";
 import { Suspense, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -52,6 +53,7 @@ function LoginForm() {
         router.push("/dashboard");
       } else if (data.code === "EMAIL_NOT_VERIFIED") {
         // حساب لم يُؤكد بريده: إلى شاشة الرمز مع طلب رمز جديد تلقائياً.
+        rememberPendingSignIn({ email: form.email.trim(), password: form.password });
         router.push(`/verify-email?email=${encodeURIComponent(form.email)}&send=1`);
       } else {
         setError(data.message);

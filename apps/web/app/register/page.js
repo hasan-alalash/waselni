@@ -1,5 +1,6 @@
 "use client";
 
+import { rememberPendingSignIn } from "@/app/lib/pendingSignIn";
 import Link from "next/link";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
@@ -69,6 +70,10 @@ export default function RegisterPage() {
       const data = await response.json();
 
       if (response.ok && data.verificationRequired) {
+        rememberPendingSignIn({
+          email: form.email.trim(),
+          password: form.password,
+        });
         router.push(
           `/verify-email?email=${encodeURIComponent(form.email.trim())}`,
         );

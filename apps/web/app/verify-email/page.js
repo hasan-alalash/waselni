@@ -5,6 +5,7 @@ import { Suspense, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Icon from "@/app/components/Icon";
 import { useUser } from "@/app/components/UserProvider";
+import { takePendingSignIn } from "@/app/lib/pendingSignIn";
 
 const RESEND_COOLDOWN_SECONDS = 60;
 
@@ -67,9 +68,26 @@ function VerifyEmailForm() {
 
       if (user) {
         await refreshUser();
-      } else {
-        router.push("/login?verified=1");
+        return;
       }
+
+      // دخول تلقائي بعد التأكيد إلى الرئيسية؛ إن تعذر يذهب لصفحة الدخول.
+      const pending = takePendingSignIn(email);
+      if (pending) {
+        const login = await fetch("/api/login", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(pending),
+        });
+
+        if (login.ok) {
+          window.dispatchEvent(new Event("waselni-auth-changed"));
+          router.push("/");
+          return;
+        }
+      }
+
+      router.push("/login?verified=1");
     } catch (requestError) {
       console.error(requestError);
       setError("تعذر الاتصال بالخادم");
