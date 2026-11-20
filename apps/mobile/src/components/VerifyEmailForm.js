@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { View } from "react-native";
 import { useTranslation } from "react-i18next";
 import { AppText, Banner, Button, Field, Screen } from "./ui";
@@ -20,7 +20,17 @@ export default function VerifyEmailForm({ email, signedIn = false, onVerified })
   const [info, setInfo] = useState("");
   const [loading, setLoading] = useState(false);
   const [resending, setResending] = useState(false);
-  const [wait, setWait] = useCountdown(RESEND_WAIT_SECONDS);
+  const [wait, setWait] = useCountdown(0);
+  const autoSent = useRef(false);
+
+  // من داخل الحساب لم يُرسل أي رمز بعد (التأكيد غير مفروض عند التسجيل)،
+  // فيُطلب الرمز تلقائياً عند فتح الشاشة بدل انتظار ضغط "إعادة الإرسال".
+  useEffect(() => {
+    if (!signedIn || autoSent.current) return;
+    autoSent.current = true;
+    handleResend({ quiet: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [signedIn]);
 
   async function handleVerify() {
     if (!/^\d{6}$/.test(code)) {
@@ -39,7 +49,7 @@ export default function VerifyEmailForm({ email, signedIn = false, onVerified })
     }
   }
 
-  async function handleResend() {
+  async function handleResend({ quiet = false } = {}) {
     setError("");
     setInfo("");
     setResending(true);
@@ -48,7 +58,12 @@ export default function VerifyEmailForm({ email, signedIn = false, onVerified })
       setInfo(t("auth.resent"));
       setWait(RESEND_WAIT_SECONDS);
     } catch (requestError) {
-      setError(requestError.message);
+      // الطلب التلقائي قد يصطدم بمهلة الدقيقة (رمز أُرسل للتو): لا نزعج المستخدم.
+      if (quiet && requestError.code === "RATE_LIMITED") {
+        setWait(RESEND_WAIT_SECONDS);
+      } else {
+        setError(requestError.message);
+      }
     } finally {
       setResending(false);
     }
@@ -78,7 +93,7 @@ export default function VerifyEmailForm({ email, signedIn = false, onVerified })
         <Button
           title={wait > 0 ? t("auth.resendIn", { seconds: wait }) : t("auth.resend")}
           variant="ghost"
-          onPress={handleResend}
+          onPress={() => handleResend()}
           disabled={wait > 0}
           loading={resending}
         />

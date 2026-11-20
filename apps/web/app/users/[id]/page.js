@@ -100,6 +100,7 @@ export default function PublicProfilePage({ params }) {
     reviewsCount,
     tripsAsPassenger,
     reliability,
+    passengerReliability,
     ratingBreakdown,
     following,
   } = data;
@@ -143,6 +144,7 @@ export default function PublicProfilePage({ params }) {
             user={user}
             trips={(user.totalRides || 0) + (tripsAsPassenger || 0)}
             reliability={reliability}
+            passengerReliability={passengerReliability}
           />
         </div>
 

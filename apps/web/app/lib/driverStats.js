@@ -1,8 +1,12 @@
 import mongoose from "mongoose";
 import Review from "@/app/models/Review";
 import Ride from "@/app/models/Ride";
+import Booking from "@/app/models/Booking";
 import { REVIEW_ASPECTS } from "@waselni/shared/validation";
-import { driverReliabilityMatch } from "@/app/lib/queryBuilders";
+import {
+  driverReliabilityMatch,
+  passengerReliabilityMatch,
+} from "@/app/lib/queryBuilders";
 
 // النسبة لا تُعرض قبل هذا العدد من الرحلات؛ إلغاء واحد من رحلتين ليس مؤشراً.
 const MIN_RIDES_FOR_RATE = 3;
@@ -34,6 +38,36 @@ export async function getDriverReliability(driverId) {
     cancelledRides: cancelled,
     cancellationRate:
       total >= MIN_RIDES_FOR_RATE ? Math.round((cancelled / total) * 100) : null,
+  };
+}
+
+// نسبة إلغاء الراكب: من حجوزاته المقبولة، كم ألغى بنفسه؟ تظهر من أول حجز مقبول
+// (الراكب الجديد يحمل عدداً قليلاً) ومعها العددان حتى لا تُقرأ النسبة وحدها.
+export async function getPassengerReliability(passengerId) {
+  const [row] = await Booking.aggregate([
+    {
+      $match: passengerReliabilityMatch(
+        new mongoose.Types.ObjectId(String(passengerId)),
+      ),
+    },
+    {
+      $group: {
+        _id: null,
+        total: { $sum: 1 },
+        cancelled: {
+          $sum: { $cond: [{ $eq: ["$status", "cancelled"] }, 1, 0] },
+        },
+      },
+    },
+  ]);
+
+  const total = row?.total || 0;
+  const cancelled = row?.cancelled || 0;
+
+  return {
+    bookings: total,
+    cancelledBookings: cancelled,
+    cancellationRate: total > 0 ? Math.round((cancelled / total) * 100) : null,
   };
 }
 

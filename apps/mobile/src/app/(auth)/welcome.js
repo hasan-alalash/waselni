@@ -83,6 +83,7 @@ export default function Welcome() {
         <View style={{ gap: spacing.sm }}>
           <Button title={t("welcome.createAccount")} onPress={() => go("/register")} />
           <Button title={t("welcome.signIn")} variant="secondary" onPress={() => go("/login")} />
+          <Button title={t("welcome.browseAsGuest")} variant="ghost" icon="search-outline" onPress={() => go("/browse")} />
         </View>
       </View>
     </View>

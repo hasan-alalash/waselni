@@ -3769,6 +3769,17 @@ paths:
                       cancellationRate:
                         type: [ integer, "null" ]
                         description: نسبة مئوية، null قبل 3 رحلات.
+                  passengerReliability:
+                    type: object
+                    description: إلغاءات الراكب من حجوزاته المقبولة (المكتملة أو التي ألغاها بنفسه).
+                    properties:
+                      bookings:
+                        type: integer
+                      cancelledBookings:
+                        type: integer
+                      cancellationRate:
+                        type: [ integer, "null" ]
+                        description: نسبة مئوية، null إن لم يكن له حجز مقبول بعد.
                   ratingBreakdown:
                     type: array
                     items:

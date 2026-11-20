@@ -44,9 +44,10 @@ export default function PublicProfile() {
     );
   }
 
-  const { user, reviews, reviewsCount, tripsAsPassenger, reliability, ratingBreakdown, following } = query.data;
+  const { user, reviews, reviewsCount, tripsAsPassenger, reliability, passengerReliability, ratingBreakdown, following } = query.data;
   const isSelf = viewer?._id === user._id;
   const rate = reliability?.cancellationRate;
+  const passengerRate = passengerReliability?.cancellationRate;
 
   return (
     <ScrollView
@@ -113,6 +114,18 @@ export default function PublicProfile() {
           tone={rate >= 20 ? colors.danger : undefined}
         />
       </View>
+      {passengerRate !== null && passengerRate !== undefined && (
+        <Card style={{ flexDirection: "row", alignItems: "center", gap: spacing.sm }}>
+          <Ionicons name="close-circle-outline" size={20} color={passengerRate > 25 ? colors.danger : colors.muted} />
+          <AppText style={{ flex: 1 }}>
+            {t("publicProfile.passengerCancel", {
+              cancelled: passengerReliability.cancelledBookings,
+              total: passengerReliability.bookings,
+              rate: passengerRate,
+            })}
+          </AppText>
+        </Card>
+      )}
 
       {ratingBreakdown?.some((item) => item.count > 0) && (
         <Card>

@@ -52,6 +52,25 @@ export function driverReliabilityMatch(driverObjectId) {
   };
 }
 
+/**
+ * حجوزات الراكب التي تدخل في نسبة إلغائه: المكتملة، والمقبولة التي ألغاها هو
+ * بسبب. إلغاء حجز لم يُقبل بعد (معلّق أو قائمة انتظار) لا يضرّ أحداً فلا يُحسب،
+ * وكذلك الحجز على رحلة ألغاها السائق (يبقى مقبولاً ولا يحمل سبب إلغاء).
+ */
+export function passengerReliabilityMatch(passengerObjectId) {
+  return {
+    passenger: passengerObjectId,
+    $or: [
+      { status: "completed" },
+      {
+        status: "cancelled",
+        "cancelReason.code": { $exists: true },
+        "statusHistory.status": "accepted",
+      },
+    ],
+  };
+}
+
 // ---------------------------------------------------------------------------
 // التحميل على دفعات بالمؤشر (cursor). المؤشر = آخر عنصر في الدفعة: قيمة حقل
 // الترتيب (تاريخ) ومعرّفه معاً، حتى لا يضيع أو يتكرر عنصران لهما التاريخ نفسه.

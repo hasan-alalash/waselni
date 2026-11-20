@@ -77,6 +77,7 @@ function Navigation({ auth, updateRequired, config, colors }) {
       </Stack.Protected>
       <Stack.Protected guard={!signedIn}>
         <Stack.Screen name="(auth)" />
+        <Stack.Screen name="(guest)" />
       </Stack.Protected>
     </Stack>
   );

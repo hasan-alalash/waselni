@@ -4,7 +4,11 @@ import Review from "@/app/models/Review";
 import Booking from "@/app/models/Booking";
 import Favorite from "@/app/models/Favorite";
 import { getAuthenticatedUserId } from "@/app/lib/auth";
-import { getDriverReliability, getReviewBreakdown } from "@/app/lib/driverStats";
+import {
+  getDriverReliability,
+  getPassengerReliability,
+  getReviewBreakdown,
+} from "@/app/lib/driverStats";
 import { apiError } from "@/app/lib/apiError";
 
 export async function GET(request, { params }) {
@@ -29,6 +33,7 @@ export async function GET(request, { params }) {
       reviews,
       tripsAsPassenger,
       reliability,
+      passengerReliability,
       ratingBreakdown,
       viewerId,
     ] = await Promise.all([
@@ -38,6 +43,7 @@ export async function GET(request, { params }) {
         .sort({ createdAt: -1 }),
       Booking.countDocuments({ passenger: id, status: "completed" }),
       getDriverReliability(id),
+      getPassengerReliability(id),
       getReviewBreakdown(id),
       getAuthenticatedUserId(),
     ]);
@@ -56,6 +62,7 @@ export async function GET(request, { params }) {
         reviewsCount: reviews.length,
         tripsAsPassenger,
         reliability,
+        passengerReliability,
         ratingBreakdown,
         following,
       },

@@ -13,7 +13,7 @@ function joinedLabel(createdAt) {
  * شارات الثقة: هاتف موثّق، سائق موثّق، عدد الرحلات، مدة العضوية، ونسبة الإلغاء.
  * trips: مجموع الرحلات المكتملة (كسائق، ومع الراكب إن مُرِّر).
  */
-export default function TrustBadges({ user, trips, reliability }) {
+export default function TrustBadges({ user, trips, reliability, passengerReliability }) {
   const totalTrips = trips ?? user.totalRides ?? 0;
   const rate = reliability?.cancellationRate;
 
@@ -50,6 +50,16 @@ export default function TrustBadges({ user, trips, reliability }) {
           نسبة الإلغاء {rate}%
         </li>
       )}
+      {passengerReliability?.cancellationRate !== null &&
+        passengerReliability?.cancellationRate !== undefined && (
+          <li
+            className={`badge ${passengerReliability.cancellationRate <= 10 ? "badge-green" : passengerReliability.cancellationRate <= 25 ? "badge-amber" : "badge-red"}`}
+            title={`ألغى ${passengerReliability.cancelledBookings} من ${passengerReliability.bookings} حجز مقبول`}
+          >
+            <Icon name="x" size={13} />
+            إلغاء الحجوزات {passengerReliability.cancellationRate}%
+          </li>
+        )}
     </ul>
   );
 }
