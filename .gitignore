@@ -63,3 +63,15 @@ docs/~$*
 docs/SYSTEMS_ANALYSIS_BEGINNER_GUIDE.docx
 docs/SYSTEMS_ANALYSIS_PRACTICE_EXAM.docx
 docs/SYSTEMS_ANALYSIS_PRACTICE_EXAM_ANSWERS.docx
+
+# ملفات التسليم والمناقشة والترويج (لا تُرفع إلى GitHub)
+docs/*.docx
+docs/*.doc
+docs/*.pdf
+docs/*.pptx
+docs/promo/
+docs/DEFENSE_QA.md
+docs/SAD_Ch1_AR.md
+docs/SRS.md
+docs/STUDY_GUIDE.md
+docs/TEST_SCENARIO.md
