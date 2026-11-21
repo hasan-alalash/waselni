@@ -84,19 +84,8 @@ function Details({ data, initialSeats, guest }) {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
-      <Stack.Screen
-        options={{
-          title: t("ride.title"),
-          headerRight: () => (
-            <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.md }}>
-              {!isDriver && !guest && <FavoriteToggle kind="ride" id={ride._id} active={viewerFavorites?.ride} rideId={ride._id} />}
-              <Pressable onPress={shareRide} hitSlop={10} accessibilityRole="button" accessibilityLabel={t("safety.shareRide")}>
-                <Ionicons name="share-social-outline" size={23} color={colors.foreground} />
-              </Pressable>
-            </View>
-          ),
-        }}
-      />
+      {/* الحفظ والمشاركة انتقلا من زاوية الشريط العلوي إلى شريط الحجز السفلي (في متناول الإبهام). */}
+      <Stack.Screen options={{ title: t("ride.title") }} />
       <KeyboardScroll contentContainerStyle={{ padding: spacing.lg, gap: spacing.lg }}>
         <RouteCard ride={ride} />
         {isDriver && active && <SharingCard ride={ride} />}
@@ -124,7 +113,7 @@ function Details({ data, initialSeats, guest }) {
           onShare={shareRide}
         />
       </KeyboardScroll>
-      <BookingBar ride={ride} viewerBooking={viewerBooking} viewerCompleted={viewerCompleted} isDriver={isDriver} initialSeats={initialSeats} guest={guest} />
+      <BookingBar ride={ride} viewerBooking={viewerBooking} viewerCompleted={viewerCompleted} isDriver={isDriver} initialSeats={initialSeats} guest={guest} favorite={viewerFavorites?.ride} onShare={shareRide} />
     </View>
   );
 }
@@ -378,7 +367,19 @@ function Questions({ rideId, canAsk, guest }) {
 }
 
 // المفضلة: kind = ride (حفظ الرحلة) أو driver (متابعة السائق).
-function FavoriteToggle({ kind, id, active, rideId, label = false }) {
+// زر أيقونة بحجم لمس مريح (52dp) بجانب زر الحجز في الشريط السفلي.
+const boxedStyle = (colors) => ({
+  width: 52,
+  height: 52,
+  borderRadius: 14,
+  borderWidth: 1,
+  borderColor: colors.lineStrong,
+  backgroundColor: colors.surface,
+  alignItems: "center",
+  justifyContent: "center",
+});
+
+function FavoriteToggle({ kind, id, active, rideId, label = false, boxed = false }) {
   const { t } = useTranslation();
   const { colors } = useTheme();
   const queryClient = useQueryClient();
@@ -408,6 +409,7 @@ function FavoriteToggle({ kind, id, active, rideId, label = false }) {
       hitSlop={10}
       accessibilityRole="button"
       accessibilityLabel={active ? t("ride.unsave") : t("ride.save")}
+      style={boxed ? boxedStyle(colors) : undefined}
     >
       <Ionicons name={active ? "heart" : "heart-outline"} size={24} color={active ? colors.danger : colors.foreground} />
     </Pressable>
@@ -488,7 +490,7 @@ function DriverActions({ ride }) {
   );
 }
 
-function BookingBar({ ride, viewerBooking, viewerCompleted, isDriver, initialSeats, guest }) {
+function BookingBar({ ride, viewerBooking, viewerCompleted, isDriver, initialSeats, guest, favorite, onShare }) {
   const router = useRouter();
   const { t } = useTranslation();
   const { colors } = useTheme();
@@ -604,18 +606,30 @@ function BookingBar({ ride, viewerBooking, viewerCompleted, isDriver, initialSea
     content = (
       <>
         {!full && <Stepper label={t("booking.seats")} value={seats} onChange={setSeats} min={1} max={maxSeats} />}
-        <Button
-          title={
-            full
-              ? ride.waitlistEnabled
-                ? t("booking.joinWaitlist")
-                : t("rides.full")
-              : t("booking.book", { total: formatPrice(ride.price * seats) })
-          }
-          disabled={full && !ride.waitlistEnabled}
-          loading={book.isPending}
-          onPress={confirm}
-        />
+        <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.sm }}>
+          <FavoriteToggle kind="ride" id={ride._id} active={favorite} rideId={ride._id} boxed />
+          <Pressable
+            onPress={onShare}
+            accessibilityRole="button"
+            accessibilityLabel={t("safety.shareRide")}
+            style={boxedStyle(colors)}
+          >
+            <Ionicons name="share-social-outline" size={22} color={colors.foreground} />
+          </Pressable>
+          <Button
+            title={
+              full
+                ? ride.waitlistEnabled
+                  ? t("booking.joinWaitlist")
+                  : t("rides.full")
+                : t("booking.book", { total: formatPrice(ride.price * seats) })
+            }
+            disabled={full && !ride.waitlistEnabled}
+            loading={book.isPending}
+            onPress={confirm}
+            style={{ flex: 1 }}
+          />
+        </View>
       </>
     );
   }

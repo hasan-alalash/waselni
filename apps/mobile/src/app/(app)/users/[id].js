@@ -109,8 +109,15 @@ export default function PublicProfile() {
         <Stat value={user.totalRides || 0} label={t("publicProfile.asDriver")} />
         <Stat value={tripsAsPassenger || 0} label={t("publicProfile.asPassenger")} />
         <Stat
-          value={rate === null || rate === undefined ? "—" : `${rate}٪`}
+          value={
+            rate !== null && rate !== undefined
+              ? `${rate}٪`
+              : reliability?.ridesWithPassengers > 0
+                ? `${reliability.cancelledRides}/${reliability.ridesWithPassengers}`
+                : "—"
+          }
           label={t("publicProfile.cancelRate")}
+          hint={rate === null || rate === undefined ? t(reliability?.ridesWithPassengers > 0 ? "publicProfile.cancelFew" : "publicProfile.cancelNone") : ""}
           tone={rate >= 20 ? colors.danger : undefined}
         />
       </View>
@@ -171,7 +178,7 @@ export default function PublicProfile() {
   );
 }
 
-function Stat({ value, label, tone }) {
+function Stat({ value, label, tone, hint = "" }) {
   const { colors } = useTheme();
   return (
     <View
@@ -192,6 +199,11 @@ function Stat({ value, label, tone }) {
       <AppText muted size={12} center>
         {label}
       </AppText>
+      {Boolean(hint) && (
+        <AppText muted size={11} center>
+          {hint}
+        </AppText>
+      )}
     </View>
   );
 }

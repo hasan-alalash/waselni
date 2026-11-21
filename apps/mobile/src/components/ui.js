@@ -259,6 +259,7 @@ export function Chip({ label, selected = false, onPress, icon }) {
       accessibilityRole="button"
       accessibilityState={{ selected }}
       onPress={onPress}
+      hitSlop={{ top: 2, bottom: 2 }}
       style={({ pressed }) => [
         styles.chip,
         {
@@ -371,10 +372,10 @@ export function IconButton({ icon, label, onPress, tone = "brand" }) {
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={label}
-      hitSlop={6}
-      style={{ width: 38, height: 38, borderRadius: 19, backgroundColor: bg, alignItems: "center", justifyContent: "center" }}
+      hitSlop={4}
+      style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: bg, alignItems: "center", justifyContent: "center" }}
     >
-      <Ionicons name={icon} size={18} color={fg} />
+      <Ionicons name={icon} size={20} color={fg} />
     </Pressable>
   );
 }
@@ -471,12 +472,13 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderRadius: radius.pill,
     paddingHorizontal: spacing.md,
-    minHeight: 38,
+    // 44 + hitSlop رأسي 2 = 48dp، الحد الأدنى المريح للمس بالإبهام.
+    minHeight: 44,
   },
   stepperButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     borderWidth: 1,
     alignItems: "center",
     justifyContent: "center",

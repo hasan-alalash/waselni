@@ -78,12 +78,6 @@ export default function ResultsScreen({ guest = false }) {
         <AppText muted style={{ flex: 1 }}>
           {query.isSuccess ? t("results.count", { count: total }) : " "}
         </AppText>
-        <Chip
-          icon="options-outline"
-          label={filterCount ? t("results.filtersCount", { count: filterCount }) : t("results.filters")}
-          selected={filterCount > 0}
-          onPress={() => setFiltersOpen(true)}
-        />
       </View>
 
       <FlatList
@@ -93,7 +87,8 @@ export default function ResultsScreen({ guest = false }) {
         renderItem={({ item }) => (
           <RideCard ride={item} onPress={() => router.push({ pathname: guest ? "/browse-ride" : "/rides/[id]", params: { id: item._id, seats: params.seats } })} />
         )}
-        contentContainerStyle={{ padding: spacing.lg, paddingTop: spacing.sm, gap: spacing.md, flexGrow: 1 }}
+        // مساحة أسفل القائمة حتى لا يغطي زر الفلاتر العائم آخر بطاقة.
+        contentContainerStyle={{ padding: spacing.lg, paddingTop: spacing.sm, paddingBottom: 96, gap: spacing.md, flexGrow: 1 }}
         onEndReached={() => query.hasNextPage && !query.isFetchingNextPage && query.fetchNextPage()}
         onEndReachedThreshold={0.5}
         refreshing={query.isRefetching && !query.isFetchingNextPage}
@@ -116,6 +111,31 @@ export default function ResultsScreen({ guest = false }) {
           </>
         }
       />
+
+      {/* زر الفلاتر في أسفل الشاشة حيث يصل إليه الإبهام، بدل الزاوية العليا. */}
+      <View
+        pointerEvents="box-none"
+        style={{ position: "absolute", bottom: spacing.lg, left: 0, right: 0, alignItems: "center" }}
+      >
+        <View
+          style={{
+            borderRadius: radius.pill,
+            backgroundColor: colors.surface,
+            elevation: 6,
+            shadowColor: "#0c2461",
+            shadowOpacity: 0.18,
+            shadowRadius: 10,
+            shadowOffset: { width: 0, height: 4 },
+          }}
+        >
+          <Chip
+            icon="options-outline"
+            label={filterCount ? t("results.filtersCount", { count: filterCount }) : t("results.filters")}
+            selected={filterCount > 0}
+            onPress={() => setFiltersOpen(true)}
+          />
+        </View>
+      </View>
 
       <FiltersSheet
         visible={filtersOpen}

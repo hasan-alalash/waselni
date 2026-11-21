@@ -49,7 +49,7 @@ export function AnnouncementBanners() {
                 </AppText>
               )}
             </View>
-            <Pressable onPress={() => dismiss(item._id)} hitSlop={10} accessibilityRole="button" accessibilityLabel={t("announcements.close")}>
+            <Pressable onPress={() => dismiss(item._id)} hitSlop={14} accessibilityRole="button" accessibilityLabel={t("announcements.close")}>
               <Ionicons name="close" size={20} color={style.fg} />
             </Pressable>
           </View>
@@ -172,7 +172,7 @@ export function AnnouncementCarousel() {
               </AppText>
             )}
           </View>
-          <Pressable onPress={() => dismiss(current._id)} hitSlop={10} accessibilityRole="button" accessibilityLabel={t("announcements.close")}>
+          <Pressable onPress={() => dismiss(current._id)} hitSlop={14} accessibilityRole="button" accessibilityLabel={t("announcements.close")}>
             <Ionicons name="close" size={20} color={fg} />
           </Pressable>
         </Animated.View>

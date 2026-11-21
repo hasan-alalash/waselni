@@ -102,7 +102,7 @@ export default function HeroCarousel({ guest = false, greeting }) {
             <Pressable
               key={slide._id}
               onPress={() => setIndex(position)}
-              hitSlop={8}
+              hitSlop={{ top: 14, bottom: 14, left: 6, right: 6 }}
               accessibilityRole="button"
               accessibilityLabel={`${position + 1}`}
               style={{
