@@ -9,6 +9,7 @@ import {
 } from "@waselni/shared/validation";
 import { useApi } from "@/app/lib/useApi";
 import { Action, Empty } from "./adminUi";
+import ImageCropper from "./ImageCropper";
 
 const emptyForm = {
   title: "",
@@ -79,6 +80,8 @@ export default function BannersTab({ onToast }) {
   const [interval, setInterval] = useState("");
   const [working, setWorking] = useState(false);
   const fileInput = useRef(null);
+  // الملف المختار ينتظر القص والتكبير قبل الرفع.
+  const [cropFile, setCropFile] = useState(null);
 
   const intervalValue = interval === "" ? data?.intervalSeconds ?? 5 : interval;
 
@@ -122,10 +125,14 @@ export default function BannersTab({ onToast }) {
     }
   }
 
-  async function uploadImage(event) {
+  function chooseImage(event) {
     const file = event.target.files?.[0];
     event.target.value = "";
-    if (!file) return;
+    if (file) setCropFile(file);
+  }
+
+  async function uploadImage(file) {
+    setCropFile(null);
 
     const body = new FormData();
     body.append("file", file);
@@ -218,6 +225,15 @@ export default function BannersTab({ onToast }) {
         </div>
       </div>
 
+      {cropFile && (
+        <ImageCropper
+          file={cropFile}
+          onDone={uploadImage}
+          onUseOriginal={() => uploadImage(cropFile)}
+          onCancel={() => setCropFile(null)}
+        />
+      )}
+
       <form onSubmit={submit} className="card card-pad space-y-3">
         <h2 className="section-title">{editingId ? "تعديل الشريحة" : "شريحة جديدة"}</h2>
 
@@ -228,7 +244,7 @@ export default function BannersTab({ onToast }) {
             ref={fileInput}
             type="file"
             accept="image/jpeg,image/png,image/webp,image/gif"
-            onChange={uploadImage}
+            onChange={chooseImage}
             className="hidden"
           />
           <button
