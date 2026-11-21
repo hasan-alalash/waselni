@@ -83,6 +83,8 @@ export async function putObject(key, buffer) {
       body: buffer,
       headers: {
         "Content-Type": parsed.contentType,
+        // R2 يرفض الرفع بلا حجم (411)؛ الطلب المُوقَّع لا يضيفه تلقائياً على Vercel.
+        "Content-Length": String(buffer.length),
         // اسم الملف عشوائي فريد، فلا يُستبدل ملف موجود.
         "If-None-Match": "*",
       },
