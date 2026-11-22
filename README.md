@@ -5,8 +5,30 @@
 الراكب موقع السائق على الخريطة. الواجهة عربية (RTL) ومصممة للهاتف أولاً وتعمل
 على الحاسوب، مع أساس جاهز للإنجليزية والتركية.
 
+## لقطات من المنصة
+
+لقطات حقيقية من الموقع ببيانات تجريبية. الواجهة عربية (RTL) تعمل على الهاتف
+والحاسوب، مع مظهر داكن، وشريط إعلاني تديره الإدارة من لوحتها.
+
+<p align="center">
+  <img src="docs/screenshots/home-mobile.jpg" width="23%" alt="الصفحة الرئيسية على الهاتف" />
+  <img src="docs/screenshots/home-banner-mobile.jpg" width="23%" alt="شريحة إعلانية في الشريط المتحرك" />
+  <img src="docs/screenshots/results-mobile.jpg" width="23%" alt="نتائج البحث عن رحلة" />
+  <img src="docs/screenshots/ride-mobile.jpg" width="23%" alt="تفاصيل الرحلة والسائق والخريطة" />
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/home-desktop.jpg" width="48%" alt="الصفحة الرئيسية على الحاسوب" />
+  <img src="docs/screenshots/ride-desktop.jpg" width="48%" alt="تفاصيل الرحلة على الحاسوب" />
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/home-dark-mobile.jpg" width="23%" alt="المظهر الداكن" />
+</p>
+
 ## المحتويات
 
+- [لقطات من المنصة](#لقطات-من-المنصة)
 - [ماذا يفعل التطبيق](#ماذا-يفعل-التطبيق)
 - [التقنيات](#التقنيات)
 - [التثبيت والتشغيل](#التثبيت-والتشغيل)
