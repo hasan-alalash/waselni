@@ -113,7 +113,7 @@ export async function DELETE(request) {
           accountDeletionAttempts: { $lt: EMAIL_CODE_MAX_ATTEMPTS },
         },
         { $inc: { accountDeletionAttempts: 1 } },
-        { new: true },
+        { returnDocument: "after" },
       ).select("accountDeletionTokenHash");
 
       verified = Boolean(

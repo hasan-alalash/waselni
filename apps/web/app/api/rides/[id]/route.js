@@ -165,7 +165,7 @@ export async function PATCH(request, { params }) {
           },
           $unset: { liveLocation: 1 },
         },
-        { new: true },
+        { returnDocument: "after" },
       );
 
       if (!cancelledRide) {
@@ -213,7 +213,7 @@ export async function PATCH(request, { params }) {
       const completed = await Ride.findOneAndUpdate(
         { _id: ride._id, status: "active" },
         { $set: { status: "completed" }, $unset: { liveLocation: 1 } },
-        { new: true },
+        { returnDocument: "after" },
       );
 
       if (!completed) {
@@ -404,7 +404,7 @@ export async function PATCH(request, { params }) {
           availableSeats: { $gte: Math.max(0, -seatDelta) },
         },
         { $inc: { seats: seatDelta, availableSeats: seatDelta } },
-        { new: true },
+        { returnDocument: "after" },
       ).select("seats availableSeats");
 
       if (!resized) {

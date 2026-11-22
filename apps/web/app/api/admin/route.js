@@ -287,7 +287,7 @@ async function handleVerification(id, action, note) {
         isVerifiedDriver: approved,
       },
     },
-    { new: true },
+    { returnDocument: "after" },
   );
 
   if (result) {

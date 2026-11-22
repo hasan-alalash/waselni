@@ -106,7 +106,7 @@ export async function POST(request) {
         $set: { from, to, womenOnly, active: true, ...range },
         $setOnInsert: { user: userId, fromKey, toKey, date },
       },
-      { new: true, upsert: true },
+      { returnDocument: "after", upsert: true },
     );
 
     return Response.json(

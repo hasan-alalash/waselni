@@ -29,7 +29,7 @@ test(
         Ride.findOneAndUpdate(
           { _id: ride._id, availableSeats: { $gte: 1 } },
           { $inc: { availableSeats: -1 } },
-          { new: true },
+          { returnDocument: "after" },
         ),
       ),
     );

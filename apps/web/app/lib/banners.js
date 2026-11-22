@@ -12,6 +12,6 @@ export function setBannerInterval(seconds) {
   return SiteSetting.findOneAndUpdate(
     { key: INTERVAL_KEY },
     { $set: { value: seconds } },
-    { upsert: true, new: true },
+    { upsert: true, returnDocument: "after" },
   );
 }

@@ -85,7 +85,7 @@ async function rotate(session, matchField, matchHash, user) {
         expiresAt: new Date(now.getTime() + REFRESH_TOKEN_TTL_MS),
       },
     },
-    { new: true },
+    { returnDocument: "after" },
   );
 
   return updated ? { tokens: tokenPair(user, updated, refreshToken) } : null;

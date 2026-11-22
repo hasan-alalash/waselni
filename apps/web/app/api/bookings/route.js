@@ -89,6 +89,8 @@ export async function POST(request) {
     }
 
     let bookingStatus = "pending";
+    // خسر هذا الطلب سباق المقاعد: القراءة أعلاه سبقت الخصم الذري لطلبات متزامنة.
+    let lostSeatRace = false;
 
     if (ride.availableSeats >= seats && ride.bookingMode === "automatic") {
       const updatedRide = await Ride.findOneAndUpdate(
@@ -98,15 +100,18 @@ export async function POST(request) {
           availableSeats: { $gte: seats },
         },
         { $inc: { availableSeats: -seats } },
-        { new: true },
+        { returnDocument: "after" },
       );
 
       if (updatedRide) {
         bookingStatus = "accepted";
+      } else {
+        lostSeatRace = true;
       }
     }
 
-    if (bookingStatus === "pending" && ride.availableSeats < seats) {
+    // الرحلة الفورية الممتلئة لا تترك طلباً «معلقاً» بلا سائق يقبله: قائمة انتظار أو رفض.
+    if (bookingStatus === "pending" && (ride.availableSeats < seats || lostSeatRace)) {
       if (!ride.waitlistEnabled) {
         return apiError("عدد المقاعد المطلوبة غير متوفر", "RIDE_FULL", 400);
       }

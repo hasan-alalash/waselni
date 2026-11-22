@@ -47,7 +47,7 @@ export async function POST(request) {
         passwordResetAttempts: { $not: { $gte: EMAIL_CODE_MAX_ATTEMPTS } },
       },
       { $inc: { passwordResetAttempts: 1 } },
-      { new: true },
+      { returnDocument: "after" },
     );
 
     if (
@@ -74,7 +74,7 @@ export async function POST(request) {
         },
         $inc: { tokenVersion: 1 },
       },
-      { new: true },
+      { returnDocument: "after" },
     );
 
     if (!updatedUser) {

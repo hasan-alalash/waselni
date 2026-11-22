@@ -144,7 +144,7 @@ export async function PATCH(request) {
     const announcement = await Announcement.findOneAndUpdate(
       { _id: id, active: true },
       { $set: { active: false } },
-      { new: true },
+      { returnDocument: "after" },
     );
 
     if (!announcement) {

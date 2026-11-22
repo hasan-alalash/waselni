@@ -39,7 +39,7 @@ export async function PATCH(request, { params }) {
     const alert = await RideAlert.findOneAndUpdate(
       { _id: id, user: userId },
       { $set: { active: active === true } },
-      { new: true },
+      { returnDocument: "after" },
     );
 
     if (!alert) return notFound();

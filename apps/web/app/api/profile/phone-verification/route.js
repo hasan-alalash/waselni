@@ -136,7 +136,7 @@ export async function PUT(request) {
         phoneVerificationAttempts: { $lt: EMAIL_CODE_MAX_ATTEMPTS },
       },
       { $inc: { phoneVerificationAttempts: 1 } },
-      { new: true },
+      { returnDocument: "after" },
     ).select("phone phoneVerificationTokenHash");
 
     if (!user) {

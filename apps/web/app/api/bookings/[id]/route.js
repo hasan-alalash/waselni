@@ -88,7 +88,7 @@ export async function PATCH(request, { params }) {
       const claimedBooking = await Booking.findOneAndUpdate(
         { _id: id, status: previousStatus },
         { $set: { status } },
-        { new: true },
+        { returnDocument: "after" },
       );
 
       if (!claimedBooking) {
@@ -103,7 +103,7 @@ export async function PATCH(request, { params }) {
             availableSeats: { $gte: booking.seats },
           },
           { $inc: { availableSeats: -booking.seats } },
-          { new: true },
+          { returnDocument: "after" },
         );
 
         if (!updatedRide) {
@@ -193,7 +193,7 @@ export async function PATCH(request, { params }) {
           $set: { status: "cancelled", cancelReason: reason.value },
           $push: { statusHistory: { status: "cancelled", changedBy: userId } },
         },
-        { new: false },
+        { returnDocument: "before" },
       );
 
       if (!previousBooking) {

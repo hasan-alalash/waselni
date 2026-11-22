@@ -39,7 +39,7 @@ export async function POST(request) {
         emailVerificationAttempts: { $not: { $gte: EMAIL_CODE_MAX_ATTEMPTS } },
       },
       { $inc: { emailVerificationAttempts: 1 } },
-      { new: true },
+      { returnDocument: "after" },
     );
 
     if (

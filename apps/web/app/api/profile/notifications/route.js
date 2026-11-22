@@ -70,7 +70,7 @@ export async function PATCH(request) {
     const user = await User.findByIdAndUpdate(
       userId,
       { $set: update },
-      { new: true },
+      { returnDocument: "after" },
     )
       .select("notificationPrefs")
       .lean();
