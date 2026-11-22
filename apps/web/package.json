@@ -22,8 +22,8 @@
     "jose": "^6.2.12",
     "jsonwebtoken": "^9.0.3",
     "leaflet": "^1.9.4",
-    "mongoose": "^9.10.2",
-    "next": "16.4.3",
+    "mongoose": "^9.12.3",
+    "next": "16.4.6",
     "next-auth": "^4.24.15",
     "nodemailer": "^10.2.1",
     "posthog-js": "^1.438.23",
@@ -36,7 +36,7 @@
     "@playwright/test": "^1.63.0",
     "@tailwindcss/postcss": "^4",
     "eslint": "^9",
-    "eslint-config-next": "16.4.3",
+    "eslint-config-next": "16.4.6",
     "tailwindcss": "^4"
   },
   "overrides": {

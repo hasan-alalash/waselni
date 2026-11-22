@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import test from "node:test";
+import { fileURLToPath } from "node:url";
 import { createInstance } from "i18next";
 
 const ar = JSON.parse(fs.readFileSync(new URL("../src/i18n/ar.json", import.meta.url), "utf8"));
@@ -26,7 +27,7 @@ test("every key used in the screens exists in ar.json", () => {
       if (entry.isDirectory()) walk(path);
       else if (entry.name.endsWith(".js")) files.push(path);
     }
-  })(new URL("../src", import.meta.url).pathname.replace(/^\/([A-Z]:)/, "$1"));
+  })(fileURLToPath(new URL("../src", import.meta.url)));
 
   const has = (key) => {
     const value = key.split(".").reduce((node, part) => node?.[part], ar);
