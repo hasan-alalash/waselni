@@ -1,295 +1,298 @@
-# وصلني
+# Waselni (وصلني)
 
-وصلني تطبيق ويب عربي لمشاركة الرحلات بين المدن. السائق ينشر رحلته ومقاعدها
-الفارغة، والراكب يبحث ويحجز مقعداً، ثم يتواصل الطرفان داخل التطبيق ويتابع
-الراكب موقع السائق على الخريطة. الواجهة عربية (RTL) ومصممة للهاتف أولاً وتعمل
-على الحاسوب، مع أساس جاهز للإنجليزية والتركية.
+Waselni is an Arabic ride-sharing platform for trips between cities in Syria. Drivers publish their trips and empty seats; passengers search, book a seat, chat with the driver in the app, and follow the driver's location on a map.
 
-## لقطات من المنصة
+The project includes a mobile-first website, its API, and an Android app. The interface is in Arabic with a right-to-left (RTL) layout.
 
-لقطات حقيقية من الموقع ببيانات تجريبية. الواجهة عربية (RTL) تعمل على الهاتف
-والحاسوب، مع مظهر داكن، وشريط إعلاني تديره الإدارة من لوحتها.
+## Screenshots
+
+These screenshots show the real website with demo data.
 
 <p align="center">
-  <img src="docs/screenshots/home-mobile.jpg" width="23%" alt="الصفحة الرئيسية على الهاتف" />
-  <img src="docs/screenshots/home-banner-mobile.jpg" width="23%" alt="شريحة إعلانية في الشريط المتحرك" />
-  <img src="docs/screenshots/results-mobile.jpg" width="23%" alt="نتائج البحث عن رحلة" />
-  <img src="docs/screenshots/ride-mobile.jpg" width="23%" alt="تفاصيل الرحلة والسائق والخريطة" />
+  <img src="docs/screenshots/home-mobile.jpg" width="23%" alt="Home page on mobile" />
+  <img src="docs/screenshots/home-banner-mobile.jpg" width="23%" alt="Promotional slide in the home page carousel" />
+  <img src="docs/screenshots/results-mobile.jpg" width="23%" alt="Ride search results" />
+  <img src="docs/screenshots/ride-mobile.jpg" width="23%" alt="Ride details with the driver and route map" />
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/home-desktop.jpg" width="48%" alt="الصفحة الرئيسية على الحاسوب" />
-  <img src="docs/screenshots/ride-desktop.jpg" width="48%" alt="تفاصيل الرحلة على الحاسوب" />
+  <img src="docs/screenshots/home-desktop.jpg" width="48%" alt="Home page on desktop" />
+  <img src="docs/screenshots/ride-desktop.jpg" width="48%" alt="Ride details on desktop" />
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/home-dark-mobile.jpg" width="23%" alt="المظهر الداكن" />
+  <img src="docs/screenshots/home-dark-mobile.jpg" width="23%" alt="Home page in dark mode" />
 </p>
 
-## المحتويات
+## Contents
 
-- [لقطات من المنصة](#لقطات-من-المنصة)
-- [ماذا يفعل التطبيق](#ماذا-يفعل-التطبيق)
-- [التقنيات](#التقنيات)
-- [التثبيت والتشغيل](#التثبيت-والتشغيل)
-- [تطبيق الأندرويد](#تطبيق-الأندرويد)
-- [متغيرات البيئة](#متغيرات-البيئة)
-- [الحسابات والصلاحيات](#الحسابات-والصلاحيات)
-- [صفحات التطبيق](#صفحات-التطبيق)
-- [مسارات API](#مسارات-api)
-- [نماذج البيانات](#نماذج-البيانات)
-- [الأمان](#الأمان)
-- [الاختبارات](#الاختبارات)
-- [هيكل المجلدات](#هيكل-المجلدات)
-- [الخدمات الخارجية والصور](#الخدمات-الخارجية-والصور)
-- [الإعداد للإنتاج](#الإعداد-للإنتاج)
+- [Features](#features)
+- [Tech stack](#tech-stack)
+- [Project structure](#project-structure)
+- [Getting started](#getting-started)
+- [Android app](#android-app)
+- [Environment variables](#environment-variables)
+- [Accounts and permissions](#accounts-and-permissions)
+- [Pages](#pages)
+- [API routes](#api-routes)
+- [Data models](#data-models)
+- [Security](#security)
+- [Testing](#testing)
+- [External services and images](#external-services-and-images)
+- [Production setup](#production-setup)
+- [License](#license)
 
-## ماذا يفعل التطبيق
+## Features
 
-### للراكب
+### For passengers
 
-- البحث عن رحلة باسم المدينة أو جزء منه، ويشمل البحث محطات التوقف.
-- تصفية بالتاريخ وعدد المقاعد والسعر والرحلات النسائية، وفرز بالموعد أو السعر
-  أو تقييم السائق أو عدد المقاعد.
-- عرض نتائج البحث على خريطة.
-- صفحة تفاصيل للرحلة: خريطة المسار، بطاقة السائق وتقييماته، خط زمني للمسار
-  بأوقات تقريبية لكل محطة، ملخص الرحلة، وميزات السلامة.
-- حجز مقعد أو أكثر، والانضمام لقائمة الانتظار عند امتلاء الرحلة.
-- متابعة موقع السائق المباشر على الخريطة بعد قبول الحجز.
-- محادثة السائق داخل التطبيق بعد قبول الحجز.
-- تقييم السائق بعد اكتمال الرحلة، مع تقييم تفصيلي اختياري: الالتزام بالوقت،
-  أسلوب القيادة، نظافة السيارة.
-- «أبلغني عند توفر رحلة»: تنبيه على مسار (ويوم اختياري) يصل كإشعار وبريد فور
-  نشر رحلة مطابقة، مع صفحة لإدارة التنبيهات.
-- المفضلة: حفظ رحلات، ومتابعة سائقين يصل إشعار عند نشرهم رحلة جديدة.
-- «اسأل السائق» قبل الحجز: الأسئلة المُجابة تظهر لكل زوار الرحلة.
-- فلاتر إضافية: فترة اليوم، سائق موثّق فقط، حجز فوري فقط.
-- إلغاء الحجز يتطلب سبباً يصل للسائق.
-- زر طوارئ SOS أثناء الرحلة: اتصال بـ 112، وتنبيه بالموقع للإدارة ولجهة
-  طوارئ يحددها المستخدم برسالة نصية.
-- مشاركة الرحلة مع العائلة برابط تتبع لا يحتاج حساباً، ينتهي بعد الرحلة
-  ويمكن إيقافه.
+- **Search:** find rides by full or partial city name, including stops along the route.
+- **Filters and sorting:** filter by date, time of day, seats, price, women-only rides, verified drivers, and instant booking. Sort by departure time, price, driver rating, or seats.
+- **Map view:** see search results on a map.
+- **Ride details:** route map, driver card and reviews, a timeline with estimated times for each stop, and safety features.
+- **Booking:** reserve one or more seats, or join the waiting list when a ride is full. Cancelling requires a reason, which is sent to the driver.
+- **Questions:** ask the driver before booking. Answered questions are visible to everyone who views the ride.
+- **Chat and live location:** message the driver and follow their location once the booking is accepted.
+- **Ride alerts:** get a notification and an email when a ride is published on a chosen route, with an optional date.
+- **Favorites:** save rides and follow drivers to hear about their new rides.
+- **Reviews:** rate the driver after the ride, with optional scores for punctuality, driving, and cleanliness.
+- **SOS button:** call 112 during a ride and send your location to the admins and, by text message, to your emergency contact.
+- **Family tracking link:** share a ride through a link that needs no account, expires after the ride, and can be turned off.
 
-### للسائق
+### For drivers
 
-- نشر رحلة بكتابة اسم نقطة الانطلاق والوجهة والمحطات، أو بتحديدها على الخريطة.
-  عند الكتابة يحاول التطبيق إيجاد المكان على الخريطة تلقائياً؛ وإن لم يجده
-  تُنشر الرحلة بالأسماء فقط.
-- وقت انطلاق، وصول متوقع اختياري، ذهاب فقط أو ذهاب وإياب، وتكرار أسبوعي حتى
-  52 رحلة.
-- عدد المقاعد والسعر وحد الأمتعة، وقواعد التدخين والحيوانات والموسيقى.
-- قبول الحجوزات يدوياً أو تلقائياً، مع قائمة انتظار.
-- رحلات نسائية تنشرها السائقات وتحجزها النساء فقط.
-- تعديل الرحلة وإلغاؤها (بسبب يصل للركاب) وإكمالها، مع إشعار الركاب.
-- نسبة إلغاء السائق تظهر للركاب بعد 3 رحلات فيها حجوزات؛ لا يُحسب إلغاء
-  الإدارة ولا إلغاء رحلة بلا حجوزات.
-- الرد على أسئلة الركاب من صفحة الرحلة.
-- مشاركة الموقع المباشر مع الركاب المقبولين (متاحة قبل الانطلاق بثلاث ساعات).
-- توثيق السائق: رفع رخصة القيادة وبيانات السيارة، ثم شارة «سائق موثّق» بعد
-  مراجعة الإدارة.
+- **Verification:** upload a driving licence and car details. Admin approval is required before publishing rides, and adds a "verified driver" badge.
+- **Publishing:** enter the origin, destination, and stops by name or pick them on the map. If a typed place can't be found on the map, the ride is published with names only.
+- **Scheduling:** set a departure time and optional arrival time, one-way or round trip, and weekly repetition for up to 52 rides.
+- **Ride rules:** set seats, price, luggage limit, smoking, pets, and music.
+- **Bookings:** accept requests manually or automatically, with a waiting list.
+- **Women-only rides:** published by female drivers and bookable only by women.
+- **Ride management:** edit, cancel with a reason, or complete a ride. Passengers are notified.
+- **Live location:** share it with accepted passengers, starting three hours before departure.
+- **Cancellation rate:** shown to passengers after three rides with bookings. Admin cancellations and rides without bookings don't count.
 
-### لكل مستخدم
+### For everyone
 
-- شاشات تعريفية عند أول زيارة.
-- إنشاء حساب بالبريد وكلمة المرور أو عبر Google (وApple عند ضبط بياناته).
-- ملف شخصي: الاسم، الهاتف، المدينة، النبذة، الصورة، وإعدادات إظهار البريد
-  والهاتف.
-- لوحة تحكم فيها إحصائيات النشاط: رحلات مكتملة، ركاب، دخل تقديري كسائق، إنفاق
-  تقديري كراكب، ومخططات آخر 6 أشهر.
-- صندوق رسائل يجمع كل المحادثات، بأيقونة في الشريط العلوي تعرض عدد غير المقروء.
-- المحادثة: علامة ✓✓ عند القراءة، ظهور الرسالة فوراً بحالة «جارٍ الإرسال…»
-  مع إعادة المحاولة عند الفشل، ردود سريعة، وإرسال نقطة الالتقاء على الخريطة.
-- شارات ثقة: هاتف موثّق (برمز في رسالة نصية)، رخصة موثّقة، عدد الرحلات،
-  وتاريخ الانضمام.
-- إشعارات داخل التطبيق: طلبات الحجز، تغيّر حالتها، تعديل الرحلة وإلغاؤها،
-  الرسائل الجديدة، بدء مشاركة الموقع، ونتيجة توثيق السائق.
-- حظر مستخدم والإبلاغ عنه.
-- الدفع نقداً للسائق؛ الدفع الإلكتروني معروض في الواجهة كخيار «قريباً».
-- حذف الحساب وكل بياناته من الملف الشخصي، وصفحة عامة تشرح الحذف لمن لا يستطيع
-  الدخول (متطلب Google Play).
-- صفحة مساعدة بأسئلة شائعة ونموذج تواصل مع الدعم (متاح للزائر أيضاً)،
-  وصفحتا سياسة الخصوصية وشروط الاستخدام.
-- شريط إعلانات عامة من الإدارة أعلى الصفحات.
+- Onboarding screens on the first visit.
+- Sign-up with email and password or Google, plus Apple when configured.
+- A profile with a photo, bio, city, and privacy settings for email and phone.
+- A dashboard with completed rides, passengers, estimated income and spending, and charts for the last six months.
+- An inbox with unread counts, read receipts, quick replies, retry for failed messages, and meeting points on a map.
+- Trust badges for verified phone, verified licence, ride count, and join date.
+- In-app notifications for bookings, ride changes, messages, live location, and driver verification.
+- Blocking and reporting of other users.
+- Cash payment to the driver. Electronic payment appears in the interface as "coming soon".
+- Account deletion, a help page with a support form, a privacy policy, and terms of use.
+- Light and dark themes.
 
-### للمدير
+### For admins
 
-- نظرة عامة: أعداد المستخدمين والرحلات والحجوزات وقيمتها، ومخططات آخر 30 يوماً
-  (مستخدمون جدد، رحلات، حجوزات)، الحجوزات حسب الحالة، وأكثر المسارات نشراً.
-- المستخدمون: بحث وتصفية، تعليق وتفعيل، ترقية إلى مدير وإزالة الصلاحية، تأكيد
-  البريد، سحب توثيق السائق، وحذف الحساب مع رحلاته وحجوزاته.
-- طلبات تأكيد البريد: يوافق المدير عليها بضغطة دون رمز.
-- إنشاء حساب مدير جديد من اللوحة.
-- مراجعة طلبات توثيق السائقين وصور الرخص.
-- الرحلات: بحث وتصفية، إلغاء مع إشعار الركاب، وحذف.
-- الحجوزات: تصفية بالحالة وإلغاء مع إعادة المقاعد وإشعار الراكب.
-- طلبات الطوارئ المفتوحة مع موقع المستخدم وجهة الطوارئ، وإغلاقها بعد المعالجة.
-- الإعلانات العامة: نشرها كشريط مع خيار إرسالها إشعاراً للجميع، وإيقافها.
-- رسائل الدعم: الرد بالبريد ثم إغلاقها بملاحظة.
-- البلاغات بنوعها (السلامة أولاً) وعدد البلاغات السابقة على المستخدم، وملاحظة
-  القرار عند إغلاقها (مع تعليق المبلَّغ عنه مباشرة)، التقييمات (الحذف يعيد حساب
-  المتوسط)، وقائمة الحظر.
-- سجل نشاطات يسجّل كل إجراء باسم المدير الذي نفّذه.
+- **Overview:** totals, charts for the last 30 days, bookings by status, and the most published routes.
+- **Users:** search, suspend, reactivate, promote, demote, confirm email addresses, revoke driver verification, and delete accounts.
+- **Driver verification:** review requests and licence images.
+- **Rides and bookings:** search, filter, and cancel, with a notification to affected passengers. Rides can also be deleted.
+- **SOS alerts:** view the user's location and emergency contact, then close the alert.
+- **Announcements:** publish a site-wide bar and optionally notify every user.
+- **Home page carousel:** manage promotional slides, images, scheduling, and slide duration.
+- **Support, reports, and reviews:** reply to support messages, resolve reports, remove reviews, and view blocks.
+- **Activity log:** every admin action is recorded with the admin's name.
 
-## التقنيات
+## Tech stack
 
-| الجزء | التقنية |
+| Area | Technology |
 | --- | --- |
-| الواجهة والخادم | Next.js 16 (App Router) وReact 19 |
-| قاعدة البيانات | MongoDB عبر Mongoose |
-| الجلسات | JWT في Cookie من نوع HttpOnly، وAuth.js لتسجيل الدخول عبر Google وApple |
-| كلمات المرور | bcryptjs |
-| الخرائط | Leaflet وreact-leaflet، بلاطات OpenStreetMap، Nominatim للأسماء، OSRM للمسارات |
-| التصميم | Tailwind CSS 4 مع نظام تصميم في `app/globals.css`، خط IBM Plex Sans Arabic |
-| البريد | nodemailer (SMTP) أو Resend |
-| الاختبارات | Node Test Runner وPlaywright |
+| Website and API | Next.js 16 (App Router), React 19, JavaScript |
+| Android app | Expo SDK 58, Expo Router, React Native |
+| Database | MongoDB with Mongoose |
+| Authentication | JWT in an HttpOnly cookie on the web, Bearer tokens in the app, Auth.js for Google and Apple |
+| Password hashing | bcryptjs |
+| Styling | Tailwind CSS 4, a design system in `apps/web/app/globals.css`, IBM Plex Sans Arabic |
+| Web maps | Leaflet with OpenStreetMap, Nominatim, and OSRM, or Stadia Maps |
+| App maps | MapLibre |
+| Realtime | Ably (optional), with polling as the fallback |
+| Email | Nodemailer (SMTP) or Resend |
+| Testing | Node.js test runner and Playwright |
 
-المخططات البيانية مكتوبة في `app/components/charts.js` دون مكتبة خارجية.
+## Project structure
 
-> هذا الإصدار من Next.js يختلف عن الإصدارات الأقدم (مثلاً `proxy.js` بدل
-> middleware). راجع `node_modules/next/dist/docs/` قبل تعديل الكود.
+This is a monorepo that uses npm workspaces.
 
-## التثبيت والتشغيل
-
-المشروع monorepo بـ npm workspaces: الموقع في `apps/web`، والكود المشترك مع تطبيق
-الجوال في `packages/shared`. كل الأوامر تُشغَّل من جذر المشروع كالمعتاد، وملف
-`.env.local` مكانه `apps/web/.env.local`.
-
-
-المتطلبات: Node.js 20 أو أحدث، npm، وMongoDB محلي أو MongoDB Atlas.
-
-```bash
-npm install
-cp apps/web/.env.example apps/web/.env.local
-npm run dev
+```text
+apps/
+  web/                    Website and API
+    app/
+      api/                API routes
+      components/         Shared UI: navigation, maps, charts, forms
+      lib/                Authentication, security, email, storage, tracking
+      models/             MongoDB models
+      ...                 Pages, one folder per route
+      globals.css         Design system
+    public/               Icons, onboarding images, service worker
+    tests/                Unit, integration, end-to-end, and load tests
+    openapi.yaml          API documentation
+  mobile/                 Android app
+    src/app/              Screens
+    src/components/       Shared components
+    src/lib/              API client, chat, maps, tracking
+    src/i18n/             Interface text
+packages/
+  shared/                 Validation, formatting, and geo code used by both apps
+docs/                     Roadmap, Google Play guide, screenshots
 ```
 
-على Windows انسخ `apps/web/.env.example` يدوياً إلى `apps/web/.env.local`، ثم افتح
-`http://localhost:3000`.
+## Getting started
 
-إذا كان المنفذ مستخدماً:
+You need Node.js 20 or later, npm, and a MongoDB database (local or MongoDB Atlas). Run every command from the repository root.
 
-```bash
-npm run dev -- --port 3001
-```
+1. Install the dependencies:
 
-وغيّر عندها `NEXTAUTH_URL` و`APP_ORIGIN` إلى المنفذ نفسه.
+   ```bash
+   npm install
+   ```
 
-أعد تشغيل `npm run dev` بعد تعديل `.env.local` أو أي ملف في `apps/web/app/models`.
+2. Create the environment file:
 
-للإنتاج:
+   ```bash
+   cp apps/web/.env.example apps/web/.env.local
+   ```
+
+3. Fill in the [required variables](#environment-variables) in `apps/web/.env.local`.
+
+4. Start the development server, then open `http://localhost:3000`:
+
+   ```bash
+   npm run dev
+   ```
+
+To use another port, run `npm run dev -- --port 3001` and set `NEXTAUTH_URL` and `APP_ORIGIN` to the same port.
+
+Restart the server after you change `.env.local` or any file in `apps/web/app/models`.
+
+To run a production build:
 
 ```bash
 npm run build
 npm start
 ```
 
-## تطبيق الأندرويد
+## Android app
 
-التطبيق في `apps/mobile` (Expo SDK 58 وExpo Router، JavaScript). يستخدم الخادم نفسه
-وقاعدة البيانات نفسها عبر مسارات `/api/mobile/*` وتوكنات Bearer، والتوثيق الكامل
-للمسارات في `apps/web/openapi.yaml` (للمديرين على `/admin/api-docs`).
+The app is in `apps/mobile`. It uses the same server and database as the website. The API is documented in [`apps/web/openapi.yaml`](apps/web/openapi.yaml), which admins can also read at `/admin/api-docs`.
 
-**التشغيل على هاتفك أثناء التطوير:**
+### Run it on your phone
 
-1. شغّل الموقع: `npm run dev` (الهاتف والحاسوب على الشبكة نفسها).
-2. انسخ `apps/mobile/.env.example` إلى `apps/mobile/.env.local` وضع فيه عنوان حاسوبك
-   على الشبكة، مثل `EXPO_PUBLIC_API_URL=http://192.168.1.10:3000`.
-3. شغّل التطبيق: `npm run mobile`، ثم امسح رمز QR بتطبيق **Expo Go** على الهاتف.
-   - الدخول بـ Google والإشعارات لا تعمل في Expo Go؛ تحتاج «نسخة تطوير»
-     (`npx eas-cli@latest build --profile development --platform android` من
-     `apps/mobile`) تُثبَّت على الهاتف مرة واحدة.
+1. Connect the phone and the computer to the same network, then start the website with `npm run dev`.
+2. Copy `apps/mobile/.env.example` to `apps/mobile/.env.local` and set your computer's network address, for example `EXPO_PUBLIC_API_URL=http://192.168.1.10:3000`.
+3. Run `npm run mobile`, then scan the QR code with **Expo Go**.
 
-**الأوامر (من جذر المشروع):** `npm run mobile` للتشغيل، `npm run lint:mobile`،
-`npm run test:mobile` (منطق عميل الـ API بلا جهاز).
+Google sign-in, push notifications, and maps don't work in Expo Go. They need a development build, which you install once. Run this from `apps/mobile`:
 
-**البناء والنشر:** ملف `apps/mobile/eas.json` فيه ثلاثة أنواع بناء: `development`
-(نسخة تطوير APK)، `preview` (APK للمختبرين)، `production` (للمتجر). متغيرات
-`EXPO_PUBLIC_*` للبناء تُضبط في لوحة Expo لكل بيئة.
+```bash
+npx eas-cli@latest build --profile development --platform android
+```
 
-## متغيرات البيئة
+### Build profiles
 
-| المتغير | مطلوب | الوصف |
-| --- | --- | --- |
-| `MONGO_URI` | نعم | رابط قاعدة البيانات |
-| `JWT_SECRET` | نعم | سر توقيع الجلسات؛ 32 محرفاً عشوائياً على الأقل في الإنتاج |
-| `NEXTAUTH_SECRET` | نعم | سر Auth.js؛ قيمة مختلفة بالطول نفسه |
-| `NEXTAUTH_URL` | نعم | عنوان التطبيق، مثل `http://localhost:3000` |
-| `APP_ORIGIN` | نعم | الأصل المسموح للطلبات التي تغيّر البيانات |
-| `NEXT_PUBLIC_REQUIRE_EMAIL_VERIFICATION` | لا | `true` لفرض تأكيد البريد برمز (الافتراضي موقوف) |
-| `AUTH_GOOGLE_ID` / `AUTH_GOOGLE_SECRET` | لا | تسجيل الدخول عبر Google |
-| `AUTH_APPLE_ID` / `AUTH_APPLE_SECRET` | لا | تسجيل الدخول عبر Apple |
-| `SMTP_HOST` / `SMTP_PORT` / `SMTP_USER` / `SMTP_PASS` / `SMTP_FROM` | لا | إرسال البريد عبر SMTP |
-| `RESEND_API_KEY` / `NOTIFICATION_FROM_EMAIL` | لا | إرسال البريد عبر Resend بدل SMTP |
-| `NEXT_PUBLIC_MAP_TILE_URL` / `NEXT_PUBLIC_MAP_TILE_ATTRIBUTION` | لا | مزوّد بلاطات خرائط بديل |
-| `APP_TIMEZONE` | لا | منطقة الإحصائيات الزمنية (الافتراضي `Asia/Damascus`) |
-| `TWILIO_ACCOUNT_SID` / `TWILIO_AUTH_TOKEN` | لا | حساب Twilio لرسائل الهاتف (توثيق الهاتف ورسالة الطوارئ) |
-| `TWILIO_WHATSAPP_FROM` | لا | مرسل واتساب، مثل `whatsapp:+14155238886` (رقم التجربة). القناة الأساسية للرموز وتنبيه الطوارئ |
-| `TWILIO_WHATSAPP_OTP_TEMPLATE_SID` / `TWILIO_WHATSAPP_SOS_TEMPLATE_SID` | لا | قوالب واتساب المعتمدة (للإنتاج): الرمز في `{{1}}`؛ الطوارئ: الاسم `{{1}}` والمسار `{{2}}` والروابط `{{3}}` |
-| `TWILIO_FROM_PHONE` | لا | رقم الرسائل النصية، احتياط إن تعذر واتساب |
-| `NEXT_PUBLIC_MAP_PROVIDER` / `NEXT_PUBLIC_STADIA_API_KEY` | للإنتاج | `stadia` لاستخدام Stadia Maps للبلاطات والبحث والمسارات |
-| `R2_ACCOUNT_ID` / `R2_ACCESS_KEY_ID` / `R2_SECRET_ACCESS_KEY` / `R2_BUCKET` | للإنتاج | تخزين الصور والرخص في Cloudflare R2 |
-| `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN` | للإنتاج | تحديد معدّل مشترك بين نسخ الخادم |
-| `NEXT_PUBLIC_SENTRY_DSN` / `SENTRY_DSN` | للإنتاج | تقارير الأخطاء إلى Sentry |
-| `SENTRY_ORG` / `SENTRY_PROJECT` / `SENTRY_AUTH_TOKEN` | لا | رفع خرائط المصدر أثناء البناء |
-| `NEXT_PUBLIC_POSTHOG_KEY` / `NEXT_PUBLIC_POSTHOG_REGION` | لا | إحصائيات الاستخدام في PostHog (`eu` أو `us`) |
-| `NEXT_PUBLIC_SUPPORT_EMAIL` / `SUPPORT_EMAIL` | لا | بريد الدعم الظاهر، وبريد تصله نسخ رسائل الدعم |
-| `GOOGLE_MOBILE_CLIENT_IDS` | للتطبيق | معرّفات عملاء Google لتطبيق الجوال (مفصولة بفواصل) |
-| `ANDROID_PACKAGE_NAME` / `ANDROID_CERT_SHA256` | للتطبيق | اسم حزمة التطبيق وبصمة مفتاح توقيعه لـ App Links |
-| `MOBILE_MIN_VERSION` / `MOBILE_LATEST_VERSION` | للتطبيق | أقل نسخة مدعومة وأحدث نسخة من التطبيق |
-| `EXPO_ACCESS_TOKEN` | اختياري | مطلوب فقط إن فُعّل «Enhanced Security» لإشعارات Push في مشروع Expo |
-| `ABLY_API_KEY` | اختياري | الاتصال الفوري للمحادثة وموقع السائق؛ بدونه تعمل الصفحات بالاستطلاع كل 5 ثوانٍ |
-| `TEST_DATABASE_URI` | لا | قاعدة منفصلة لاختبار التزامن |
+The profiles are defined in `apps/mobile/eas.json`. Set the `EXPO_PUBLIC_*` variables for each environment in the Expo dashboard.
 
-لا تضع `.env.local` أو أي سر في Git. تغيير `JWT_SECRET` يسجّل خروج كل الجلسات.
+| Profile | Purpose |
+| --- | --- |
+| `development` | Development APK |
+| `preview` | APK for testers |
+| `production` | Google Play release |
 
-### إعداد البريد
+## Environment variables
 
-البريد مطلوب لاستعادة كلمة المرور، ولتأكيد البريد بالرمز إن فعّلته. أسهل إعداد
-هو Gmail: فعّل التحقق بخطوتين، أنشئ «كلمة مرور للتطبيقات»، ثم:
+Never commit `.env.local` or any secret. Changing `JWT_SECRET` signs everyone out.
+
+### Required
+
+| Variable | Description |
+| --- | --- |
+| `MONGO_URI` | Database connection string |
+| `JWT_SECRET` | Session signing secret. Use at least 32 random characters in production |
+| `NEXTAUTH_SECRET` | Auth.js secret. Use a different value of the same length |
+| `NEXTAUTH_URL` | App URL, for example `http://localhost:3000` |
+| `APP_ORIGIN` | Origin allowed to send requests that change data |
+
+### Recommended for production
+
+| Variable | Description |
+| --- | --- |
+| `NEXT_PUBLIC_MAP_PROVIDER` / `NEXT_PUBLIC_STADIA_API_KEY` | Set the provider to `stadia` to use Stadia Maps for tiles, search, and routing. The key is needed only for origins you can't register with Stadia |
+| `R2_ACCOUNT_ID` / `R2_ACCESS_KEY_ID` / `R2_SECRET_ACCESS_KEY` / `R2_BUCKET` | Image storage in Cloudflare R2 |
+| `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN` | Rate limits shared between server instances |
+| `NEXT_PUBLIC_SENTRY_DSN` / `SENTRY_DSN` | Error reports in Sentry |
+
+### Android app support
+
+| Variable | Description |
+| --- | --- |
+| `GOOGLE_MOBILE_CLIENT_IDS` | Google client IDs for the app, separated by commas |
+| `ANDROID_PACKAGE_NAME` / `ANDROID_CERT_SHA256` | Package name and signing key fingerprint for App Links |
+| `MOBILE_MIN_VERSION` / `MOBILE_LATEST_VERSION` | Oldest supported version and latest version of the app |
+| `EXPO_ACCESS_TOKEN` | Needed only if Enhanced Security for push notifications is on in the Expo project |
+
+### Optional
+
+| Variable | Description |
+| --- | --- |
+| `NEXT_PUBLIC_REQUIRE_EMAIL_VERIFICATION` | `true` requires new users to confirm their email with a code. Any other value turns this off |
+| `AUTH_GOOGLE_ID` / `AUTH_GOOGLE_SECRET` | Google sign-in |
+| `AUTH_APPLE_ID` / `AUTH_APPLE_SECRET` | Apple sign-in |
+| `SMTP_HOST` / `SMTP_PORT` / `SMTP_USER` / `SMTP_PASS` / `SMTP_FROM` | Email through SMTP |
+| `RESEND_API_KEY` / `NOTIFICATION_FROM_EMAIL` | Email through Resend instead of SMTP |
+| `TWILIO_ACCOUNT_SID` / `TWILIO_AUTH_TOKEN` | Twilio account for phone verification and SOS messages |
+| `TWILIO_WHATSAPP_FROM` | WhatsApp sender, for example `whatsapp:+14155238886` (the Twilio sandbox). WhatsApp is tried first |
+| `TWILIO_WHATSAPP_OTP_TEMPLATE_SID` / `TWILIO_WHATSAPP_SOS_TEMPLATE_SID` | Approved WhatsApp templates for production. The code template uses `{{1}}` for the code. The SOS template uses `{{1}}` for the name, `{{2}}` for the route, and `{{3}}` for the links |
+| `TWILIO_FROM_PHONE` | SMS sender, used when WhatsApp fails |
+| `ABLY_API_KEY` | Realtime chat and live location. Without it, pages poll every 5 seconds |
+| `NEXT_PUBLIC_POSTHOG_KEY` / `NEXT_PUBLIC_POSTHOG_REGION` | Usage analytics in PostHog (`eu` or `us`) |
+| `NEXT_PUBLIC_SUPPORT_EMAIL` / `SUPPORT_EMAIL` | Public support address, and the address that receives copies of support messages |
+| `NEXT_PUBLIC_MAP_TILE_URL` / `NEXT_PUBLIC_MAP_TILE_ATTRIBUTION` | A different map tile provider |
+| `APP_TIMEZONE` | Time zone for statistics and time filters. The default is `Asia/Damascus` |
+| `SENTRY_ORG` / `SENTRY_PROJECT` / `SENTRY_AUTH_TOKEN` | Source map upload during the build |
+| `TEST_DATABASE_URI` | Separate database for integration tests |
+
+### Email
+
+Email is needed for password resets and verification codes. Without a provider, no email is sent; in development, codes are printed in the server terminal.
+
+To use Gmail, turn on 2-Step Verification, create an app password, and set:
 
 ```env
 SMTP_HOST=smtp.gmail.com
 SMTP_PORT=587
 SMTP_USER=you@gmail.com
-SMTP_PASS=كلمة مرور التطبيق
+SMTP_PASS=your-app-password
 ```
 
-بدون مزوّد بريد لا تصل أي رسالة: في التطوير يُطبع الرمز في طرفية الخادم فقط.
+### Google sign-in
 
-### تسجيل الدخول عبر Google
-
-أضف Redirect URI التالي في Google Cloud، واستبدل الأصل بدومين الموقع في
-الإنتاج:
+Add this redirect URI in Google Cloud. In production, replace the origin with your domain.
 
 ```text
 http://localhost:3000/api/auth/callback/google
 ```
 
-## الحسابات والصلاحيات
+## Accounts and permissions
 
-### التسجيل وتأكيد البريد
+### Email verification
 
-التسجيل يحفظ الاسم والبريد والجنس والهاتف الاختياري، ويدخل المستخدم التطبيق
-مباشرة. الجنس يُحدَّد مرة واحدة ولا يُغيَّر.
+`NEXT_PUBLIC_REQUIRE_EMAIL_VERIFICATION` selects one of two modes:
 
-تأكيد البريد له وضعان يحددهما `NEXT_PUBLIC_REQUIRE_EMAIL_VERIFICATION`:
+- **Off:** users can use the app right away. They see a reminder that their email isn't confirmed and can ask an admin to confirm it.
+- **On (`true`):** users receive a 6-digit code that is valid for 15 minutes and 5 attempts. They can't publish or book until they enter it at `/verify-email`.
 
-- **موقوف (الافتراضي):** يظهر للمستخدم تنبيه «بريدك غير مؤكد» مع زر «طلب
-  التأكيد»، ويوافق المدير على الطلب من لوحة الإدارة. الحساب غير المؤكد يستطيع
-  النشر والحجز.
-- **مفعّل (`true`):** يُرسل رمز من 6 أرقام (صالح 15 دقيقة، 5 محاولات)، ولا
-  يستطيع المستخدم نشر رحلة أو الحجز قبل إدخاله في `/verify-email`.
+Accounts created with Google or Apple count as confirmed.
 
-الحسابات التي تدخل عبر Google أو Apple تُعتبر مؤكدة.
+### Passwords and gender
 
-### كلمة المرور
+Changing or resetting a password signs out every other device. Gender can be set only once, because women-only rides depend on it.
 
-استعادة كلمة المرور ترسل رمزاً إلى البريد. تغييرها أو استعادتها يسجّل خروج كل
-الأجهزة الأخرى. حقول كلمة المرور فيها زر لإظهارها وإخفائها.
+### Admins
 
-### المدير
-
-أول حساب مدير يُعيَّن من قاعدة البيانات مرة واحدة:
+Set the first admin directly in the database:
 
 ```js
 db.users.updateOne(
@@ -298,216 +301,202 @@ db.users.updateOne(
 )
 ```
 
-بعدها يضيف المدير مديرين آخرين من لوحة الإدارة (تبويب «المستخدمون» ← «مدير
-جديد»، أو «ترقية إلى مدير» لحساب موجود). لا يستطيع المدير تعليق أو حذف أو إزالة
-صلاحية حسابه، ولا يمكن إزالة آخر مدير فعّال. لوحة `/admin` محمية في الصفحة وفي
-كل مسارات `/api/admin`.
+That admin can then create or promote others from the Users tab at `/admin`. Admins can't suspend, delete, or demote themselves, and the last active admin can't be removed.
 
-## صفحات التطبيق
+## Pages
 
-| المسار | الوصف |
+| Path | Description |
 | --- | --- |
-| `/onboarding` | شاشات التعريف عند أول زيارة |
-| `/` | الصفحة الرئيسية وبحث سريع |
-| `/login`، `/register` | الدخول وإنشاء الحساب |
-| `/forgot-password`، `/reset-password`، `/change-password` | كلمة المرور |
-| `/verify-email` | إدخال رمز تأكيد البريد (عند تفعيله) |
-| `/rides` | البحث عن الرحلات وخريطة النتائج |
-| `/rides/[id]` | تفاصيل الرحلة والحجز والتتبع المباشر |
-| `/rides/create`، `/rides/[id]/edit` | نشر رحلة وتعديلها |
-| `/my-rides` | رحلات السائق |
-| `/bookings` | حجوزات الراكب |
-| `/bookings/requests` | طلبات الحجز الواردة للسائق |
-| `/messages` | صندوق الرسائل |
-| `/bookings/[id]/chat` | محادثة حجز |
-| `/notifications` | الإشعارات |
-| `/dashboard` | لوحة تحكم المستخدم وإحصائياته |
-| `/profile` | تعديل الملف الشخصي |
-| `/users/[id]` | الملف العام لمستخدم وتقييماته |
-| `/driver-verification` | طلب توثيق السائق |
-| `/admin` | لوحة الإدارة |
-| `/alerts` | تنبيهات «أبلغني عند توفر رحلة» |
-| `/favorites` | الرحلات المحفوظة والسائقون المتابَعون |
-| `/track/[token]` | تتبّع رحلة عام للعائلة دون حساب |
-| `/help` | الأسئلة الشائعة والتواصل مع الدعم |
-| `/privacy`، `/terms` | سياسة الخصوصية وشروط الاستخدام |
-| `/account-deletion` | شرح حذف الحساب (عام، لـ Google Play) |
-| `/profile/delete` | حذف الحساب |
+| `/` | Home page and quick search |
+| `/onboarding` | Introduction for first-time visitors |
+| `/login`, `/register` | Sign in and sign up |
+| `/forgot-password`, `/reset-password`, `/change-password` | Password management |
+| `/verify-email` | Email verification code |
+| `/rides` | Ride search and results map |
+| `/rides/[id]` | Ride details, booking, and live tracking |
+| `/rides/create`, `/rides/[id]/edit` | Publish and edit a ride |
+| `/my-rides` | Driver's rides |
+| `/bookings` | Passenger's bookings |
+| `/bookings/requests` | Booking requests received by a driver |
+| `/bookings/[id]/chat` | Booking chat |
+| `/messages` | Inbox |
+| `/notifications` | Notifications |
+| `/alerts` | Ride alerts |
+| `/favorites` | Saved rides and followed drivers |
+| `/dashboard` | User statistics |
+| `/profile`, `/profile/delete` | Edit the profile and delete the account |
+| `/users/[id]` | Public profile and reviews |
+| `/driver-verification` | Driver verification request |
+| `/track/[token]` | Public ride tracking for family |
+| `/help` | FAQ and support form |
+| `/privacy`, `/terms` | Privacy policy and terms of use |
+| `/account-deletion` | Public account deletion guide, required by Google Play |
+| `/admin`, `/admin/api-docs` | Admin panel and API documentation |
 
-## مسارات API
+## API routes
 
-| المسار | الوظيفة |
+See [`apps/web/openapi.yaml`](apps/web/openapi.yaml) for the request and response details of the routes that the Android app uses.
+
+### Accounts
+
+| Route | Purpose |
 | --- | --- |
-| `POST /api/register`، `/api/login`، `/api/logout` | الحساب والجلسة |
-| `/api/auth/[...nextauth]`، `/api/auth/oauth-exchange` | الدخول عبر Google وApple |
-| `/api/auth/forgot-password`، `reset-password`، `change-password` | كلمة المرور |
-| `/api/auth/verify-email`، `resend-verification` | تأكيد البريد بالرمز |
-| `POST /api/auth/request-verification` | طلب تأكيد البريد من الإدارة |
-| `GET/PATCH /api/profile`، `POST /api/profile/image` | الملف الشخصي والصورة |
-| `GET/POST /api/rides` | البحث عن الرحلات ونشر رحلة |
-| `GET/PATCH/DELETE /api/rides/[id]` | تفاصيل الرحلة وتعديلها وإلغاؤها وإكمالها |
-| `GET/POST/DELETE /api/rides/[id]/location` | موقع السائق المباشر |
-| `GET /api/rides/my-rides` | رحلات السائق |
-| `GET/POST /api/rides/[id]/questions`، `PATCH/DELETE …/questions/[questionId]` | «اسأل السائق» |
-| `POST/DELETE /api/rides/[id]/share-link` | إنشاء رابط تتبع للعائلة وإيقافه |
-| `GET /api/track/[token]` | بيانات رابط التتبع العام |
-| `POST /api/rides/[id]/sos` | زر الطوارئ |
-| `GET/POST /api/ride-alerts`، `PATCH/DELETE /api/ride-alerts/[id]` | تنبيهات المسارات |
-| `GET/POST/DELETE /api/favorites` | المفضلة ومتابعة السائقين |
-| `POST/PUT /api/profile/phone-verification` | إرسال رمز توثيق الهاتف وتأكيده |
-| `POST/DELETE /api/account` | رمز تأكيد الحذف بالبريد، وحذف الحساب |
-| `POST /api/support` | رسالة إلى الدعم |
-| `GET /api/announcements`، `/api/admin/announcements` | الإعلانات العامة وإدارتها |
-| `GET /api/uploads/[name]` | صور الملفات الشخصية من التخزين |
-| `POST /api/mobile/login`، `register`، `refresh`، `logout` | جلسات تطبيق الجوال بالتوكن |
-| `POST /api/mobile/oauth/google` | الدخول بـ Google من التطبيق (idToken) |
-| `GET /api/mobile/config` | أقل نسخة مدعومة من التطبيق وإعداداته |
-| `GET/DELETE /api/mobile/sessions` | الأجهزة المسجّلة وتسجيل الخروج منها |
-| `POST/DELETE /api/devices` | تسجيل توكن إشعارات Push لجهاز التطبيق (Bearer فقط) أو إيقافه |
-| `GET /api/realtime/token` | توكن Ably للاستماع إلى القنوات المسموحة فقط (`?channels=booking:<id>,ride:<id>:location`) |
-| `GET /api/docs` | ملف OpenAPI الخام (للمديرين). العرض المقروء في `/admin/api-docs` |
-| `GET /.well-known/assetlinks.json` | ربط روابط الموقع بتطبيق الأندرويد |
-| `GET/POST /api/bookings`، `PATCH /api/bookings/[id]` | الحجوزات |
-| `GET /api/bookings/requests` | طلبات الحجز الواردة |
-| `GET/POST /api/bookings/[id]/messages` | رسائل محادثة |
-| `GET /api/messages` | قائمة المحادثات وعدد غير المقروء |
-| `GET/PATCH /api/notifications` | الإشعارات |
-| `GET/PATCH /api/profile/notifications` | تفضيلات إشعارات الهاتف (الرسائل، الحجوزات، التنبيهات، الإعلانات) |
-| `POST /api/reviews`، `POST /api/reports` | التقييم والبلاغ |
-| `GET /api/users/[id]`، `POST /api/users/[id]/block` | الملف العام والحظر |
-| `/api/driver-verification` | طلب التوثيق وعرض صورة الرخصة |
-| `GET /api/dashboard` | إحصائيات المستخدم |
-| `/api/admin`، `/api/admin/users`، `/api/admin/rides`، `/api/admin/bookings` | لوحة الإدارة |
+| `POST /api/register`, `/api/login`, `/api/logout` | Web accounts and sessions |
+| `/api/auth/[...nextauth]`, `/api/auth/oauth-exchange` | Google and Apple sign-in |
+| `/api/auth/forgot-password`, `reset-password`, `change-password` | Password management |
+| `/api/auth/verify-email`, `resend-verification` | Email verification by code |
+| `POST /api/auth/request-verification` | Ask an admin to confirm an email address |
+| `GET/PATCH /api/profile`, `POST /api/profile/image` | Profile and photo |
+| `POST/PUT /api/profile/phone-verification` | Send and confirm a phone code |
+| `GET/PATCH /api/profile/notifications` | Push notification preferences |
+| `POST/DELETE /api/account` | Email a deletion code, and delete the account |
+| `/api/driver-verification`, `/api/driver-verification/document` | Verification request and licence image |
+| `GET /api/dashboard` | User statistics |
 
-## نماذج البيانات
+### Rides and bookings
 
-| النموذج | ما يحفظه |
+| Route | Purpose |
 | --- | --- |
-| `User` | الحساب، الدور والحالة، الجنس، السيارة، توثيق السائق، التقييم، الخصوصية |
-| `Ride` | المسار وإحداثياته ومحطاته، الموعد، المقاعد والسعر، القواعد، الحالة، الموقع المباشر |
-| `Booking` | الراكب والرحلة وعدد المقاعد والحالة وسجل تغييراتها |
-| `Message` | رسائل محادثة الحجز ووقت قراءتها |
-| `Notification` | إشعارات المستخدم |
-| `Review` | تقييم مستخدم لآخر بعد رحلة |
-| `Report`، `Block` | البلاغات والحظر |
-| `ActivityLog` | سجل إجراءات المديرين |
-| `RideAlert` | تنبيه مسار «أبلغني عند توفر رحلة» |
-| `Favorite` | رحلة محفوظة أو سائق متابَع |
-| `RideQuestion` | سؤال راكب للسائق وإجابته |
-| `TrackingLink` | رابط تتبع عام (تُحفظ تجزئة الرمز فقط) |
-| `SosAlert` | طلب طوارئ أثناء رحلة |
-| `SupportTicket` | رسالة دعم وحالتها |
-| `Announcement` | إعلان عام من الإدارة |
-| `MobileSession` | جلسة تطبيق الجوال لكل جهاز (تجزئة توكن التجديد فقط) |
-| `DeviceToken` | توكن إشعارات Push لجهاز، مربوط بجلسة الجوال |
-| `PushTicket` | إيصالات إرسال Expo لفحص الأجهزة المحذوف منها التطبيق (تُحذف بعد 24 ساعة) |
+| `GET/POST /api/rides` | Search and publish rides |
+| `GET/PATCH/DELETE /api/rides/[id]` | View, edit, cancel, or complete a ride |
+| `GET /api/rides/my-rides` | Driver's rides |
+| `GET /api/rides/price-estimate` | Suggested seat price |
+| `GET /api/places` | Place suggestions |
+| `GET/POST/DELETE /api/rides/[id]/location` | Driver's live location |
+| `GET/POST /api/rides/[id]/questions`, `PATCH/DELETE /api/rides/[id]/questions/[questionId]` | Questions for the driver |
+| `POST/DELETE /api/rides/[id]/share-link` | Create or turn off a tracking link |
+| `GET /api/track/[token]` | Public tracking data |
+| `POST /api/rides/[id]/sos` | SOS alert |
+| `GET/POST /api/bookings`, `PATCH /api/bookings/[id]` | Bookings |
+| `GET /api/bookings/requests` | Requests received by a driver |
+| `GET/POST /api/ride-alerts`, `PATCH/DELETE /api/ride-alerts/[id]` | Ride alerts |
+| `GET/POST/DELETE /api/favorites` | Saved rides and followed drivers |
 
-## الأمان
+### Messages and community
 
-- Cookie الجلسة `HttpOnly` و`SameSite=Strict`، والجلسة تسقط عند تعليق الحساب أو
-  حذفه أو تغيير كلمة المرور.
-- فحص Origin/Referer لكل طلب يغيّر البيانات.
-- Content-Security-Policy وبقية headers الأمان في `next.config.mjs`؛ عند إضافة
-  خدمة خارجية يجب السماح بنطاقها هناك.
-- تحديد معدّل الطلبات للدخول والتسجيل والحجز والرفع والبريد والإدارة وتحديث
-  الموقع، مشترك بين كل نسخ الخادم عبر Upstash Redis عند ضبطه.
-- فحص نوع الصور وحجمها وتوقيعها. الصور والرخص في حاوية R2 خاصة (أو على القرص
-  محلياً)، وصور الرخص تُعرض لصاحبها وللمدير فقط.
-- حذف الحساب يحتاج كتابة «حذف حسابي» مع كلمة المرور أو رمز على البريد.
-- موقع السائق المباشر يراه السائق والركاب المقبولون فقط، ويُمسح عند إكمال
-  الرحلة أو إلغائها.
-- رموز البريد مجزّأة ومربوطة بالمستخدم والغرض، بمحاولات محدودة.
-- الأسرار الضعيفة مرفوضة في بيئة الإنتاج.
+| Route | Purpose |
+| --- | --- |
+| `GET/POST /api/bookings/[id]/messages` | Booking chat |
+| `GET /api/messages` | Conversations and unread count |
+| `GET/PATCH /api/notifications` | Notifications |
+| `GET /api/realtime/token` | Subscribe-only Ably token for permitted channels |
+| `GET/POST /api/reviews`, `GET /api/reviews/pending` | Reviews, and rides waiting for one |
+| `POST /api/reports` | Report a user |
+| `GET /api/users/[id]`, `POST /api/users/[id]/block` | Public profile and blocking |
+| `POST /api/support` | Contact support |
+| `GET /api/announcements`, `GET /api/banners` | Announcements and home page slides |
+| `GET /api/uploads/[name]` | Uploaded public images |
 
-## الاختبارات
+### Android app
+
+| Route | Purpose |
+| --- | --- |
+| `POST /api/mobile/login`, `register`, `refresh`, `logout` | Token-based sessions |
+| `POST /api/mobile/oauth/google` | Google sign-in with an ID token |
+| `GET /api/mobile/config` | Supported versions and settings |
+| `GET/DELETE /api/mobile/sessions` | Signed-in devices |
+| `POST/DELETE /api/devices` | Register or remove a push token |
+| `GET /.well-known/assetlinks.json` | Android App Links |
+
+### Admin
+
+| Route | Purpose |
+| --- | --- |
+| `/api/admin`, `/api/admin/users`, `/api/admin/rides`, `/api/admin/bookings` | Admin panel |
+| `/api/admin/announcements` | Announcements |
+| `/api/admin/banners`, `/api/admin/banners/image`, `/api/admin/banners/settings` | Home page carousel |
+| `GET /api/docs` | Raw OpenAPI file |
+
+## Data models
+
+| Model | Contents |
+| --- | --- |
+| `User` | Account, role, status, gender, car, driver verification, rating, and privacy settings |
+| `Ride` | Route, coordinates, stops, time, seats, price, rules, status, and live location |
+| `Booking` | Passenger, ride, seats, status, and status history |
+| `Message` | Chat messages and read times |
+| `Notification` | User notifications |
+| `Review` | Rating of one user by another after a ride |
+| `Report`, `Block` | Reports and blocks |
+| `RideAlert` | Ride alert for a route |
+| `Favorite` | Saved ride or followed driver |
+| `RideQuestion` | Passenger's question and the driver's answer |
+| `TrackingLink` | Public tracking link, stored as a token hash |
+| `SosAlert` | Emergency alert during a ride |
+| `SupportTicket` | Support message and its status |
+| `Announcement` | Site-wide announcement |
+| `Banner` | Home page carousel slide |
+| `SiteSetting` | General settings, such as slide duration |
+| `ActivityLog` | Record of admin actions |
+| `MobileSession` | App session for one device, stored with refresh token hashes |
+| `DeviceToken` | Push token linked to an app session |
+| `PushTicket` | Push receipts, used to find devices that removed the app |
+
+## Security
+
+- **Sessions:** cookies are `HttpOnly` and `SameSite=Strict`. Suspending or deleting an account, or changing its password, ends its sessions.
+- **Cross-site requests:** the server checks `Origin` or `Referer` on cookie-based requests that change data.
+- **Headers:** the Content Security Policy and other security headers are in `apps/web/next.config.mjs`. Add any new external domain there.
+- **Rate limits:** they cover sign-in, sign-up, booking, uploads, email, admin actions, and location updates.
+- **Uploads:** image type, size, and file signature are checked. Licence images are visible only to their owner and admins.
+- **Live location:** visible to the driver, accepted passengers, and anyone with an active tracking link. It is erased when the ride is completed or cancelled.
+- **Codes:** email codes are hashed, tied to one user and purpose, and limited to a few attempts.
+- **Account deletion:** requires a typed confirmation phrase plus the password or an emailed code.
+- **Secrets:** weak secrets are rejected in production.
+
+## Testing
+
+| Command | What it runs |
+| --- | --- |
+| `npm run lint` | ESLint for the website |
+| `npm test` | Unit tests; no database needed |
+| `npm run test:e2e` | Playwright tests on desktop and mobile sizes, with mock data |
+| `npm run test:integration` | Concurrency tests against a real MongoDB database |
+| `npm run lint:mobile` | ESLint for the Android app |
+| `npm run test:mobile` | Unit tests for the Android app; no device needed |
+
+Integration tests are skipped unless `TEST_DATABASE_URI` is set. Never point it at the production database.
 
 ```bash
-npm run lint
-npm test
-npm run build
-npm run test:e2e
+# macOS or Linux
+TEST_DATABASE_URI=mongodb://localhost:27017/waselni_test npm run test:integration
 ```
 
-- `npm test`: اختبارات Node لعقود التسجيل والدخول والرحلات والحجوزات والأمان.
-- `npm run test:e2e`: اختبارات Playwright للبحث والحجز وحماية المدير والمحادثة
-  وheaders الأمان، على سطح المكتب والهاتف، ببيانات وهمية.
-
-اختبار التزامن يحتاج قاعدة منفصلة، ولا يُشغَّل على قاعدة الإنتاج:
-
 ```powershell
+# Windows PowerShell
 $env:TEST_DATABASE_URI="mongodb://localhost:27017/waselni_test"
 npm run test:integration
 ```
 
-## هيكل المجلدات
+Manual load tests are in [`apps/web/tests/load`](apps/web/tests/load). GitHub Actions runs linting, unit tests, a dependency audit, the build, and integration tests on every push.
 
-```text
-app/
-  api/               مسارات API
-  components/        المكونات المشتركة: التنقل، الخرائط، المخططات، النماذج
-  lib/               المصادقة، التحقق، الأمان، البريد، الإحصائيات، التتبع
-  models/            نماذج MongoDB
-  admin/             لوحة الإدارة
-  dashboard/         لوحة المستخدم
-  rides/             البحث والنشر والتعديل والتفاصيل
-  bookings/          الحجوزات والطلبات والمحادثة
-  messages/          صندوق الرسائل
-  onboarding/        شاشات التعريف
-  globals.css        نظام التصميم
-public/onboarding/   صور شاشات التعريف
-public/uploads/      صور الملفات الشخصية (محلية، خارج Git)
-storage/             صور رخص القيادة (خاصة، خارج Git)
-tests/               اختبارات العقود والأمان والمتصفح
-```
+## External services and images
 
-## الخدمات الخارجية والصور
-
-- **الخرائط:** بلاطات OpenStreetMap، وNominatim لتحويل الأسماء والإحداثيات،
-  وOSRM لحساب المسارات. الخوادم العامة لهذه الخدمات غير مخصصة للاستخدام الكثيف؛
-  عند التوسع استخدم مزوّداً مدفوعاً أو خادماً خاصاً.
-- **التتبع المباشر:** يعتمد على GPS المتصفح، ويعمل ما دامت صفحة الرحلة مفتوحة
-  عند السائق والشاشة مضاءة.
-- **صور شاشات التعريف:** صور فوتوغرافية من [Unsplash](https://unsplash.com)
-  برخصة Unsplash المجانية:
+- **Maps:** the public OpenStreetMap, Nominatim, and OSRM servers aren't meant for heavy use. Use Stadia Maps or your own server in production.
+- **Live tracking:** on the website, the driver must keep the ride page open and the screen on. The Android app keeps sharing while the screen is locked.
+- **Onboarding photos:** from [Unsplash](https://unsplash.com), under the Unsplash License:
   - `road.jpg`: Daniel De Los Santos
   - `together.jpg`: Talles Alves
   - `highway.jpg`: kelvin balingit
 
-## الإعداد للإنتاج
+## Production setup
 
-كل خدمة خارجية تعمل فقط عند ضبط متغيراتها؛ بدونها يعمل التطبيق كما في التطوير.
+Each optional service turns on only when its variables are set.
 
-1. **النطاق والاستضافة:** اشترِ نطاقاً، واستضف التطبيق على Vercel (Pro) أو خادم
-   مدفوع (مثل Railway أو Render أو VPS مع `npm run build && npm start`). اضبط
-   `APP_ORIGIN` و`NEXTAUTH_URL` على النطاق مع HTTPS، وأنشئ أسراراً جديدة
-   للإنتاج، وحدّث روابط OAuth في Google وApple.
-2. **MongoDB Atlas:** باقة Flex أو M10 فما فوق فيها نسخ احتياطي تلقائي (M0
-   المجانية بلا نسخ). فعّل Backup، وقيّد الوصول بـ IP allowlist، وأنشئ مستخدماً
-   للتطبيق بصلاحية قاعدة واحدة. إضافة لذلك ينسخ `.github/workflows/backup.yml`
-   القاعدة يومياً إلى حاوية R2 منفصلة عند ضبط أسراره (`MONGO_BACKUP_URI` بمستخدم
-   قراءة فقط، و`R2_ACCOUNT_ID`، و`R2_BACKUP_ACCESS_KEY_ID`،
-   و`R2_BACKUP_SECRET_ACCESS_KEY`، و`R2_BACKUP_BUCKET`). أضف على تلك الحاوية
-   قاعدة Lifecycle تحذف ما مضى عليه 30 يوماً.
-3. **Cloudflare R2:** أنشئ حاوية خاصة (دون وصول عام) ومفتاح API بصلاحية Object
-   Read & Write عليها فقط، واضبط `R2_*`. انقل الصور الموجودة إن وُجدت:
-   `public/uploads/*` إلى `uploads/` و`storage/driver-documents/*` إلى
-   `driver-documents/` بالأسماء نفسها.
-4. **Upstash Redis:** أنشئ قاعدة Redis واضبط `UPSTASH_REDIS_REST_URL`
-   و`UPSTASH_REDIS_REST_TOKEN`.
-5. **Sentry:** أنشئ مشروع Next.js واضبط الـ DSN. تمر التقارير عبر `/monitoring`
-   على نطاقك، ولا تُرسل ملفات الارتباط ولا عناوين IP، وتسجيل الجلسات غير مفعّل.
-6. **Stadia Maps:** أنشئ حساباً وسجّل نطاقك فيه، ثم اضبط
-   `NEXT_PUBLIC_MAP_PROVIDER=stadia`. الاستخدام التجاري يحتاج باقة مدفوعة.
-7. **PostHog:** اضبط `NEXT_PUBLIC_POSTHOG_KEY`. الأحداث تمر عبر `/ingest` على
-   نطاقك، والحقول والنصوص مقنّعة، والهوية بمعرّف الحساب فقط.
-8. **البريد والرسائل النصية:** SMTP أو Resend لاستعادة كلمة المرور ورموز الحذف،
-   وTwilio (واتساب أولاً ثم رسالة نصية) لتوثيق الهاتف ورسالة الطوارئ.
-9. **Google Play:** استخدم `/privacy` رابطاً لسياسة الخصوصية و`/account-deletion`
-   رابطاً لحذف الحساب. راجع نصوص الصفحات القانونية مع محامٍ قبل الإطلاق.
-10. **تأكيد البريد:** موقوف حالياً؛ قرّر قبل الإطلاق هل تعيد تفعيله.
+1. **Domain and hosting:** use Vercel or any Node.js host. Set `APP_ORIGIN` and `NEXTAUTH_URL` to your HTTPS domain, create new secrets, and update the OAuth redirect URIs.
+2. **MongoDB Atlas:** choose a plan with backups (Flex, or M10 and above). Restrict access by IP address and give the app a user limited to one database.
+3. **Daily backup:** `.github/workflows/backup.yml` copies the database to a separate R2 bucket. Add these GitHub Actions secrets: `MONGO_BACKUP_URI` (a read-only user), `R2_ACCOUNT_ID`, `R2_BACKUP_ACCESS_KEY_ID`, `R2_BACKUP_SECRET_ACCESS_KEY`, and `R2_BACKUP_BUCKET`. Add a lifecycle rule that deletes backups after 30 days.
+4. **Cloudflare R2:** create a private bucket and an API key with Object Read & Write access to that bucket only. If you have local images, move `apps/web/public/uploads/*` to `uploads/` and `apps/web/storage/driver-documents/*` to `driver-documents/`, keeping the file names.
+5. **Upstash Redis:** create a database and set its two variables.
+6. **Sentry:** create a Next.js project and set the DSN. Reports go through `/monitoring` on your domain, without cookies, IP addresses, or session recordings.
+7. **Stadia Maps:** register your domain and set `NEXT_PUBLIC_MAP_PROVIDER=stadia`. Commercial use needs a paid plan.
+8. **PostHog:** set `NEXT_PUBLIC_POSTHOG_KEY`. Events go through `/ingest` on your domain and identify users by account ID only.
+9. **Email and phone messages:** set up SMTP or Resend for email, and Twilio for phone verification and SOS messages.
+10. **Google Play:** use `/privacy` as the privacy policy URL and `/account-deletion` as the account deletion URL. Have a lawyer review the legal pages before launch.
+11. **Email verification:** decide whether to require it before launch.
 
-## الحقوق
+## License
 
-© 2026 وصلني. جميع الحقوق محفوظة.
+© 2026 Waselni. All rights reserved.
 
-تمت برمجة التطبيق من قبل **Eng. Hasan Alalash**.
+Developed by **Eng. Hasan Alalash**.
