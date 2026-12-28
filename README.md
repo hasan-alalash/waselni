@@ -191,6 +191,8 @@ Google sign-in, push notifications, and maps don't work in Expo Go. They need a 
 npx eas-cli@latest build --profile development --platform android
 ```
 
+Before building, add an Android app with the package name `com.waselni.app` to your Firebase project, then download `google-services.json` to `apps/mobile/`. The file is not included in this repository.
+
 ### Build profiles
 
 The profiles are defined in `apps/mobile/eas.json`. Set the `EXPO_PUBLIC_*` variables for each environment in the Expo dashboard.

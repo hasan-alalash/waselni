@@ -39,3 +39,6 @@ yarn-error.*
 # generated native folders
 /ios
 /android
+
+# إعداد Firebase (نزّله من لوحة Firebase، لا يُرفع)
+google-services.json
