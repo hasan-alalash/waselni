@@ -1,5 +1,12 @@
 import { defineConfig, devices } from "@playwright/test";
 
+// الاختبارات توقّع الجلسة بسر الخادم نفسه، فنقرأه من .env.local إن وُجد.
+try {
+  process.loadEnvFile(".env.local");
+} catch {
+  // لا يوجد ملف: تُستخدم متغيرات البيئة الحالية.
+}
+
 export default defineConfig({
   testDir: "./tests/e2e",
   timeout: 30_000,
