@@ -137,7 +137,7 @@ apps/
     src/i18n/             Interface text
 packages/
   shared/                 Validation, formatting, and geo code used by both apps
-docs/                     Roadmap, Google Play guide, screenshots
+docs/                     Screenshots
 ```
 
 ## Getting started
